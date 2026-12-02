@@ -8,7 +8,8 @@ Barry by JUXA es un navegador de trabajo con IA. Este repo es el scaffold del
 - [x] Ventana Electron con tabs y URL bar.
 - [x] Atrás/adelante/recargar.
 - [x] Historial y descargas por IPC (UI pendiente).
-- [x] Logo/marca inicial.
+- [x] Marca “el rayo que avanza”: logo, isotipo, favicon, mono y brand kit
+  (`assets/`, `brand/index.html`, `assets/brand-tokens.json`).
 - [ ] Perfiles JXMail, vault y sesiones guardadas.
 - [ ] Bridge Native ↔ Panel/Agent (CDP + input).
 - [ ] PDF/media/auth completa, firma/notarización.

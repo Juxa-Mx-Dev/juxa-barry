@@ -18,6 +18,16 @@ el agente opera la misma sesión con HITL.
 Sesiones concurrentes, minutos, frames, capturas, storage y llamadas MCP.
 Facturación por uso medido; cuotas visibles.
 
+## Brand kit
+
+- Concepto: **el rayo que avanza** (velocidad + dirección + órbita JUXA).
+- Assets: `assets/barry-logo.svg`, `barry-logo-dark.svg`, `barry-mark.svg`,
+  `barry-mark-mono.svg`, `barry-favicon.svg`, `barry-bolt.svg`.
+- Tokens: `assets/brand-tokens.json`.
+- Preview: `brand/index.html`.
+- Límite: inspiración conceptual; no usar The Flash/DC/Barry Allen. Marca y
+  dominio pendientes de dictamen legal.
+
 ## Canales
 
 - Web harness (BARRY Panel).
