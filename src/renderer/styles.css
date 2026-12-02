@@ -180,3 +180,84 @@ input:focus-visible {
 .barry-tab button.tab-close:focus-visible {
   outline-offset: -2px;
 }
+
+/* Panel de historial/descargas (N1). Comparte el alto del shell cuando está abierto. */
+.barry-drawer {
+  display: flex;
+  flex-direction: column;
+  height: 272px;
+  min-height: 0;
+  border-top: 1px solid var(--barry-line);
+  background: var(--barry-surface);
+}
+
+.barry-drawer[hidden] {
+  display: none;
+}
+
+.barry-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--barry-line);
+  flex: 0 0 auto;
+}
+
+.barry-drawer-head strong {
+  font-size: 13px;
+}
+
+.barry-drawer-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  overflow: auto;
+  min-height: 0;
+}
+
+.barry-drawer-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 8px;
+  text-align: left;
+  border: 1px solid var(--barry-line);
+  border-radius: var(--barry-radius);
+  background: var(--barry-bg);
+  color: var(--barry-ink);
+  cursor: pointer;
+}
+
+.barry-drawer-row:hover {
+  border-color: var(--barry-line-strong);
+}
+
+.barry-drawer-row strong {
+  font-size: 12px;
+  font-weight: 600;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.barry-drawer-row span {
+  font-size: 11px;
+  color: var(--barry-muted);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.barry-drawer-empty {
+  margin: 8px;
+  color: var(--barry-muted);
+  font-size: 12px;
+}

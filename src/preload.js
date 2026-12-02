@@ -19,6 +19,16 @@ contextBridge.exposeInMainWorld("barry", {
   back: () => ipcRenderer.invoke("back"),
   forward: () => ipcRenderer.invoke("forward"),
   reload: () => ipcRenderer.invoke("reload"),
+  panel: {
+    open: (kind) => ipcRenderer.invoke("panel:open", kind),
+    close: () => ipcRenderer.invoke("panel:close"),
+    data: () => ipcRenderer.invoke("panel:data"),
+    onUpdate: (cb) => {
+      const listener = (_event, data) => cb(data);
+      ipcRenderer.on("panel:update", listener);
+      return () => ipcRenderer.removeListener("panel:update", listener);
+    },
+  },
   history: () => ipcRenderer.invoke("history:list"),
   downloads: () => ipcRenderer.invoke("downloads:list"),
   openExternal: (url) => ipcRenderer.invoke("window:open-external", url),

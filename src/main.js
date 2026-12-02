@@ -23,9 +23,15 @@ let shellView = null;
 const tabs = new Map();
 let activeId = null;
 let seq = 0;
+/** @type {"history" | "downloads" | null} */
+let panelKind = null;
 
 const history = [];
 const downloads = [];
+
+function altoSuperior() {
+  return panelKind ? 360 : TOOLBAR_HEIGHT;
+}
 
 function esUrlSegura(texto) {
   try {
@@ -45,22 +51,33 @@ function normalizarEntrada(texto) {
 }
 
 function boundsPagina() {
-  if (!win) return { x: 0, y: TOOLBAR_HEIGHT, width: 0, height: 0 };
+  if (!win) return { x: 0, y: altoSuperior(), width: 0, height: 0 };
   const [width, height] = win.getContentSize();
+  const alto = Math.min(altoSuperior(), Math.max(TOOLBAR_HEIGHT, height - 120));
   return {
     x: 0,
-    y: TOOLBAR_HEIGHT,
+    y: alto,
     width,
-    height: Math.max(0, height - TOOLBAR_HEIGHT),
+    height: Math.max(0, height - alto),
   };
 }
 
 function actualizarBounds() {
   if (!win || !shellView) return;
   const [width, height] = win.getContentSize();
-  shellView.setBounds({ x: 0, y: 0, width, height: TOOLBAR_HEIGHT });
+  const alto = Math.min(altoSuperior(), Math.max(TOOLBAR_HEIGHT, height - 120));
+  shellView.setBounds({ x: 0, y: 0, width, height: alto });
   const activa = activeId ? tabs.get(activeId) : null;
   if (activa) activa.view.setBounds(boundsPagina());
+}
+
+function enviarPanel() {
+  if (!shellView || shellView.webContents.isDestroyed()) return;
+  shellView.webContents.send("panel:update", {
+    kind: panelKind,
+    history: history.slice(0, 100),
+    downloads,
+  });
 }
 
 function enviarTabs() {
@@ -110,10 +127,12 @@ function registrarDescargas() {
       if (shellView && !shellView.webContents.isDestroyed()) {
         shellView.webContents.send("downloads:update", downloads);
       }
+      enviarPanel();
     });
     if (shellView && !shellView.webContents.isDestroyed()) {
       shellView.webContents.send("downloads:update", downloads);
     }
+    enviarPanel();
   });
 }
 
@@ -140,6 +159,7 @@ function crearTab(url = "about:blank") {
     history.unshift({ url: destino, title: t.title, visitedAt: new Date().toISOString() });
     if (history.length > 500) history.length = 500;
     enviarTabs();
+    enviarPanel();
   });
 
   view.webContents.on("page-title-updated", (_e, title) => {
@@ -272,6 +292,23 @@ ipcMain.handle("reload", () => {
   tab?.view.webContents.reload();
   return true;
 });
+
+ipcMain.handle("panel:open", (_e, kind) => {
+  panelKind = kind === "downloads" ? "downloads" : "history";
+  actualizarBounds();
+  enviarPanel();
+  return { kind: panelKind, history: history.slice(0, 100), downloads };
+});
+ipcMain.handle("panel:close", () => {
+  panelKind = null;
+  actualizarBounds();
+  return true;
+});
+ipcMain.handle("panel:data", () => ({
+  kind: panelKind,
+  history: history.slice(0, 100),
+  downloads,
+}));
 
 ipcMain.handle("history:list", () => history.slice(0, 200));
 ipcMain.handle("downloads:list", () => downloads);

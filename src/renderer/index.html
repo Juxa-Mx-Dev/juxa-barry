@@ -27,10 +27,20 @@
 
       <div class="barry-actions">
         <button id="new-tab" type="button" title="Nueva pestaña" aria-label="Nueva pestaña">+</button>
+        <button id="history" type="button" title="Historial" aria-label="Historial">Historial</button>
+        <button id="downloads" type="button" title="Descargas" aria-label="Descargas">Descargas</button>
       </div>
 
       <div id="tabs" class="barry-tabs" role="tablist" aria-label="Pestañas"></div>
     </header>
+
+    <section id="drawer" class="barry-drawer" hidden aria-live="polite">
+      <div class="barry-drawer-head">
+        <strong id="drawer-title">Historial</strong>
+        <button id="drawer-close" type="button" aria-label="Cerrar panel">×</button>
+      </div>
+      <div id="drawer-list" class="barry-drawer-list"></div>
+    </section>
 
     <script src="renderer.js"></script>
   </body>
