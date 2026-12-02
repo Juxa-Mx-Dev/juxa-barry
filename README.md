@@ -1,0 +1,40 @@
+# Barry by JUXA — navegador independiente (scaffold)
+
+Barry by JUXA es un navegador de trabajo con IA. Este repo es el scaffold del
+**BARRY Native**: Electron + Chromium, sin motor propio.
+
+## Estado
+
+- [x] Ventana Electron con tabs y URL bar.
+- [x] Atrás/adelante/recargar.
+- [x] Historial y descargas por IPC (UI pendiente).
+- [x] Logo/marca inicial.
+- [ ] Perfiles JXMail, vault y sesiones guardadas.
+- [ ] Bridge Native ↔ Panel/Agent (CDP + input).
+- [ ] PDF/media/auth completa, firma/notarización.
+- [ ] Productización, MCP/API y marketplace.
+
+## Correr
+
+```bash
+npm install
+npm start
+```
+
+Requiere Node 20+ y una versión de Electron compatible con `WebContentsView`.
+El `package.json` declara `electron ^33`; fija la versión exacta al instalar.
+
+## Seguridad
+
+- `contextIsolation: true`, `sandbox: true`, sin `nodeIntegration`.
+- La página web no tiene acceso a Node.
+- El shell habla por `preload` + IPC validado.
+- Solo URLs `http(s)`; el resto se normaliza a búsqueda o se bloquea.
+
+## Pendiente crítico
+
+- `SEARCH_URL` apunta a `https://barry.juxa.io/search?q=` como placeholder;
+  debe conectarse a **Barry Search (JUXA Search)** real.
+- El historial es en memoria; falta persistencia cifrada y sync por JXMail.
+- La UI de historial/descargas y el bridge con el panel están en el plan
+  (`docs/` del programa en el harness).

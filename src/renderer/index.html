@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Barry by JUXA</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="barry-chrome">
+      <div class="barry-brand">
+        <img src="../../assets/barry-mark.svg" alt="" width="22" height="22" />
+        <span>Barry</span>
+        <span class="barry-badge">by JUXA</span>
+      </div>
+
+      <nav class="barry-nav" aria-label="Navegación">
+        <button id="back" type="button" title="Atrás" aria-label="Atrás">‹</button>
+        <button id="forward" type="button" title="Adelante" aria-label="Adelante">›</button>
+        <button id="reload" type="button" title="Recargar" aria-label="Recargar">⟳</button>
+      </nav>
+
+      <form id="omnibox" class="barry-omnibox" autocomplete="off">
+        <input id="url" aria-label="Dirección o búsqueda" placeholder="Busca en Barry o escribe una URL" spellcheck="false" />
+        <button type="submit">Ir</button>
+      </form>
+
+      <div class="barry-actions">
+        <button id="new-tab" type="button" title="Nueva pestaña" aria-label="Nueva pestaña">+</button>
+      </div>
+
+      <div id="tabs" class="barry-tabs" role="tablist" aria-label="Pestañas"></div>
+    </header>
+
+    <script src="renderer.js"></script>
+  </body>
+</html>
