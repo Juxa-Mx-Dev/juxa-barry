@@ -25,6 +25,19 @@ npm start
 Requiere Node 20+ y una versión de Electron compatible con `WebContentsView`.
 El `package.json` declara `electron ^33`; fija la versión exacta al instalar.
 
+**Nota de entorno:** si `ELECTRON_RUN_AS_NODE=1` está definido (como en este
+sandbox), Electron arranca como Node y `ipcMain` queda indefinido. El script
+`start` usa `env -u ELECTRON_RUN_AS_NODE electron .` para limpiarlo.
+
+### Primera ejecución verificada (N0)
+
+- Evidencia: `docs/evidence/n0-first-run.png`.
+- Abre ventana “Barry by JUXA”, toolbar, omnibox, pestaña “Nueva pestaña” y
+  página `about:blank`.
+- Pendiente de pulido: el menú de macOS muestra “Electron” en modo dev; el
+  empaquetado fijará “Barry by JUXA”. Revisar tema claro/oscuro del chrome vs.
+  página en N1.
+
 ## Seguridad
 
 - `contextIsolation: true`, `sandbox: true`, sin `nodeIntegration`.
