@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><defs><linearGradient id="t" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F8FAFF"/><stop offset="1" stop-color="#DEE9FC"/></linearGradient></defs><rect x="16" y="16" width="480" height="480" rx="120" fill="url(#t)" stroke="#0E1B2E" stroke-opacity="0.16" stroke-width="4"/>
+<defs>
+  <mask id="holeMask" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+    <rect x="0" y="0" width="512" height="512" fill="#fff"/>
+    <path d="M280 256 L246 314 H265 L252 356 L302 298 H281 L295 256 Z" fill="#000" stroke="#000" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M286 306 L360 348 L354 358 L280 316 Z" fill="#000"/>
+  </mask>
+</defs>
+<g transform="translate(256 256) scale(1.15) translate(-256 -256)">
+  <g transform="translate(-2 -10)" mask="url(#holeMask)">
+    <path d="M172 148 H224 V384 H164 V156 A8 8 0 0 1 172 148 Z" fill="#2A5FD9"/><path d="M196 306 a78 78 0 1 0 156 0 a78 78 0 1 0 -156 0 Z" fill="#2A5FD9"/>
+  </g>
+</g></svg>

@@ -38,6 +38,12 @@ contextBridge.exposeInMainWorld("barry", {
     get: () => ipcRenderer.invoke("settings:get"),
     setSearch: (engine) => ipcRenderer.invoke("settings:set-search", engine),
   },
+  menu: {
+    open: () => ipcRenderer.invoke("menu:open"),
+  },
+  privacy: {
+    clear: () => ipcRenderer.invoke("privacy:clear"),
+  },
   history: () => ipcRenderer.invoke("history:list"),
   downloads: () => ipcRenderer.invoke("downloads:list"),
   openExternal: (url) => ipcRenderer.invoke("window:open-external", url),

@@ -24,6 +24,9 @@ const { pathToFileURL } = require("node:url");
 const TOOLBAR_HEIGHT = 88;
 const PARTITION = "persist:barry";
 const START_URL = pathToFileURL(path.join(__dirname, "renderer", "start.html")).href;
+const ERROR_URL = pathToFileURL(path.join(__dirname, "renderer", "error.html")).href;
+const JXMAIL_URL = "https://jxmail-web-staging-an44q7h2fq-uc.a.run.app";
+const HARNESS_URL = "https://juxa-harness-staging-571188952452.us-central1.run.app";
 const SEARCH_ENGINES = {
   barry: "https://barry.juxa.io/search?q=",
   google: "https://www.google.com/search?q=",
@@ -85,6 +88,14 @@ function boundsPagina() {
 function actualizarBounds() {
   if (!win || !shellView) return;
   const [width, height] = win.getContentSize();
+  // Ajustes es un modal de ventana completa: el shell ocupa todo y la página
+  // se oculta; al cerrar se restaura la geometría normal.
+  if (panelKind === "settings") {
+    shellView.setBounds({ x: 0, y: 0, width, height });
+    const activa = activeId ? tabs.get(activeId) : null;
+    if (activa) activa.view.setBounds({ x: 0, y: 0, width, height: 0 });
+    return;
+  }
   const alto = Math.min(altoSuperior(), Math.max(TOOLBAR_HEIGHT, height - 120));
   shellView.setBounds({ x: 0, y: 0, width, height: alto });
   const activa = activeId ? tabs.get(activeId) : null;
@@ -176,6 +187,8 @@ function crearTab(url = START_URL) {
   view.webContents.on("did-navigate", (_e, destino) => {
     const t = tabs.get(id);
     if (!t) return;
+    // La página de error es local: el omnibox conserva la URL que falló.
+    if (destino.startsWith(ERROR_URL)) return;
     t.url = destino;
     history.unshift({ url: destino, title: t.title, visitedAt: new Date().toISOString() });
     if (history.length > 500) history.length = 500;
@@ -190,12 +203,16 @@ function crearTab(url = START_URL) {
     enviarTabs();
   });
 
-  view.webContents.on("did-fail-load", (_e, code, desc, validatedURL) => {
+  view.webContents.on("did-fail-load", (_e, code, desc, validatedURL, isMainFrame) => {
     const t = tabs.get(id);
     if (!t) return;
-    t.title = `Error ${code}: ${desc}`;
+    if (!isMainFrame || code === -3) return;
+    if (String(validatedURL).startsWith("file:") || String(validatedURL).startsWith(ERROR_URL)) return;
+    t.title = "No se pudo conectar";
     t.url = validatedURL;
     enviarTabs();
+    const errorUrl = `${ERROR_URL}?code=${encodeURIComponent(code)}&desc=${encodeURIComponent(desc)}&url=${encodeURIComponent(validatedURL)}`;
+    void view.webContents.loadURL(errorUrl);
   });
 
   const tab = { id, url, title: "Nueva pestaña", view };
@@ -256,16 +273,73 @@ function irAInicio() {
   tabActiva()?.view.webContents.loadURL(START_URL);
 }
 
+function mostrarAcercaDe() {
+  void dialog.showMessageBox({
+    type: "info",
+    title: "Barry by JUXA",
+    message: "Barry by JUXA",
+    detail: `Versión ${app.getVersion()}\nNavegador de trabajo · JX Labs.`,
+  });
+}
+
+function abrirEnTab(url) {
+  const tab = crearTab(url);
+  activarTab(tab.id);
+  return tab.id;
+}
+
+/**
+ * Menú del botón ⋮ del chrome. Es nativo a propósito: el shell vive en un
+ * WebContentsView de altura limitada y un dropdown HTML quedaría detrás de la
+ * página. El menú nativo flota sobre el contenido y conserva el foco.
+ */
+function abrirMenuBarry() {
+  if (!win) return;
+  const menu = Menu.buildFromTemplate([
+    { label: "Iniciar sesión en JXMail", click: () => abrirEnTab(JXMAIL_URL) },
+    { label: "Cuenta y sesiones…", click: abrirAjustes },
+    { type: "separator" },
+    { label: "Nueva pestaña", accelerator: "CmdOrCtrl+T", click: () => abrirEnTab(START_URL) },
+    { label: "Historial", click: () => mostrarPanel("history") },
+    { label: "Descargas", click: () => mostrarPanel("downloads") },
+    {
+      label: "Extensiones",
+      click: () => {
+        void dialog
+          .showMessageBox(win, {
+            type: "info",
+            title: "Extensiones",
+            message: "Las extensiones se gestionan en el panel Barry del harness.",
+            detail: "El runtime de extensiones requiere BARRY Native/Companion; esta app abre el panel para gestionarlas.",
+            buttons: ["Abrir Harness", "Cancelar"],
+            defaultId: 0,
+            cancelId: 1,
+          })
+          .then((r) => {
+            if (r.response === 0) abrirEnTab(HARNESS_URL);
+          });
+      },
+    },
+    { type: "separator" },
+    { label: "Abrir JUXA", click: () => abrirEnTab("https://juxa.io") },
+    { label: "Abrir Harness", click: () => abrirEnTab(HARNESS_URL) },
+    { label: "Abrir JXMail", click: () => abrirEnTab(JXMAIL_URL) },
+    { type: "separator" },
+    { label: "Ajustes…", accelerator: "CmdOrCtrl+,", click: abrirAjustes },
+    { label: "Acerca de Barry", click: mostrarAcercaDe },
+    { type: "separator" },
+    { label: "Barry by JUXA", enabled: false },
+  ]);
+  try {
+    menu.popup({ window: win });
+  } catch {
+    menu.popup();
+  }
+}
+
 function construirMenu() {
   const esMac = process.platform === "darwin";
-  const about = () => {
-    void dialog.showMessageBox({
-      type: "info",
-      title: "Barry by JUXA",
-      message: "Barry by JUXA",
-      detail: `Versión ${app.getVersion()}\nNavegador de trabajo · JX Labs\nBarry Search en acceso anticipado.`,
-    });
-  };
+  const about = mostrarAcercaDe;
 
   const template = [
     ...(esMac
@@ -486,6 +560,25 @@ ipcMain.handle("panel:close", () => {
   return true;
 });
 ipcMain.handle("panel:data", () => datosPanel());
+ipcMain.handle("menu:open", () => {
+  abrirMenuBarry();
+  return true;
+});
+ipcMain.handle("privacy:clear", async () => {
+  if (!win) return false;
+  const respuesta = await dialog.showMessageBox(win, {
+    type: "warning",
+    title: "Borrar datos",
+    message: "¿Borrar datos de navegación de Barry?",
+    detail: "Se borrarán cookies, almacenamiento y caché de este equipo. No afecta a tu cuenta JXMail.",
+    buttons: ["Cancelar", "Borrar"],
+    defaultId: 0,
+    cancelId: 0,
+  });
+  if (respuesta.response !== 1) return false;
+  await session.fromPartition(PARTITION).clearStorageData();
+  return true;
+});
 
 ipcMain.handle("start:search", async (_e, texto) => {
   const url = normalizarEntrada(texto);

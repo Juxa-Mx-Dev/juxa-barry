@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Barry — B azul con rayo · 6 propuestas</title>
+<style>
+  :root {
+    --paper:#f4f2ec; --card:#fff; --ink:#12151a; --muted:#6a6f78; --line:#e2dfd5;
+    --stage:#0a0d12; --blue:#2a5fd9; --blue-soft:#7fa7ff; --porcelain:#f8faff;
+    --max:1180px;
+    font-family:"Inter","SF Pro Text",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(900px 420px at 90% -10%,rgba(42,95,217,.10),transparent 60%),var(--paper);color:var(--ink);line-height:1.55;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:var(--max);margin:0 auto;padding:0 clamp(18px,4vw,44px)}
+  .topbar{position:sticky;top:0;z-index:30;background:rgba(244,242,236,.84);backdrop-filter:blur(14px);border-bottom:1px solid rgba(18,21,26,.08)}
+  .topbar .wrap{display:flex;align-items:center;gap:16px;min-height:58px;flex-wrap:wrap}
+  .topbar strong{font-size:12px;letter-spacing:.14em;text-transform:uppercase}
+  .nav{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap}
+  .nav a{font-size:11.5px;color:var(--muted);text-decoration:none;border:1px solid transparent;border-radius:999px;padding:5px 9px}
+  .nav a:hover{color:var(--ink);border-color:#d3cfc2;background:#fff}
+  .hero{padding:clamp(44px,8vw,86px) 0 28px}
+  .eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);border:1px solid #d3cfc2;border-radius:999px;padding:6px 11px;background:rgba(255,255,255,.6)}
+  .eyebrow i{width:7px;height:7px;border-radius:50%;background:var(--blue);box-shadow:0 0 0 3px rgba(42,95,217,.18)}
+  h1{font-size:clamp(36px,6vw,76px);line-height:.98;letter-spacing:-.045em;margin:18px 0 16px;font-weight:750;max-width:18ch}
+  .lede{font-size:clamp(15px,1.6vw,19px);color:var(--muted);max-width:70ch;margin:0 0 22px}
+  .brief{display:grid;grid-template-columns:1.1fr .9fr;gap:12px}
+  .brief-box{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px 20px}
+  .brief-box h3{margin:0 0 6px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+  .brief-box p,.brief-box li{font-size:13px;color:#3a3f47;margin:0}
+  .brief-box ul{margin:0;padding-left:18px;font-size:13px;color:#3a3f47}
+  .brief-box li{margin:4px 0}
+
+  section{padding:34px 0}
+  .section-head{display:flex;align-items:baseline;gap:14px;margin:0 0 16px;flex-wrap:wrap}
+  .section-head .index{font-size:11px;letter-spacing:.18em;color:var(--muted)}
+  .section-head h2{margin:0;font-size:clamp(24px,3vw,38px);letter-spacing:-.035em;line-height:1.05}
+  .section-head p{margin:0;color:var(--muted);font-size:13px;max-width:64ch}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:12px}
+  .card h3{margin:0;font-size:18px;letter-spacing:-.025em}
+  .card .tag{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+  .card p{margin:0;font-size:12.5px;color:#3a3f47}
+  .stage{background:#f6f7f9;border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap}
+  .stage.dark{background:radial-gradient(120% 120% at 20% 0%,#151b24 0%,#07090d 70%);border-color:#171c24}
+  .stage img.hero{width:132px;height:132px;padding:0;border-radius:20px;filter:drop-shadow(0 12px 24px rgba(0,0,0,.14))}
+  .stage.dark img.hero{filter:drop-shadow(0 14px 34px rgba(0,0,0,.5))}
+  .sizes{display:flex;align-items:flex-end;gap:10px}
+  .sizes figure{margin:0;text-align:center}
+  .sizes figcaption{font-size:9px;color:var(--muted);margin-top:3px}
+  .stage.dark .sizes figcaption{color:#8f99a8}
+  .pros{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .pros div{font-size:11px;border-radius:10px;padding:8px 10px}
+  .pros .yes{background:#f2f7f0;border:1px solid #d5e5cf;color:#2a5a3e}
+  .pros .no{background:#fbf1ef;border:1px solid #eed6d1;color:#8a3a2e}
+  .pros b{display:block;font-size:9px;letter-spacing:.12em;text-transform:uppercase;margin-bottom:2px}
+  .measure{display:flex;gap:8px;flex-wrap:wrap}
+  .pill{font-size:10px;border:1px solid var(--line);border-radius:999px;padding:4px 8px;color:var(--muted);background:#fbfaf7}
+  .wall{background:var(--stage);border-radius:22px;padding:22px;color:#e8edf3}
+  .tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
+  .tab{display:flex;align-items:center;gap:7px;background:#1a2130;border:1px solid #2a3241;border-radius:9px;padding:6px 10px;font-size:10.5px;color:#b7c1cf}
+  .tab img{width:16px;height:16px}
+  .dock{display:flex;gap:14px;justify-content:center;padding:16px;background:#10151f;border:1px solid #1e2532;border-radius:16px}
+  .dock img{width:44px;height:44px;border-radius:10px}
+  .choices{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .choice{background:#12151a;color:#f4f2ec;border-radius:20px;padding:20px 22px}
+  .choice .k{font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:#9aa3b0}
+  .choice h3{margin:6px 0 8px;font-size:20px;letter-spacing:-.03em}
+  .choice p{margin:0;color:#b9c0c9;font-size:12.5px}
+  .choice img{width:62px;height:62px;border-radius:14px;float:right;margin:0 0 8px 12px}
+  .note{font-size:11.5px;color:var(--muted);margin-top:10px}
+  footer{padding:30px 0 52px;color:var(--muted);font-size:11px}
+  footer .wrap{border-top:1px solid var(--line);padding-top:14px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  @media(max-width:980px){.grid3{grid-template-columns:1fr}.brief,.choices{grid-template-columns:1fr}.pros{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="topbar"><div class="wrap">
+  <strong>Barry · B azul</strong>
+  <nav class="nav"><a href="#a">A · Rayo adentro</a><a href="#b">B · Captura</a><a href="#decision">Decisión</a></nav>
+</div></div>
+
+<header class="hero wrap">
+  <span class="eyebrow"><i></i> Iteración 2026-12-03 · 6 propuestas</span>
+  <h1>La B azul.<br/>El rayo adentro o afuera.</h1>
+  <p class="lede">
+    Dos direcciones y tres propuestas por dirección. A explora el rayo <strong>dentro</strong>
+    de la B, con la letra en el azul JUXA. B es la composición de la captura, iterada con la
+    letra azul. Todas usan la misma B, el mismo azul <code>#2A5FD9</code> y una sola chispa:
+    la decisión es dónde vive el rayo.
+  </p>
+  <div class="brief">
+    <div class="brief-box">
+      <h3>Reglas de esta ronda</h3>
+      <ul>
+        <li>La letra deja el negro: pasa a <strong>azul JUXA #2A5FD9</strong>.</li>
+        <li>Un solo rayo por marca, sin duplicar contador y chispa.</li>
+        <li>B centrada y con baseline exacto; el rayo es el punto focal.</li>
+        <li>Prueba real a 160/64/32/20/16 px, claro y oscuro.</li>
+      </ul>
+    </div>
+    <div class="brief-box">
+      <h3>Cómo leer</h3>
+      <p>
+        A1 es una forma con dos lecturas (B y rayo en negativo). A2 es un rayo azul
+        dentro de un contador blanco. A3 rompe el bowl. B1–B3 mantienen la chispa
+        afuera, como en la captura, y cambian su escala y su azul.
+      </p>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section id="a">
+    <div class="section-head"><span class="index">A / RAYO ADENTRO</span><div><h2>El rayo vive en la B</h2><p>Tres formas de meter el bolt sin duplicarlo y con la letra en azul JUXA.</p></div></div>
+    <div class="grid3" id="a-grid"></div>
+  </section>
+
+  <section id="b">
+    <div class="section-head"><span class="index">B / CAPTURA</span><div><h2>El rayo sale de la B</h2><p>La composición de la captura, con la letra azul y tres niveles de protagonismo del rayo.</p></div></div>
+    <div class="grid3" id="b-grid"></div>
+  </section>
+
+  <section id="comparativa">
+    <div class="section-head"><span class="index">C / COMPARATIVA</span><div><h2>Las seis en contexto</h2><p>Pestaña a 16 px, dock a 44 px. La primera impresión es la pestaña.</p></div></div>
+    <div class="wall">
+      <div class="tabs" id="tabs"></div>
+      <div class="dock" id="dock"></div>
+      <p class="note" style="color:#8f9aac;margin:12px 0 0">Los nombres A1…B3 son de trabajo; la marca final conserva “Barry”.</p>
+    </div>
+  </section>
+
+  <section id="decision">
+    <div class="section-head"><span class="index">D / DECISIÓN</span><div><h2>Qué elegiría y por qué</h2><p>Una para el producto, una para el lanzamiento. Ambas comparten ADN y pueden convivir.</p></div></div>
+    <div class="choices">
+      <div class="choice">
+        <img src="../assets/concepts-v3/blue-b/a1-big.svg" alt="A1" />
+        <span class="k">Producto</span>
+        <h3>A1 · Contador rayo</h3>
+        <p>Una sola forma, dos lecturas, cero duplicación. Es la que mejor sobrevive a 16 px y la más propia: el rayo es el hueco del bowl. La letra azul JUXA y el rayo en negativo crean figura-fondo sin ruido.</p>
+      </div>
+      <div class="choice">
+        <img src="../assets/concepts-v3/blue-b/b1.svg" alt="B1" />
+        <span class="k">Lanzamiento</span>
+        <h3>B1 · Captura azul</h3>
+        <p>La composición de la captura, con la letra en el mismo azul. El rayo sale de la B y se ve a primera vista. Es la más energética para el navegador, el onboarding y la campaña; a 16 px pide la variante de rayo engrosado.</p>
+      </div>
+    </div>
+    <p class="note">
+      Si hay que quedarse con una sola: <strong>A1</strong> para el icono del producto y <strong>B1</strong>
+      como lockup de lanzamiento. No se aplica nada a producción hasta que el dueño elija.
+    </p>
+  </section>
+</main>
+
+<footer><div class="wrap">
+  <span>Barry by JUXA · B azul · 6 propuestas · assets en <code>assets/concepts-v3/blue-b/</code></span>
+  <span>Iteración sobre la captura y sobre R5 · sin tocar producción</span>
+</div></footer>
+
+<script>
+const A = "../assets/concepts-v3/blue-b/";
+const items = [
+  { id:"a1-big", group:"a", n:"A1", name:"Contador rayo", tag:"El rayo es el hueco",
+    text:"La b y el bolt son una sola forma: el rayo es el contrahueco del bowl. Es la lectura más limpia de las tres y la que mejor llega a 16 px. La letra usa el azul JUXA; el rayo queda en negativo, porcelana.",
+    yes:["Una sola forma","Máxima lectura a 16 px","Sin segundo rayo"], no:["El hueco se estrecha a 16 px","No hay rayo azul positivo"],
+    pills:["B 1.35×","counter-bolt 66 × 112","1 forma"] },
+  { id:"a2", group:"a", n:"A2", name:"Rayo isla", tag:"El bolt azul dentro",
+    text:"La b azul mantiene el contador redondo y un bolt azul flota dentro, separado por un anillo de porcelana. Es la interpretación literal de “letra azul con el azul del rayo”: más joya, menos silueta.",
+    yes:["Rayo azul real","Dos niveles de lectura","Muy distintivo a 32 px+"], no:["El anillo se pierde a 16 px","Más complejo de producir"],
+    pills:["counter 76 Ø","isla 36 × 62","2 niveles"] },
+  { id:"a3-big", group:"a", n:"A3", name:"Bowl abierto", tag:"El bolt rompe el bowl",
+    text:"El bolt crece y abre el bowl por abajo: la b se vuelve una forma en movimiento. Es la más agresiva; a tamaño pequeño el bowl abierto pierde lectura y se acerca a una “b rota”.",
+    yes:["Máxima tensión","Muy dinámico en campaña"], no:["Riesgo de b rota a 16 px","Menos enterprise"],
+    pills:["B 1.35×","bolt 66 × 112 + slit","bowl abierto"] },
+  { id:"b1", group:"b", n:"B1", name:"Captura azul", tag:"La captura, con letra azul",
+    text:"La composición de la captura, ahora en azul JUXA: la letra y el rayo comparten color y la chispa se posa en el hombro. Es la versión más directa de lo que viste en pantalla.",
+    yes:["Rayo protagonista","Un solo color","Fiel a la captura"], no:["A 16 px el rayo se pega al bowl","El rayo compite con la B"],
+    pills:["B 1.08×","bolt 1.9×","1 color"] },
+  { id:"b2", group:"b", n:"B2", name:"Captura bicolor", tag:"Letra azul + bolt claro",
+    text:"Misma composición, dos valores de azul: la letra en JUXA #2A5FD9 y el rayo en #7FA7FF. Más profundidad y suavidad en dark, pero el bolt claro pierde fuerza sobre el tile claro (2.96:1).",
+    yes:["Jerarquía por valor","Suave en dark","No duplica el rayo"], no:["Bajo contraste en light","El rayo se debilita a 16 px"],
+    pills:["B 1.08×","bolt 1.9×","2 azules"] },
+  { id:"b3", group:"b", n:"B3", name:"Captura extrema", tag:"Bolt 2.16×",
+    text:"El rayo casi tan alto como la B. Es la versión más protagonista; funciona en el icono grande y en campaña, pero a 16 px el rayo se convierte en una mancha y compite con la letra.",
+    yes:["Máxima energía","Ideal para App Store/campaña"], no:["Demasiado para toolbar","El rayo compite con la B"],
+    pills:["B 1.08×","bolt 2.16×","1 color"] }
+];
+const sizes = `<div class="stage"><img class="hero" src="${A}a1.svg" alt=""><div class="sizes">
+  <figure><img src="${A}a1.svg" width="64"><figcaption>64</figcaption></figure>
+  <figure><img src="${A}a1.svg" width="32"><figcaption>32</figcaption></figure>
+  <figure><img src="${A}a1.svg" width="20"><figcaption>20</figcaption></figure>
+  <figure><img src="${A}a1.svg" width="16"><figcaption>16</figcaption></figure>
+</div></div>`;
+function card(x){
+  return `<article class="card">
+    <div><h3>${x.n} · ${x.name}</h3><div class="tag">${x.tag}</div></div>
+    <div class="stage"><img class="hero" src="${A}${x.id}.svg" alt="${x.n}" /><div class="sizes">
+      ${[64,32,20,16].map(s=>`<figure><img src="${A}${x.id}.svg" width="${s}" height="${s}" alt="${s}"><figcaption>${s}</figcaption></figure>`).join("")}
+    </div></div>
+    <div class="stage dark"><img class="hero" src="${A}${x.id}.svg" alt="${x.n} oscuro" /><div class="sizes">
+      ${[64,32,20,16].map(s=>`<figure><img src="${A}${x.id}.svg" width="${s}" height="${s}" alt="${s}"><figcaption>${s}</figcaption></figure>`).join("")}
+    </div></div>
+    <p>${x.text}</p>
+    <div class="pros"><div class="yes"><b>Sí</b>${x.yes.join(" · ")}</div><div class="no"><b>No</b>${x.no.join(" · ")}</div></div>
+    <div class="measure">${x.pills.map(p=>`<span class="pill">${p}</span>`).join("")}</div>
+  </article>`;
+}
+document.getElementById("a-grid").innerHTML = items.filter(x=>x.group==="a").map(card).join("");
+document.getElementById("b-grid").innerHTML = items.filter(x=>x.group==="b").map(card).join("");
+document.getElementById("tabs").innerHTML = items.map((x,i)=>`<div class="tab"><img src="${A}${x.id}.svg" alt="">Barry · ${x.n}</div>`).join("");
+document.getElementById("dock").innerHTML = items.map(x=>`<img src="${A}${x.id}.svg" alt="${x.n}">`).join("");
+</script>
+</body>
+</html>

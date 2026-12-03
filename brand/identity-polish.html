@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Barry — 5 rondas de pulido de la identidad A1</title>
+<style>
+  :root{--paper:#f4f2ec;--card:#fff;--ink:#12151a;--muted:#6a6f78;--line:#e2dfd5;--blue:#2a5fd9;--max:1120px;
+    font-family:"Inter","SF Pro Text",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(800px 400px at 90% -10%,rgba(42,95,217,.10),transparent 60%),var(--paper);color:var(--ink);line-height:1.55;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:var(--max);margin:0 auto;padding:0 clamp(18px,4vw,44px)}
+  .topbar{position:sticky;top:0;z-index:20;background:rgba(244,242,236,.85);backdrop-filter:blur(14px);border-bottom:1px solid rgba(18,21,26,.08)}
+  .topbar .wrap{display:flex;align-items:center;min-height:56px;gap:12px}
+  .topbar strong{font-size:12px;letter-spacing:.14em;text-transform:uppercase}
+  .topbar span{margin-left:auto;font-size:11px;color:var(--muted)}
+  header{padding:clamp(40px,7vw,80px) 0 20px}
+  h1{font-size:clamp(34px,5.6vw,68px);line-height:.98;letter-spacing:-.045em;margin:14px 0 14px;font-weight:750;max-width:18ch}
+  .eyebrow{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted)}
+  .lede{font-size:clamp(15px,1.6vw,19px);color:var(--muted);max-width:72ch;margin:0 0 20px}
+  section{padding:30px 0}
+  .section-head{display:flex;align-items:baseline;gap:14px;margin:0 0 14px;flex-wrap:wrap}
+  .section-head .index{font-size:11px;letter-spacing:.18em;color:var(--muted)}
+  .section-head h2{margin:0;font-size:clamp(22px,2.8vw,34px);letter-spacing:-.035em}
+  .section-head p{margin:0;font-size:13px;color:var(--muted);max-width:66ch}
+  .rounds{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+  .round{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;text-align:center}
+  .round .thumb{background:radial-gradient(120% 120% at 20% 0%,#151b24 0%,#07090d 70%);border-radius:12px;padding:12px;display:flex;justify-content:center}
+  .round img{width:104px;height:104px;border-radius:18px}
+  .round h3{margin:9px 0 2px;font-size:12px}
+  .round span{display:block;font-size:10px;color:var(--muted);line-height:1.35;min-height:40px}
+  .final{display:grid;grid-template-columns:1.1fr .9fr;gap:12px}
+  .stage{background:#fbfaf7;border:1px solid var(--line);border-radius:18px;padding:18px;display:flex;align-items:center;justify-content:center;gap:18px;flex-wrap:wrap;min-height:230px}
+  .stage.dark{background:radial-gradient(120% 120% at 20% 0%,#151b24 0%,#07090d 70%);border-color:#171c24}
+  .hero{width:180px;height:180px;border-radius:28px;filter:drop-shadow(0 16px 30px rgba(0,0,0,.16))}
+  .stage.dark .hero{filter:drop-shadow(0 18px 40px rgba(0,0,0,.55))}
+  .sizes{display:flex;align-items:flex-end;gap:10px}
+  .sizes figure{margin:0;text-align:center}
+  .sizes figcaption{font-size:9px;color:var(--muted);margin-top:3px}
+  .tests{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+  .test{background:#fbfaf7;border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center;font-size:9px;color:var(--muted)}
+  .test.dark{background:#0a0d12;border-color:#171c24;color:#8f99a8}
+  .test img{display:block;margin:0 auto 5px;border-radius:10px}
+  .lockups{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+  .lockup{background:#fbfaf7;border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;align-items:center;justify-content:center}
+  .lockup.dark{background:#0a0d12;border-color:#171c24}
+  .lockup img{width:100%;max-width:360px;height:auto}
+  .note{font-size:11.5px;color:var(--muted);margin-top:10px}
+  footer{padding:26px 0 48px;color:var(--muted);font-size:11px}
+  footer .wrap{border-top:1px solid var(--line);padding-top:12px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  @media(max-width:980px){.rounds{grid-template-columns:repeat(2,1fr)}.final{grid-template-columns:1fr}.tests{grid-template-columns:1fr 1fr}.lockups{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="topbar"><div class="wrap"><strong>Barry · identidad A1</strong><span>5 rondas de pulido · 2026-12-03</span></div></div>
+
+<header class="wrap">
+  <span class="eyebrow">Pulido final · I1 → I5</span>
+  <h1>Cinco rondas más.<br/>Una sola B.</h1>
+  <p class="lede">
+    La identidad elegida es la A1: b azul JUXA con el rayo como contador del bowl. Estas cinco rondas
+    no cambian la idea; ajustan lo que el ojo siente: centrado óptico, geometría del rayo, peso de la
+    letra, favicon de 16 px y sistema (mono, lockup, tile).
+  </p>
+</header>
+
+<main class="wrap">
+  <section id="rondas">
+    <div class="section-head"><span class="index">01 / RONDAS</span><div><h2>El paso a paso</h2><p>Cada ronda es un asset real; I5 es el maestro que se aplica.</p></div></div>
+    <div class="rounds">
+      <div class="round"><div class="thumb"><img src="../assets/identity/polish/i1.svg" alt="I1"></div><h3>I1 · Óptica</h3><span>Rayo +2/+1 px: el hueco pesa menos a la izquierda; el bowl se lee centrado.</span></div>
+      <div class="round"><div class="thumb"><img src="../assets/identity/polish/i2.svg" alt="I2"></div><h3>I2 · Rayo</h3><span>Bolt 70 × 114, esquinas 6 px y punta +3 px. Más presencia a 32 px.</span></div>
+      <div class="round"><div class="thumb"><img src="../assets/identity/polish/i3.svg" alt="I3"></div><h3>I3 · Letra</h3><span>Asta 62, bowl 81, radio 12 y overshoot 3 px; unión más limpia.</span></div>
+      <div class="round"><div class="thumb"><img src="../assets/identity/polish/i4.svg" alt="I4"></div><h3>I4 · 16 px</h3><span>Variante de favicon: bolt 74 × 122, trazo 7 y escala 1.30.</span></div>
+      <div class="round"><div class="thumb"><img src="../assets/identity/polish/i5.svg" alt="I5"></div><h3>I5 · Sistema</h3><span>Tile 116, mono, lockup y contraste. El maestro final.</span></div>
+    </div>
+  </section>
+
+  <section id="final">
+    <div class="section-head"><span class="index">02 / MAESTRO</span><div><h2>I5 en vivo</h2><p>180/64/32/20/16, claro y oscuro, squint, gris, mono y lockup.</p></div></div>
+    <div class="final">
+      <div class="stage"><img class="hero" src="../assets/identity/polish/i5.svg" alt="I5" /><div class="sizes">
+        <figure><img src="../assets/identity/polish/i5.svg" width="64"><figcaption>64</figcaption></figure>
+        <figure><img src="../assets/identity/polish/i5.svg" width="32"><figcaption>32</figcaption></figure>
+        <figure><img src="../assets/identity/polish/i5.svg" width="20"><figcaption>20</figcaption></figure>
+        <figure><img src="../assets/identity/polish/i5-favicon.svg" width="16"><figcaption>16</figcaption></figure>
+      </div></div>
+      <div class="stage dark"><img class="hero" src="../assets/identity/polish/i5.svg" alt="I5 oscuro" /><div class="sizes">
+        <figure><img src="../assets/identity/polish/i5.svg" width="64"><figcaption>64</figcaption></figure>
+        <figure><img src="../assets/identity/polish/i5.svg" width="32"><figcaption>32</figcaption></figure>
+        <figure><img src="../assets/identity/polish/i5.svg" width="20"><figcaption>20</figcaption></figure>
+        <figure><img src="../assets/identity/polish/i5-favicon.svg" width="16"><figcaption>16</figcaption></figure>
+      </div></div>
+    </div>
+    <div class="tests">
+      <div class="test"><img src="../assets/identity/polish/i5.svg" width="64" style="filter:blur(2.4px)">Squint</div>
+      <div class="test"><img src="../assets/identity/polish/i5.svg" width="64" style="filter:grayscale(1)">Gris</div>
+      <div class="test"><img src="../assets/identity/polish/i5-mono.svg" width="64">Mono</div>
+      <div class="test dark"><img src="../assets/identity/polish/i5-white.svg" width="64">Blanco</div>
+    </div>
+    <div class="lockups">
+      <div class="lockup"><img src="../assets/identity/barry-logo.svg" alt="Lockup claro"></div>
+      <div class="lockup dark"><img src="../assets/identity/barry-logo-dark.svg" alt="Lockup oscuro"></div>
+    </div>
+    <p class="note">I5 todavía no está aplicado a producción hasta reconstruir el paquete; la web/Native siguen con el maestro anterior (A1 base). Este laboratorio es la decisión de la última ronda.</p>
+  </section>
+</main>
+
+<footer><div class="wrap"><span>Barry by JUXA · identidad A1 · pulido I1–I5</span><span>Assets: assets/identity/polish/</span></div></footer>
+</body>
+</html>

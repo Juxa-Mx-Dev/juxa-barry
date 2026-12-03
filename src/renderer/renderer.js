@@ -4,6 +4,40 @@
  */
 const api = window.barry;
 const $ = (id) => document.getElementById(id);
+const JXMAIL_URL = "https://jxmail-web-staging-an44q7h2fq-uc.a.run.app";
+
+function temaGuardado() {
+  try {
+    const tema = localStorage.getItem("barry-theme") || "system";
+    return tema === "light" || tema === "dark" ? tema : "system";
+  } catch {
+    return "system";
+  }
+}
+
+function temaEfectivo() {
+  const explicito = document.documentElement.dataset.theme;
+  if (explicito === "light" || explicito === "dark") return explicito;
+  return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
+function actualizarBotonTema() {
+  const boton = $("theme");
+  if (!boton) return;
+  const oscuro = temaEfectivo() === "dark";
+  const etiqueta = oscuro ? "Cambiar a modo día" : "Cambiar a modo noche";
+  boton.setAttribute("aria-label", etiqueta);
+  boton.title = etiqueta;
+}
+
+function aplicarTema(tema, persistir = true) {
+  if (persistir) {
+    try { localStorage.setItem("barry-theme", tema); } catch { /* file:// sin storage */ }
+  }
+  if (tema === "light" || tema === "dark") document.documentElement.dataset.theme = tema;
+  else document.documentElement.removeAttribute("data-theme");
+  actualizarBotonTema();
+}
 
 let tabs = [];
 let activeId = null;
@@ -199,7 +233,195 @@ async function cerrarDrawer() {
   $("drawer").hidden = true;
 }
 
+
+const NOMBRES_MOTOR = {
+  barry: "Barry Search",
+  google: "Google",
+  bing: "Bing",
+  brave: "Brave Search",
+  duckduckgo: "DuckDuckGo",
+};
+
+function tarjetaSettings(titulo) {
+  const card = document.createElement("section");
+  card.className = "barry-setting-card";
+  const h3 = document.createElement("h3");
+  h3.textContent = titulo;
+  card.appendChild(h3);
+  return card;
+}
+
+function pintarSettings(data) {
+  const body = $("settings-body");
+  body.textContent = "";
+
+  // Cuenta JXMail — acción real: abre el login de JXMail en una pestaña nueva.
+  const cuenta = tarjetaSettings("Cuenta");
+  const fila = document.createElement("div");
+  fila.className = "barry-account-row";
+  const avatar = document.createElement("span");
+  avatar.className = "barry-avatar";
+  avatar.textContent = "JX";
+  avatar.setAttribute("aria-hidden", "true");
+  const info = document.createElement("div");
+  const nombre = document.createElement("strong");
+  nombre.textContent = "JXMail";
+  const detalle = document.createElement("span");
+  detalle.textContent = "Inicia sesión para tus sesiones, historial y preferencias.";
+  info.append(nombre, detalle);
+  const login = document.createElement("button");
+  login.type = "button";
+  login.className = "barry-primary";
+  login.textContent = "Iniciar sesión";
+  login.addEventListener("click", async () => {
+    await api.tabs.new(JXMAIL_URL);
+    await cerrarAjustes();
+  });
+  fila.append(avatar, info, login);
+  cuenta.appendChild(fila);
+
+  // Apariencia — día/noche/sistema.
+  const apariencia = tarjetaSettings("Apariencia");
+  const segmento = document.createElement("div");
+  segmento.className = "barry-segment";
+  for (const [id, etiqueta] of [["system", "Sistema"], ["light", "Día"], ["dark", "Noche"]]) {
+    const boton = document.createElement("button");
+    boton.type = "button";
+    boton.className = "barry-segment-btn" + (temaGuardado() === id ? " active" : "");
+    boton.textContent = etiqueta;
+    boton.setAttribute("aria-pressed", String(temaGuardado() === id));
+    boton.addEventListener("click", () => {
+      aplicarTema(id);
+      for (const otro of segmento.querySelectorAll("button")) {
+        const activo = otro === boton;
+        otro.classList.toggle("active", activo);
+        otro.setAttribute("aria-pressed", String(activo));
+      }
+    });
+    segmento.appendChild(boton);
+  }
+  apariencia.appendChild(segmento);
+
+  // Búsqueda.
+  const busqueda = tarjetaSettings("Búsqueda");
+  const etiqueta = document.createElement("label");
+  etiqueta.className = "barry-setting-label";
+  etiqueta.textContent = "Motor de búsqueda";
+  const select = document.createElement("select");
+  select.className = "barry-setting-select";
+  select.id = "settings-engine";
+  for (const [id, nombreMotor] of Object.entries(NOMBRES_MOTOR)) {
+    const opcion = document.createElement("option");
+    opcion.value = id;
+    opcion.textContent = nombreMotor;
+    if (data.settings?.engine === id) opcion.selected = true;
+    select.appendChild(opcion);
+  }
+  etiqueta.appendChild(select);
+  const filaBusqueda = document.createElement("div");
+  filaBusqueda.className = "barry-setting-inline";
+  const guardar = document.createElement("button");
+  guardar.type = "button";
+  guardar.className = "barry-secondary";
+  guardar.textContent = "Guardar motor";
+  const estadoMotor = document.createElement("span");
+  estadoMotor.className = "barry-setting-status";
+  guardar.addEventListener("click", async () => {
+    const ok = await api.settings.setSearch(select.value);
+    estadoMotor.textContent = ok ? "Motor actualizado." : "No se pudo actualizar.";
+  });
+  filaBusqueda.append(guardar, estadoMotor);
+  busqueda.append(etiqueta, filaBusqueda);
+
+  // Privacidad — limpia cookies/caché de la partición, no la cuenta JXMail.
+  const privacidad = tarjetaSettings("Privacidad");
+  const nota = document.createElement("p");
+  nota.className = "barry-setting-hint";
+  nota.textContent = "Cookies, almacenamiento y caché de este equipo. No se comparte entre cuentas.";
+  const filaPrivacidad = document.createElement("div");
+  filaPrivacidad.className = "barry-setting-inline";
+  const borrar = document.createElement("button");
+  borrar.type = "button";
+  borrar.className = "barry-secondary";
+  borrar.textContent = "Borrar datos de navegación";
+  const estadoBorrar = document.createElement("span");
+  estadoBorrar.className = "barry-setting-status";
+  borrar.addEventListener("click", async () => {
+    const ok = await api.privacy.clear();
+    estadoBorrar.textContent = ok ? "Datos borrados." : "Cancelado.";
+  });
+  filaPrivacidad.append(borrar, estadoBorrar);
+  privacidad.append(nota, filaPrivacidad);
+
+  // Atajos.
+  const atajos = tarjetaSettings("Atajos");
+  for (const [tecla, accion] of [
+    ["⌘L", "Abrir ubicación"],
+    ["⌘T", "Nueva pestaña"],
+    ["⌘W", "Cerrar pestaña"],
+    ["⌘R", "Recargar"],
+    ["⌘[ / ⌘]", "Atrás / adelante"],
+    ["⌘⇧M", "Menú de Barry"],
+    ["⌘,", "Ajustes"],
+  ]) {
+    const filaAtajo = document.createElement("div");
+    filaAtajo.className = "barry-setting-row";
+    filaAtajo.innerHTML = `<span>${accion}</span><kbd>${tecla}</kbd>`;
+    atajos.appendChild(filaAtajo);
+  }
+
+  // Acerca de.
+  const acerca = tarjetaSettings("Acerca de");
+  const version = document.createElement("p");
+  version.className = "barry-setting-hint";
+  version.textContent = "Barry by JUXA · navegador de trabajo · JX Labs.";
+  acerca.appendChild(version);
+
+  body.append(cuenta, apariencia, busqueda, privacidad, atajos, acerca);
+}
+
+async function abrirAjustesModal() {
+  if (!$("drawer").hidden) $("drawer").hidden = true;
+  const data = await api.panel.open("settings");
+  pintarSettings(data);
+  $("settings-modal").hidden = false;
+  $("settings-close").focus();
+  void api.info?.().then((info) => {
+    const version = $("settings-version");
+    if (version && info?.version) {
+      version.textContent = `Barry by JUXA · v${info.version}`;
+    }
+  });
+}
+
+async function cerrarAjustes() {
+  if ($("settings-modal").hidden) return;
+  $("settings-modal").hidden = true;
+  await api.panel.close();
+  $("settings").focus();
+}
+
+function atraparFocoModal(event) {
+  const modal = $("settings-modal");
+  if (modal.hidden || event.key !== "Tab") return;
+  const focusables = [...modal.querySelectorAll(
+    'button, select, input, a[href], [tabindex]:not([tabindex="-1"])',
+  )].filter((el) => !el.disabled && el.offsetParent !== null);
+  if (focusables.length === 0) return;
+  const primero = focusables[0];
+  const ultimo = focusables[focusables.length - 1];
+  if (event.shiftKey && document.activeElement === primero) {
+    event.preventDefault();
+    ultimo.focus();
+  } else if (!event.shiftKey && document.activeElement === ultimo) {
+    event.preventDefault();
+    primero.focus();
+  }
+}
+
 async function iniciar() {
+  aplicarTema(temaGuardado(), false);
+  window.matchMedia?.("(prefers-color-scheme: dark)").addEventListener?.("change", actualizarBotonTema);
   aplicarEstado(await api.tabs.list());
   api.tabs.onUpdate(aplicarEstado);
 
@@ -214,22 +436,50 @@ async function iniciar() {
   $("new-tab").addEventListener("click", () => api.tabs.new());
   $("history").addEventListener("click", () => void abrirDrawer("history"));
   $("downloads").addEventListener("click", () => void abrirDrawer("downloads"));
-  $("settings").addEventListener("click", () => void abrirDrawer("settings"));
+  $("settings").addEventListener("click", () => void abrirAjustesModal());
+  $("account").addEventListener("click", () => void api.tabs.new(JXMAIL_URL));
+  $("menu").addEventListener("click", () => void api.menu.open());
+  $("theme").addEventListener("click", () => {
+    aplicarTema(temaEfectivo() === "dark" ? "light" : "dark");
+  });
+  $("settings-close").addEventListener("click", () => void cerrarAjustes());
+  document.querySelectorAll("[data-settings-close]").forEach((el) => {
+    el.addEventListener("click", () => void cerrarAjustes());
+  });
   api.panel.onOpenRequest((kind) => {
-    void abrirDrawer(kind);
+    if (kind === "settings") void abrirAjustesModal();
+    else void abrirDrawer(kind);
   });
   $("drawer-close").addEventListener("click", () => void cerrarDrawer());
   api.panel.onUpdate((data) => {
-    if (!$("drawer").hidden && data.kind) pintarDrawer(data.kind, data);
+    if (data.kind === "settings" && !$("settings-modal").hidden) {
+      pintarSettings(data);
+    } else if (!$("drawer").hidden && data.kind) {
+      pintarDrawer(data.kind, data);
+    }
   });
 
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && !$("drawer").hidden) {
-      void cerrarDrawer();
-      return;
+    if (event.key === "Escape") {
+      if (!$("settings-modal").hidden) {
+        void cerrarAjustes();
+        return;
+      }
+      if (!$("drawer").hidden) {
+        void cerrarDrawer();
+        return;
+      }
+    }
+    if (!$("settings-modal").hidden) {
+      atraparFocoModal(event);
     }
     const meta = event.metaKey || event.ctrlKey;
     if (!meta) return;
+    if (event.shiftKey && event.key.toLowerCase() === "m") {
+      event.preventDefault();
+      void api.menu.open();
+      return;
+    }
     if (event.key.toLowerCase() === "l") {
       event.preventDefault();
       $("url").focus();

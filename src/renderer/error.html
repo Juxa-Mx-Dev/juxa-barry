@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>No se pudo conectar — Barry</title>
+    <script>
+      (() => {
+        try {
+          const t = localStorage.getItem("barry-theme") || "system";
+          if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+        } catch { /* sin storage */ }
+      })();
+    </script>
+    <style>
+      :root, :root[data-theme="light"] {
+        color-scheme: light;
+        --bg:#fafaf9; --surface:#f2f0ec; --elevated:#e9e6e0; --ink:#14120f;
+        --muted:#55514a; --line:#d9d5cd; --line-strong:#bdb7ad;
+        --accent:#0b57d0; --accent-hover:#0a4cb8; --accent-ink:#fff; --accent-soft:#e8f0fe;
+        --focus:#4176e6; --shadow: 0 1px 0 rgba(255,255,255,.7) inset, 0 24px 60px -36px rgba(20,18,15,.5);
+        --font: Inter, "SF Pro Text", system-ui, -apple-system, "Segoe UI", sans-serif;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) {
+          color-scheme: dark;
+          --bg:#0f0e0d; --surface:#171615; --elevated:#1f1e1c; --ink:#fafaf9;
+          --muted:#a8a29a; --line:#2a2825; --line-strong:#3b3833;
+          --accent:#a8c7fa; --accent-hover:#c3d7fb; --accent-ink:#0b1220; --accent-soft:#1b2b45;
+          --focus:#7aaaff; --shadow: 0 1px 0 rgba(255,255,255,.04) inset, 0 30px 80px -40px rgba(0,0,0,.98);
+        }
+      }
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+        --bg:#0f0e0d; --surface:#171615; --elevated:#1f1e1c; --ink:#fafaf9;
+        --muted:#a8a29a; --line:#2a2825; --line-strong:#3b3833;
+        --accent:#a8c7fa; --accent-hover:#c3d7fb; --accent-ink:#0b1220; --accent-soft:#1b2b45;
+        --focus:#7aaaff; --shadow: 0 1px 0 rgba(255,255,255,.04) inset, 0 30px 80px -40px rgba(0,0,0,.98);
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin:0; min-height:100vh; display:grid; place-items:center;
+        background:
+          radial-gradient(760px 420px at 50% -10%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 70%),
+          var(--bg);
+        color:var(--ink); font-family:var(--font); -webkit-font-smoothing:antialiased; padding:32px;
+      }
+      .card {
+        width:min(560px,100%); background:var(--surface); border:1px solid var(--line);
+        border-radius:20px; box-shadow:var(--shadow); padding:28px;
+      }
+      .head { display:flex; align-items:center; gap:10px; margin-bottom:16px; }
+      .head img { width:40px; height:40px; border-radius:11px; }
+      .head .brand { font-size:18px; font-weight:700; letter-spacing:-.03em; }
+      .head .juxa { margin-left:auto; height:12px; width:auto; opacity:.9; }
+      h1 { margin:0 0 8px; font-size:24px; letter-spacing:-.035em; }
+      p { margin:0 0 10px; color:var(--muted); font-size:13px; line-height:1.55; }
+      code { font-family:"SF Mono", ui-monospace, Menlo, monospace; font-size:11px; color:var(--ink); background:var(--elevated); border-radius:5px; padding:2px 5px; word-break:break-all; }
+      .actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:18px; }
+      .btn {
+        display:inline-flex; align-items:center; justify-content:center; height:34px; padding:0 14px;
+        border-radius:999px; border:1px solid var(--line); background:var(--elevated);
+        color:var(--ink); text-decoration:none; font-size:12px; font-weight:600; cursor:pointer;
+        transition: border-color 150ms ease, background 150ms ease, transform 150ms ease;
+      }
+      .btn:hover { border-color:var(--line-strong); transform:translateY(-1px); }
+      .btn.primary { background:var(--accent); border-color:var(--accent); color:var(--accent-ink); }
+      .btn.primary:hover { background:var(--accent-hover); border-color:var(--accent-hover); }
+      .note { margin-top:18px; padding-top:14px; border-top:1px solid var(--line); font-size:11px; color:var(--muted); }
+      .note strong { color:var(--ink); font-weight:600; }
+      @media (prefers-reduced-motion: reduce) { * { transition:none !important; } }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <div class="head">
+        <img src="../../assets/barry-mark.svg" alt="" />
+        <span class="brand">Barry</span>
+        <img class="juxa" src="../../assets/juxa-logo.png" alt="JUXA" />
+      </div>
+      <h1>No se pudo cargar el sitio</h1>
+      <p>Revisa la dirección o tu conexión e inténtalo de nuevo.</p>
+      <p><code id="failed-url">—</code></p>
+      <div class="actions">
+        <a class="btn primary" id="retry" href="#">Reintentar</a>
+        <a class="btn" id="google" href="#">Buscar en Google</a>
+        <a class="btn" href="https://juxa-harness-staging-571188952452.us-central1.run.app">Abrir Harness</a>
+        <a class="btn" href="./start.html">Nueva pestaña</a>
+      </div>
+      <div class="note">
+        <strong>Barry by JUXA.</strong> Puedes reintentar, buscar en Google o abrir el Harness.
+      </div>
+    </main>
+    <script>
+      const params = new URLSearchParams(location.search);
+      const failed = params.get("url") || "";
+      const code = params.get("code") || "";
+      const desc = params.get("desc") || "";
+      const urlEl = document.getElementById("failed-url");
+      if (failed) urlEl.textContent = failed;
+      const retry = document.getElementById("retry");
+      if (failed) retry.href = failed;
+      const google = document.getElementById("google");
+      let query = failed;
+      try {
+        const parsed = new URL(failed);
+        query = parsed.searchParams.get("q") || failed;
+      } catch { /* URL inválida */ }
+      google.href = `https://www.google.com/search?q=${encodeURIComponent(query)}`;
+      if (code || desc) {
+        const note = document.querySelector(".note");
+        note.insertAdjacentHTML("beforeend", `<br><span>${code ? `Error ${code}. ` : ""}${desc}</span>`);
+      }
+    </script>
+  </body>
+</html>

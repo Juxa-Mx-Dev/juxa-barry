@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Barry — B más grande · A1 / A3 · auditoría en vivo</title>
+<style>
+  :root{--paper:#f4f2ec;--card:#fff;--ink:#12151a;--muted:#6a6f78;--line:#e2dfd5;--stage:#0a0d12;--blue:#2a5fd9;--max:1180px;
+    font-family:"Inter","SF Pro Text",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(900px 420px at 90% -10%,rgba(42,95,217,.10),transparent 60%),var(--paper);color:var(--ink);line-height:1.55;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:var(--max);margin:0 auto;padding:0 clamp(18px,4vw,44px)}
+  .topbar{position:sticky;top:0;z-index:30;background:rgba(244,242,236,.84);backdrop-filter:blur(14px);border-bottom:1px solid rgba(18,21,26,.08)}
+  .topbar .wrap{display:flex;align-items:center;gap:16px;min-height:58px;flex-wrap:wrap}
+  .topbar strong{font-size:12px;letter-spacing:.14em;text-transform:uppercase}
+  .nav{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap}
+  .nav a{font-size:11.5px;color:var(--muted);text-decoration:none;border:1px solid transparent;border-radius:999px;padding:5px 9px}
+  .nav a:hover{color:var(--ink);border-color:#d3cfc2;background:#fff}
+  .hero{padding:clamp(44px,8vw,84px) 0 26px}
+  .eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);border:1px solid #d3cfc2;border-radius:999px;padding:6px 11px;background:rgba(255,255,255,.6)}
+  .eyebrow i{width:7px;height:7px;border-radius:50%;background:var(--blue);box-shadow:0 0 0 3px rgba(42,95,217,.18)}
+  h1{font-size:clamp(36px,6vw,74px);line-height:.98;letter-spacing:-.045em;margin:18px 0 16px;font-weight:750;max-width:18ch}
+  .lede{font-size:clamp(15px,1.6vw,19px);color:var(--muted);max-width:70ch;margin:0 0 22px}
+  .brief{display:grid;grid-template-columns:1.1fr .9fr;gap:12px}
+  .brief-box{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px 20px}
+  .brief-box h3{margin:0 0 6px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+  .brief-box ul{margin:0;padding-left:18px;font-size:13px;color:#3a3f47}.brief-box li{margin:4px 0}
+  .brief-box p{margin:0;font-size:13px;color:#3a3f47}
+  section{padding:32px 0}
+  .section-head{display:flex;align-items:baseline;gap:14px;margin:0 0 16px;flex-wrap:wrap}
+  .section-head .index{font-size:11px;letter-spacing:.18em;color:var(--muted)}
+  .section-head h2{margin:0;font-size:clamp(24px,3vw,38px);letter-spacing:-.035em;line-height:1.05}
+  .section-head p{margin:0;color:var(--muted);font-size:13px;max-width:64ch}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px;margin-bottom:14px}
+  .card-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+  .card-head h3{margin:0;font-size:20px;letter-spacing:-.03em}
+  .card-head .tag{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+  .stage{background:#f6f7f9;border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;align-items:center;justify-content:center;gap:18px;flex-wrap:wrap;min-height:220px}
+  .stage.dark{background:radial-gradient(120% 120% at 20% 0%,#151b24 0%,#07090d 70%);border-color:#171c24;margin-top:12px}
+  .hero-mark{width:170px;height:170px;border-radius:24px;filter:drop-shadow(0 16px 30px rgba(0,0,0,.16))}
+  .stage.dark .hero-mark{filter:drop-shadow(0 18px 40px rgba(0,0,0,.55))}
+  .sizes{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap}
+  .sizes figure{margin:0;text-align:center}
+  .sizes figcaption{font-size:9px;color:var(--muted);margin-top:3px}
+  .stage.dark .sizes figcaption{color:#8f99a8}
+  .tests{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:12px}
+  .test{background:#fbfaf7;border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}
+  .test img{display:block;margin:0 auto 6px;border-radius:10px}
+  .test span{font-size:9px;color:var(--muted)}
+  .test.dark{background:#0a0d12;border-color:#171c24;color:#8f99a8}
+  .test.dark span{color:#8f99a8}
+  .prog{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  .prog .step{background:#fbfaf7;border:1px solid var(--line);border-radius:14px;padding:12px;text-align:center}
+  .prog img{display:block;margin:0 auto 8px;border-radius:16px}
+  .prog b{display:block;font-size:12px}
+  .prog span{display:block;font-size:10.5px;color:var(--muted);margin-top:3px}
+  .lockups{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+  .lockup{background:#fbfaf7;border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;align-items:center;justify-content:center}
+  .lockup.dark{background:#0a0d12;border-color:#171c24}
+  .lockup img{width:100%;max-width:440px;height:auto;display:block}
+  .crit{background:#12151a;color:#f4f2ec;border-radius:22px;padding:24px}
+  .crit h3{margin:0 0 10px;font-size:22px;letter-spacing:-.03em}
+  .crit ol{margin:0;padding-left:20px;color:#c3cad4;font-size:13px}
+  .crit li{margin:7px 0}
+  .crit b{color:#fff}
+  .crit .next{margin-top:14px;padding-top:12px;border-top:1px solid #2a303a;font-size:12px;color:#9aa3b0}
+  .note{font-size:11.5px;color:var(--muted);margin-top:10px}
+  footer{padding:28px 0 52px;color:var(--muted);font-size:11px}
+  footer .wrap{border-top:1px solid var(--line);padding-top:14px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  @media(max-width:980px){.brief,.lockups,.tests{grid-template-columns:1fr 1fr}.prog{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="topbar"><div class="wrap">
+  <strong>Barry · B grande</strong>
+  <nav class="nav"><a href="#prog">Progreso</a><a href="#a1">A1</a><a href="#a3">A3</a><a href="#critica">Crítica</a></nav>
+</div></div>
+
+<header class="hero wrap">
+  <span class="eyebrow"><i></i> Auditoría en vivo · 2026-12-03</span>
+  <h1>La B más grande.<br/>El rayo más adentro.</h1>
+  <p class="lede">
+    Se sube la B de 1.15× a <strong>1.35×</strong>, se agranda el rayo (contador de 66 × 112) y se pule
+    la letra: asta de 60, bowl con overshoot de 2 px, unión con radio y esquinas del bolt a 5 px.
+    A1 es la versión limpia; A3 conserva el corte que abre el bowl. Ambas se prueban a 180/64/32/20/16,
+    claro, oscuro, squint, gris, mono y lockup.
+  </p>
+  <div class="brief">
+    <div class="brief-box">
+      <h3>Qué se cambió</h3>
+      <ul>
+        <li><strong>B 1.35×</strong> (antes 1.15×) y <strong>bolt 66 × 112</strong> (antes 56 × 100).</li>
+        <li>Asta 60, top-left radius 10, bowl r80 con <strong>overshoot de 2 px</strong>.</li>
+        <li>Bolt con esquinas redondeadas a 5 px y centrado óptico.</li>
+        <li>A3: corte de 10 px que abre el bowl sin romper la silueta.</li>
+      </ul>
+    </div>
+    <div class="brief-box">
+      <h3>Cómo leer</h3>
+      <p>
+        La B ocupa ahora ~67 % de la altura del tile. El bolt es el contador: no hay segundo rayo.
+        A3 añade un corte que solo se ve de 32 px para arriba; el favicon cierra el bowl.
+      </p>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section id="prog">
+    <div class="section-head"><span class="index">01 / PROGRESO</span><div><h2>De 1.12× a 1.35×</h2><p>La misma B, tres escalas. El salto de 1.15 a 1.35 es el que pidió el ojo.</p></div></div>
+    <div class="prog">
+      <div class="step"><img src="../assets/concepts-v3/blue-b/a1.svg" width="120" alt="A1 1.12"><b>1.12× · base</b><span>B 216 × 264 · bolt 56 × 100</span></div>
+      <div class="step"><img src="../assets/concepts-v3/blue-b/a1-r3.svg" width="120" alt="A1 1.15"><b>1.15× · pulido</b><span>B 222 × 271 · bolt 56 × 100</span></div>
+      <div class="step"><img src="../assets/concepts-v3/blue-b/a1-big.svg" width="120" alt="A1 1.30"><b>1.35× · final</b><span>B 257 × 321 · bolt 66 × 112</span></div>
+    </div>
+  </section>
+
+  <section id="a1">
+    <div class="section-head"><span class="index">02 / A1</span><div><h2>B azul, rayo adentro</h2><p>La lectura más limpia: el bolt es el hueco del bowl. Sin segundo rayo.</p></div></div>
+    <div class="card">
+      <div class="card-head"><h3>A1 · B 1.35×</h3><span class="tag">Contador rayo</span></div>
+      <div class="stage"><img class="hero-mark" src="../assets/concepts-v3/blue-b/a1-big.svg" alt="A1 grande" /><div class="sizes">
+        <figure><img src="../assets/concepts-v3/blue-b/a1-big.svg" width="64"><figcaption>64</figcaption></figure>
+        <figure><img src="../assets/concepts-v3/blue-b/a1-big.svg" width="32"><figcaption>32</figcaption></figure>
+        <figure><img src="../assets/concepts-v3/blue-b/a1-big.svg" width="20"><figcaption>20</figcaption></figure>
+        <figure><img src="../assets/concepts-v3/blue-b/a1-big-favicon.svg" width="16"><figcaption>16 fav</figcaption></figure>
+      </div></div>
+      <div class="stage dark"><img class="hero-mark" src="../assets/concepts-v3/blue-b/a1-big.svg" alt="A1 grande oscuro" /><div class="sizes">
+        <figure><img src="../assets/concepts-v3/blue-b/a1-big.svg" width="64"><figcaption>64</figcaption></figure>
+        <figure><img src="../assets/concepts-v3/blue-b/a1-big.svg" width="32"><figcaption>32</figcaption></figure>
+        <figure><img src="../assets/concepts-v3/blue-b/a1-big.svg" width="20"><figcaption>20</figcaption></figure>
+        <figure><img src="../assets/concepts-v3/blue-b/a1-big-favicon.svg" width="16"><figcaption>16 fav</figcaption></figure>
+      </div></div>
+      <div class="tests">
+        <div class="test"><img src="../assets/concepts-v3/blue-b/a1-big.svg" width="64" style="filter:blur(2.4px)"><span>Squint 64</span></div>
+        <div class="test"><img src="../assets/concepts-v3/blue-b/a1-big.svg" width="64" style="filter:grayscale(1)"><span>Gris 64</span></div>
+        <div class="test"><img src="../assets/concepts-v3/blue-b/a1-big-mono.svg" width="64"><span>Mono tinta</span></div>
+        <div class="test dark"><img src="../assets/concepts-v3/blue-b/a1-big-white.svg" width="64"><span>Mono blanco</span></div>
+      </div>
+      <div class="lockups">
+        <div class="lockup"><img src="../assets/concepts-v3/blue-b/a1-big-lockup-light.svg" alt="Lockup claro"></div>
+        <div class="lockup dark"><img src="../assets/concepts-v3/blue-b/a1-big-lockup-dark.svg" alt="Lockup oscuro"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="a3">
+    <div class="section-head"><span class="index">03 / A3</span><div><h2>B azul, rayo que abre</h2><p>El mismo esqueleto con un corte de 10 px que ventila el bowl. Solo para 32 px+.</p></div></div>
+    <div class="card">
+      <div class="card-head"><h3>A3 · B 1.35×</h3><span class="tag">Bowl abierto</span></div>
+      <div class="stage"><img class="hero-mark" src="../assets/concepts-v3/blue-b/a3-big.svg" alt="A3 grande" /><div class="sizes">
+        <figure><img src="../assets/concepts-v3/blue-b/a3-big.svg" width="64"><figcaption>64</figcaption></figure>
+        <figure><img src="../assets/concepts-v3/blue-b/a3-big.svg" width="32"><figcaption>32</figcaption></figure>
+        <figure><img src="../assets/concepts-v3/blue-b/a3-big.svg" width="20"><figcaption>20</figcaption></figure>
+        <figure><img src="../assets/concepts-v3/blue-b/a3-big-favicon.svg" width="16"><figcaption>16 fav</figcaption></figure>
+      </div></div>
+      <div class="stage dark"><img class="hero-mark" src="../assets/concepts-v3/blue-b/a3-big.svg" alt="A3 grande oscuro" /><div class="sizes">
+        <figure><img src="../assets/concepts-v3/blue-b/a3-big.svg" width="64"><figcaption>64</figcaption></figure>
+        <figure><img src="../assets/concepts-v3/blue-b/a3-big.svg" width="32"><figcaption>32</figcaption></figure>
+        <figure><img src="../assets/concepts-v3/blue-b/a3-big.svg" width="20"><figcaption>20</figcaption></figure>
+        <figure><img src="../assets/concepts-v3/blue-b/a3-big-favicon.svg" width="16"><figcaption>16 fav</figcaption></figure>
+      </div></div>
+      <div class="tests">
+        <div class="test"><img src="../assets/concepts-v3/blue-b/a3-big.svg" width="64" style="filter:blur(2.4px)"><span>Squint 64</span></div>
+        <div class="test"><img src="../assets/concepts-v3/blue-b/a3-big.svg" width="64" style="filter:grayscale(1)"><span>Gris 64</span></div>
+        <div class="test"><img src="../assets/concepts-v3/blue-b/a3-big-mono.svg" width="64"><span>Mono tinta</span></div>
+        <div class="test dark"><img src="../assets/concepts-v3/blue-b/a3-big-white.svg" width="64"><span>Mono blanco</span></div>
+      </div>
+      <div class="lockups">
+        <div class="lockup"><img src="../assets/concepts-v3/blue-b/a3-big-lockup-light.svg" alt="Lockup claro"></div>
+        <div class="lockup dark"><img src="../assets/concepts-v3/blue-b/a3-big-lockup-dark.svg" alt="Lockup oscuro"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="critica">
+    <div class="section-head"><span class="index">04 / CRÍTICA EN VIVO</span><div><h2>Qué todavía se puede refinar</h2><p>Lectura de diseñador senior sobre el resultado de las pruebas, no una lista de deseos.</p></div></div>
+    <div class="crit">
+      <h3>Lo que veo en las pruebas</h3>
+      <ol>
+        <li><b>Escala:</b> 1.35× es el nuevo punto. A 1.40× el bowl deja 73 px y el icono empieza a perder aire en el dock. <b>No subiría más.</b></li>
+        <li><b>Rayo:</b> a 32 px el bolt se lee; a 16 px se convierte en una rendija. La variante de favicon (70 × 118) ayuda, pero la siguiente ronda debe probar un bolt de <b>tres segmentos</b> para 16 px.</li>
+        <li><b>Letra:</b> el asta de 60 y el anillo de 40–48 ya tienen mejor contraste. Falta un <b>filete de 6 px</b> en la unión asta-bowl y 1 px de overshoot en el hombro superior.</li>
+        <li><b>Bolt:</b> las esquinas a 5 px suavizan; a 16 px aún se pierde. Probaría ángulos a 60° consistentes y una punta 4 px más larga.</li>
+        <li><b>Color:</b> #2A5FD9 sobre porcelana da 5.14:1. Para AAA a 16 px, probaría <b>#1D4ED8</b> (6.14:1) sin tocar el hueco.</li>
+        <li><b>A3:</b> el corte funciona a 180/64; a 32 el slit se cierra y el b vuelve a leerse cerrado. <b>El corte no debe existir a 16 px</b>; el favicon ya lo cierra.</li>
+        <li><b>Tile:</b> radio 120 (23.4 %). El mark grande pide 116–120; probaría 112 vs 120 en el dock antes de fijar.</li>
+        <li><b>Mono:</b> el hueco sobrevive en una tinta. Falta validar el lockup a 20 px de alto real en la toolbar, no solo en el SVG.</li>
+      </ol>
+      <div class="next">Siguiente ronda (si se aprueba): favicon con bolt de 3 segmentos · filete de unión · test #1D4ED8 · tile 112 vs 120 · prueba en toolbar real a 20 px.</div>
+    </div>
+    <p class="note">Nada de esto se aplica a producción. A1 y A3 viven en <code>assets/concepts-v3/blue-b/</code>; el logo vigente no se toca.</p>
+  </section>
+</main>
+
+<footer><div class="wrap">
+  <span>Barry by JUXA · B 1.35× · A1/A3 · auditoría en vivo</span>
+  <span>Assets: a1-big / a3-big · favicon · mono · lockups</span>
+</div></footer>
+</body>
+</html>
