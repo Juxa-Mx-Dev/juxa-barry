@@ -80,10 +80,14 @@
       .meta { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:16px 0 12px; color:var(--muted); font-size:11.5px; flex-wrap:wrap; }
       .meta strong { color:var(--ink); font-weight:600; }
       .status { padding:14px 0; color:var(--muted); font-size:13px; }
+      .status.loading { display:flex; align-items:center; gap:8px; }
+      .status.loading::before { content:""; width:12px; height:12px; border-radius:50%; border:2px solid var(--line-strong); border-top-color:var(--accent); animation: spin 700ms linear infinite; }
+      @keyframes spin { to { transform: rotate(360deg); } }
       .status.error { color:var(--ink); }
       .status.error code { background:var(--elevated); border-radius:5px; padding:1px 5px; font-size:11px; }
       .result {
         padding:14px 0; border-bottom:1px solid var(--line);
+        content-visibility: auto; contain-intrinsic-size: 110px;
       }
       .result:first-of-type { border-top:1px solid var(--line); }
       .sources { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 10px; }
@@ -273,6 +277,7 @@
           return;
         }
         estado("Buscando en JUXA Search…");
+        resultados.firstElementChild?.classList.add("loading");
         resumen.textContent = "Buscando en JUXA Search";
         contador.textContent = "";
         if (!window.barryStart?.webSearch) {

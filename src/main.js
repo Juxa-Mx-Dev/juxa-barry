@@ -38,6 +38,8 @@ const BARRY_SEARCH_KEY = process.env.BARRY_SEARCH_KEY || "";
 // la llave vive solo en el proceso main, nunca en el renderer.
 const DEEPSEEK_BASE_URL = (process.env.DEEPSEEK_BASE_URL || "https://api.deepseek.com").replace(/\/+$/, "");
 const DEEPSEEK_API_KEY = process.env.DEEPSEEK_API_KEY || "";
+const busquedasCache = new Map();
+const BUSQUEDA_TTL_MS = 60_000;
 const JXMAIL_URL = "https://jxmail-web-staging-an44q7h2fq-uc.a.run.app";
 const HARNESS_URL = "https://juxa-harness-staging-571188952452.us-central1.run.app";
 const SEARCH_ENGINES = { barry: "" };
@@ -652,6 +654,9 @@ async function buscarEnMotor(q) {
 ipcMain.handle("start:web-search", async (_e, texto) => {
   const q = String(texto || "").trim();
   if (!q) return { ok: false, error: "empty" };
+  const claveCache = q.toLowerCase();
+  const enCache = busquedasCache.get(claveCache);
+  if (enCache && enCache.expira > Date.now()) return enCache.data;
   if (BARRY_SEARCH_KEY) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 15000);
@@ -671,12 +676,14 @@ ipcMain.handle("start:web-search", async (_e, texto) => {
           Array.isArray(data.resultados) ? data.resultados : [],
           q,
         );
-        return {
+        const resultado = {
           ok: true,
           resultados: ranked.resultados,
           total: ranked.resultados.length,
           intencion: ranked.intencion,
         };
+        busquedasCache.set(claveCache, { expira: Date.now() + BUSQUEDA_TTL_MS, data: resultado });
+        return resultado;
       }
     } catch {
       /* cae al motor directo si está configurado */
@@ -684,7 +691,11 @@ ipcMain.handle("start:web-search", async (_e, texto) => {
       clearTimeout(timer);
     }
   }
-  return buscarEnMotor(q);
+  const resultado = await buscarEnMotor(q);
+  if (resultado.ok) {
+    busquedasCache.set(claveCache, { expira: Date.now() + BUSQUEDA_TTL_MS, data: resultado });
+  }
+  return resultado;
 });
 
 ipcMain.handle("start:search", async (_e, texto) => {
@@ -770,6 +781,8 @@ ipcMain.handle("app:info", () => ({
 }));
 
 app.setName("Barry by JUXA");
+// Performance: bfcache para back/forward instantáneo donde Chromium lo permita.
+app.commandLine.appendSwitch("enable-features", "BackForwardCache");
 
 app.whenReady().then(() => {
   crearVentana();
