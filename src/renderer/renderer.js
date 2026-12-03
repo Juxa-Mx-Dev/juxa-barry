@@ -456,16 +456,50 @@ function pintarDrawer(kind, data) {
     agregarPw.type = "button";
     agregarPw.className = "barry-setting-save";
     agregarPw.textContent = "Añadir contraseña";
-    agregarPw.addEventListener("click", async () => {
-      const origin = window.prompt("Sitio (https://…)");
-      if (!origin) return;
-      const username = window.prompt("Usuario");
-      if (!username) return;
-      const password = window.prompt("Contraseña");
-      if (!password) return;
-      const r = await api.passwords?.save?.({ origin, username, password });
-      if (!r?.ok) notaPw.textContent = "No se pudo guardar (cifrado o datos incompletos).";
-      void cargarPasswords();
+    agregarPw.addEventListener("click", () => {
+      if (document.getElementById("pw-form")) return;
+      const form = document.createElement("form");
+      form.id = "pw-form";
+      form.className = "barry-pw-form";
+      const campo = (tipo, nombre, etiqueta, extra = "") => {
+        const label = document.createElement("label");
+        label.textContent = etiqueta;
+        const input = document.createElement("input");
+        input.type = tipo; input.name = nombre; input.required = true; input.autocomplete = "off";
+        if (extra) input.placeholder = extra;
+        label.appendChild(input);
+        return label;
+      };
+      form.append(
+        campo("url", "origin", "Sitio", "https://…"),
+        campo("text", "username", "Usuario"),
+        campo("password", "password", "Contraseña"),
+      );
+      const acciones = document.createElement("div");
+      acciones.className = "barry-pw-actions";
+      const cancelar = document.createElement("button");
+      cancelar.type = "button"; cancelar.className = "barry-secondary"; cancelar.textContent = "Cancelar";
+      cancelar.addEventListener("click", () => form.remove());
+      const guardar = document.createElement("button");
+      guardar.type = "submit"; guardar.className = "barry-setting-save"; guardar.textContent = "Guardar";
+      acciones.append(cancelar, guardar);
+      form.appendChild(acciones);
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const datos = new FormData(form);
+        const r = await api.passwords?.save?.({
+          origin: String(datos.get("origin") || ""),
+          username: String(datos.get("username") || ""),
+          password: String(datos.get("password") || ""),
+        });
+        if (!r?.ok) {
+          notaPw.textContent = "No se pudo guardar (cifrado o datos incompletos).";
+          return;
+        }
+        form.remove();
+        void cargarPasswords();
+      });
+      listaPw.after(form);
     });
     void cargarPasswords();
     passwords.append(tituloPw, notaPw, listaPw, agregarPw);
