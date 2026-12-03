@@ -529,6 +529,41 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   border-radius: 5px; border: 1px solid var(--b-line);
   background: var(--b-bg); color: var(--b-ink);
 }
+.barry-local-roots { display: flex; flex-direction: column; gap: 8px; }
+.barry-local-root {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  padding-top: 8px; border-top: 1px solid var(--b-line);
+  font-size: 11px; color: var(--b-muted);
+}
+.barry-local-root > span { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
+.barry-local-detail { flex: 1 1 100%; display: flex; flex-direction: column; gap: 6px; }
+.barry-local-detail[hidden], .barry-file-preview[hidden] { display: none; }
+.barry-local-files {
+  display: flex; flex-direction: column; gap: 3px;
+  max-height: 180px; overflow: auto; padding: 6px;
+  border: 1px solid var(--b-line); border-radius: var(--b-radius-sm);
+  background: var(--b-bg);
+}
+.barry-local-file {
+  border: 0; background: transparent; color: var(--b-ink);
+  text-align: left; padding: 3px 5px; border-radius: 4px;
+  font-size: 11px; overflow-wrap: anywhere;
+}
+.barry-local-file:hover { background: var(--b-elevated); }
+.barry-file-preview {
+  margin: 0; padding: 8px; max-height: 200px; overflow: auto;
+  border: 1px solid var(--b-line); border-radius: var(--b-radius-sm);
+  background: var(--b-elevated); color: var(--b-ink);
+  font-family: var(--b-mono); font-size: 10.5px; line-height: 1.5;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.barry-device-id {
+  flex: 1 1 220px; min-width: 0; padding: 6px 9px;
+  border: 1px dashed var(--b-line-strong); border-radius: var(--b-radius-sm);
+  font-family: var(--b-mono); font-size: 11px; overflow-wrap: anywhere;
+  color: var(--b-ink); background: var(--b-bg);
+  user-select: all;
+}
 .barry-segment {
   display: inline-flex; gap: 2px; padding: 2px; width: max-content; max-width: 100%;
   border: 1px solid var(--b-line); border-radius: var(--b-radius-sm);

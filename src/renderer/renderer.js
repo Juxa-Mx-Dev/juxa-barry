@@ -996,7 +996,312 @@ function pintarSettings(data) {
     estadoPolitica.textContent = r ? "Política aplicada." : "No se pudo guardar.";
   });
   politicaCard.append(notaPolitica, allow, block, guardarPolitica, estadoPolitica);
-  lista.append(politicaCard);
+
+  // Archivos locales — consentimiento por carpeta; solo lectura, sin subir.
+  const archivosCard = tarjetaSettings("Archivos locales");
+  const notaArchivos = document.createElement("p");
+  notaArchivos.className = "barry-setting-hint";
+  notaArchivos.textContent = "Barry solo ve las carpetas que conectes. Lee texto acotado y no sube nada a la nube.";
+  const filaArchivos = document.createElement("div");
+  filaArchivos.className = "barry-setting-inline";
+  const conectarCarpeta = document.createElement("button");
+  conectarCarpeta.type = "button";
+  conectarCarpeta.className = "barry-secondary";
+  conectarCarpeta.textContent = "Conectar carpeta…";
+  const estadoArchivos = document.createElement("span");
+  estadoArchivos.className = "barry-setting-status";
+  filaArchivos.append(conectarCarpeta, estadoArchivos);
+  const raicesArchivos = document.createElement("div");
+  raicesArchivos.className = "barry-local-roots";
+
+  async function cargarRaicesArchivos() {
+    const datos = await api.localFiles?.roots?.();
+    raicesArchivos.textContent = "";
+    const raices = datos?.roots || [];
+    if (raices.length === 0) {
+      const vacio = document.createElement("p");
+      vacio.className = "barry-setting-hint";
+      vacio.textContent = "Sin carpetas conectadas.";
+      raicesArchivos.appendChild(vacio);
+      return;
+    }
+    for (const raiz of raices) {
+      const fila = document.createElement("div");
+      fila.className = "barry-local-root";
+      const ruta = document.createElement("span");
+      ruta.textContent = `${raiz.label} · ${raiz.path}`;
+      const ver = document.createElement("button");
+      ver.type = "button";
+      ver.className = "barry-secondary";
+      ver.textContent = "Ver archivos";
+      const quitar = document.createElement("button");
+      quitar.type = "button";
+      quitar.className = "barry-secondary";
+      quitar.textContent = "Quitar";
+      const detalle = document.createElement("div");
+      detalle.className = "barry-local-detail";
+      detalle.hidden = true;
+      ver.addEventListener("click", async () => {
+        if (!detalle.hidden) {
+          detalle.hidden = true;
+          return;
+        }
+        detalle.textContent = "";
+        detalle.hidden = false;
+        const listado = await api.localFiles?.list?.({ rootId: raiz.id, limit: 60, maxDepth: 3 });
+        if (!listado?.ok) {
+          detalle.textContent = `No se pudo listar: ${listado?.error || "error"}`;
+          return;
+        }
+        if (listado.files.length === 0) {
+          detalle.textContent = "No hay archivos de texto en esta carpeta.";
+          return;
+        }
+        const listaArchivos = document.createElement("div");
+        listaArchivos.className = "barry-local-files";
+        const vista = document.createElement("pre");
+        vista.className = "barry-file-preview";
+        vista.hidden = true;
+        for (const archivo of listado.files.slice(0, 40)) {
+          const botonArchivo = document.createElement("button");
+          botonArchivo.type = "button";
+          botonArchivo.className = "barry-local-file";
+          botonArchivo.textContent = archivo.path;
+          botonArchivo.addEventListener("click", async () => {
+            const leido = await api.localFiles?.read?.({ rootId: raiz.id, path: archivo.path });
+            vista.hidden = false;
+            vista.textContent = leido?.ok
+              ? `${archivo.path}${leido.truncated ? " (lectura acotada)" : ""}\n\n${leido.content}`
+              : `No se pudo leer ${archivo.path}: ${leido?.error || "error"}`;
+          });
+          listaArchivos.appendChild(botonArchivo);
+        }
+        detalle.append(listaArchivos, vista);
+        if (listado.truncated) {
+          const aviso = document.createElement("p");
+          aviso.className = "barry-setting-hint";
+          aviso.textContent = "Listado acotado; conecta una carpeta más específica si hace falta.";
+          detalle.appendChild(aviso);
+        }
+      });
+      quitar.addEventListener("click", async () => {
+        const resultado = await api.localFiles?.revoke?.(raiz.id);
+        estadoArchivos.textContent = resultado?.ok ? "Carpeta desconectada." : "No se pudo quitar.";
+        await cargarRaicesArchivos();
+      });
+      fila.append(ruta, ver, quitar, detalle);
+      raicesArchivos.appendChild(fila);
+    }
+  }
+
+  conectarCarpeta.addEventListener("click", async () => {
+    estadoArchivos.textContent = "Esperando permiso…";
+    const resultado = await api.localFiles?.grant?.();
+    if (resultado?.ok) estadoArchivos.textContent = "Carpeta conectada. Solo lectura.";
+    else if (resultado?.error !== "cancelado") {
+      estadoArchivos.textContent = `No se pudo conectar: ${resultado?.error || "error"}`;
+    } else estadoArchivos.textContent = "Cancelado.";
+    await cargarRaicesArchivos();
+  });
+  void cargarRaicesArchivos();
+  archivosCard.append(notaArchivos, filaArchivos, raicesArchivos);
+
+  // Tareas programadas — solo acciones declarativas; sin código arbitrario.
+  const tareasCard = tarjetaSettings("Tareas programadas");
+  const notaTareas = document.createElement("p");
+  notaTareas.className = "barry-setting-hint";
+  notaTareas.textContent = "Abrir una URL, buscar o mostrar un recordatorio. La cola vive en este equipo.";
+  const tipoTarea = document.createElement("select");
+  tipoTarea.className = "barry-setting-select";
+  for (const [valor, etiqueta] of [
+    ["open_url", "Abrir URL"],
+    ["search", "Buscar en Barry"],
+    ["notify", "Recordatorio"],
+  ]) {
+    const opcion = document.createElement("option");
+    opcion.value = valor;
+    opcion.textContent = etiqueta;
+    tipoTarea.appendChild(opcion);
+  }
+  const detalleTarea = document.createElement("input");
+  detalleTarea.type = "text";
+  detalleTarea.className = "barry-setting-select";
+  detalleTarea.placeholder = "https://juxa.io";
+  detalleTarea.setAttribute("aria-label", "Detalle de la tarea");
+  const minutosTarea = document.createElement("input");
+  minutosTarea.type = "number";
+  minutosTarea.min = "1";
+  minutosTarea.max = String(7 * 24 * 60);
+  minutosTarea.value = "5";
+  minutosTarea.className = "barry-setting-select";
+  minutosTarea.setAttribute("aria-label", "Minutos hasta ejecutar");
+  const programarTarea = document.createElement("button");
+  programarTarea.type = "button";
+  programarTarea.className = "barry-secondary";
+  programarTarea.textContent = "Programar";
+  const estadoTareas = document.createElement("span");
+  estadoTareas.className = "barry-setting-status";
+  const listaTareas = document.createElement("div");
+  listaTareas.className = "barry-local-roots";
+  const ESTADOS_TAREA = {
+    pending: "Pendiente",
+    running: "Ejecutando",
+    done: "Hecha",
+    failed: "Fallida",
+    cancelled: "Cancelada",
+  };
+  tipoTarea.addEventListener("change", () => {
+    detalleTarea.placeholder =
+      tipoTarea.value === "open_url"
+        ? "https://juxa.io"
+        : tipoTarea.value === "search"
+          ? "pregunta para Barry Search"
+          : "mensaje del recordatorio";
+  });
+  async function cargarTareas() {
+    const datos = await api.scheduler?.list?.();
+    listaTareas.textContent = "";
+    const tareas = datos?.tasks || [];
+    if (tareas.length === 0) {
+      const vacio = document.createElement("p");
+      vacio.className = "barry-setting-hint";
+      vacio.textContent = "Sin tareas programadas.";
+      listaTareas.appendChild(vacio);
+      return;
+    }
+    for (const tarea of tareas) {
+      const fila = document.createElement("div");
+      fila.className = "barry-setting-row";
+      const texto = document.createElement("span");
+      const fecha = new Date(tarea.runAt).toLocaleString();
+      texto.textContent = `${tarea.label} · ${fecha} · ${ESTADOS_TAREA[tarea.status] || tarea.status}${tarea.lastError ? ` (${tarea.lastError})` : ""}`;
+      fila.appendChild(texto);
+      if (tarea.status === "pending") {
+        const cancelar = document.createElement("button");
+        cancelar.type = "button";
+        cancelar.className = "barry-secondary";
+        cancelar.textContent = "Cancelar";
+        cancelar.addEventListener("click", async () => {
+          await api.scheduler?.cancel?.(tarea.id);
+          await cargarTareas();
+        });
+        fila.appendChild(cancelar);
+      }
+      listaTareas.appendChild(fila);
+    }
+  }
+  programarTarea.addEventListener("click", async () => {
+    const detalle = detalleTarea.value.trim();
+    const payload =
+      tipoTarea.value === "open_url"
+        ? { url: detalle }
+        : tipoTarea.value === "search"
+          ? { query: detalle }
+          : { message: detalle };
+    const resultado = await api.scheduler?.add?.({
+      type: tipoTarea.value,
+      payload,
+      enMinutos: Number(minutosTarea.value),
+    });
+    estadoTareas.textContent = resultado?.ok
+      ? "Tarea programada."
+      : `No se pudo programar: ${resultado?.error || "error"}`;
+    if (resultado?.ok) detalleTarea.value = "";
+    await cargarTareas();
+  });
+  void cargarTareas();
+  tareasCard.append(
+    notaTareas,
+    tipoTarea,
+    detalleTarea,
+    minutosTarea,
+    programarTarea,
+    estadoTareas,
+    listaTareas,
+  );
+
+  // Dispositivo — id local visible y copiable; sin secreto ni red.
+  const dispositivoCard = tarjetaSettings("Dispositivo");
+  const notaDispositivo = document.createElement("p");
+  notaDispositivo.className = "barry-setting-hint";
+  notaDispositivo.textContent = "ID local para emparejar Barry con tu cuenta o panel. No contiene secretos.";
+  const filaDispositivo = document.createElement("div");
+  filaDispositivo.className = "barry-setting-inline";
+  const codigoDispositivo = document.createElement("code");
+  codigoDispositivo.className = "barry-device-id";
+  codigoDispositivo.textContent = "…";
+  const copiarDispositivo = document.createElement("button");
+  copiarDispositivo.type = "button";
+  copiarDispositivo.className = "barry-secondary";
+  copiarDispositivo.textContent = "Copiar ID";
+  const estadoDispositivo = document.createElement("span");
+  estadoDispositivo.className = "barry-setting-status";
+  api.pairing?.info?.().then((info) => {
+    if (info?.deviceId) codigoDispositivo.textContent = info.deviceId;
+  }).catch(() => {});
+  copiarDispositivo.addEventListener("click", async () => {
+    const ok = await api.pairing?.copy?.();
+    estadoDispositivo.textContent = ok ? "ID copiado." : "No se pudo copiar.";
+  });
+  filaDispositivo.append(codigoDispositivo, copiarDispositivo, estadoDispositivo);
+  dispositivoCard.append(notaDispositivo, filaDispositivo);
+
+  // Actualizaciones — feed propio por env; sin feed no hay red ni GitHub.
+  const actualizacionesCard = tarjetaSettings("Actualizaciones");
+  const notaActualizaciones = document.createElement("p");
+  notaActualizaciones.className = "barry-setting-hint";
+  const estadoActualizaciones = document.createElement("span");
+  estadoActualizaciones.className = "barry-setting-status";
+  const accionActualizacion = document.createElement("button");
+  accionActualizacion.type = "button";
+  accionActualizacion.className = "barry-secondary";
+  accionActualizacion.textContent = "Buscar actualización";
+  let estadoUpdater = { state: "disabled" };
+  function pintarActualizacion(estado) {
+    estadoUpdater = estado || { state: "disabled" };
+    accionActualizacion.disabled = false;
+    if (estadoUpdater.state === "disabled") {
+      notaActualizaciones.textContent = "Feed de actualizaciones no configurado (BARRY_UPDATE_FEED). Barry no busca en GitHub ni descarga nada.";
+      accionActualizacion.textContent = "Sin feed";
+      accionActualizacion.disabled = true;
+    } else if (estadoUpdater.state === "checking") {
+      notaActualizaciones.textContent = "Buscando actualizaciones en el feed de JUXA…";
+      accionActualizacion.textContent = "Buscando…";
+      accionActualizacion.disabled = true;
+    } else if (estadoUpdater.state === "available") {
+      notaActualizaciones.textContent = `Versión ${estadoUpdater.version || "nueva"} disponible. La descarga la decides tú.`;
+      accionActualizacion.textContent = "Descargar";
+    } else if (estadoUpdater.state === "downloading") {
+      notaActualizaciones.textContent = `Descargando${Number.isFinite(estadoUpdater.percent) ? ` ${Math.round(estadoUpdater.percent)}%` : "…"}`;
+      accionActualizacion.textContent = "Descargando…";
+      accionActualizacion.disabled = true;
+    } else if (estadoUpdater.state === "downloaded") {
+      notaActualizaciones.textContent = "Actualización lista para instalarse al reiniciar.";
+      accionActualizacion.textContent = "Reiniciar e instalar";
+    } else if (estadoUpdater.state === "not-available") {
+      notaActualizaciones.textContent = "Barry está al día.";
+      accionActualizacion.textContent = "Buscar de nuevo";
+    } else if (estadoUpdater.state === "error") {
+      notaActualizaciones.textContent = `No se pudo actualizar: ${estadoUpdater.error || "error"}`;
+      accionActualizacion.textContent = "Reintentar";
+    } else {
+      notaActualizaciones.textContent = "Listo para buscar actualizaciones en el feed de JUXA.";
+      accionActualizacion.textContent = "Buscar actualización";
+    }
+    estadoActualizaciones.textContent = estadoUpdater.feed || "";
+  }
+  accionActualizacion.addEventListener("click", async () => {
+    if (estadoUpdater.state === "available") {
+      pintarActualizacion(await api.updates?.download?.());
+    } else if (estadoUpdater.state === "downloaded") {
+      const ok = await api.updates?.install?.();
+      if (!ok) pintarActualizacion({ ...estadoUpdater, state: "error", error: "instalación no disponible" });
+    } else {
+      pintarActualizacion(await api.updates?.check?.());
+    }
+  });
+  void api.updates?.status?.().then(pintarActualizacion).catch(() => {});
+  actualizacionesCard.append(notaActualizaciones, accionActualizacion, estadoActualizaciones);
 
   // Atajos.
   const atajos = tarjetaSettings("Atajos");
@@ -1023,7 +1328,24 @@ function pintarSettings(data) {
   version.textContent = "Barry by JUXA · navegador de trabajo · JX Labs.";
   acerca.appendChild(version);
 
-  body.append(cuenta, perfil, apariencia, busqueda, privacidad, passwords, idioma, accesibilidad, inicio, atajos, acerca);
+  body.append(
+    cuenta,
+    perfil,
+    apariencia,
+    busqueda,
+    privacidad,
+    passwords,
+    archivosCard,
+    tareasCard,
+    dispositivoCard,
+    actualizacionesCard,
+    idioma,
+    accesibilidad,
+    inicio,
+    politicaCard,
+    atajos,
+    acerca,
+  );
 }
 
 async function abrirAjustesModal() {

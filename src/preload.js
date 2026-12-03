@@ -110,6 +110,38 @@ contextBridge.exposeInMainWorld("barry", {
     get: () => ipcRenderer.invoke("startup:get"),
     set: (habilitado) => ipcRenderer.invoke("startup:set", Boolean(habilitado)),
   },
+  updates: {
+    status: () => ipcRenderer.invoke("updates:status"),
+    check: () => ipcRenderer.invoke("updates:check"),
+    download: () => ipcRenderer.invoke("updates:download"),
+    install: () => ipcRenderer.invoke("updates:install"),
+    onUpdate: (cb) => {
+      const listener = (_event, data) => cb(data);
+      ipcRenderer.on("updates:update", listener);
+      return () => ipcRenderer.removeListener("updates:update", listener);
+    },
+  },
+  localFiles: {
+    roots: () => ipcRenderer.invoke("localfiles:roots"),
+    grant: () => ipcRenderer.invoke("localfiles:grant"),
+    revoke: (idOrPath) => ipcRenderer.invoke("localfiles:revoke", idOrPath),
+    list: (entrada) => ipcRenderer.invoke("localfiles:list", entrada),
+    read: (entrada) => ipcRenderer.invoke("localfiles:read", entrada),
+  },
+  scheduler: {
+    list: () => ipcRenderer.invoke("scheduler:list"),
+    add: (entrada) => ipcRenderer.invoke("scheduler:add", entrada),
+    cancel: (id) => ipcRenderer.invoke("scheduler:cancel", id),
+    onUpdate: (cb) => {
+      const listener = (_event, data) => cb(data);
+      ipcRenderer.on("scheduler:update", listener);
+      return () => ipcRenderer.removeListener("scheduler:update", listener);
+    },
+  },
+  pairing: {
+    info: () => ipcRenderer.invoke("pairing:info"),
+    copy: () => ipcRenderer.invoke("pairing:copy"),
+  },
   menu: {
     open: () => ipcRenderer.invoke("menu:open"),
   },

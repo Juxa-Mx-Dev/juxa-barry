@@ -57,6 +57,10 @@ const {
   esPendiente,
 } = require("./search-overview");
 const { BookmarksStore } = require("./bookmarks-store");
+const { UpdateManager, feedDesdeEnv } = require("./update-manager");
+const { LocalFilesStore } = require("./local-files");
+const { SchedulerStore } = require("./scheduler");
+const { DevicePairingStore } = require("./device-pairing");
 
 const TOOLBAR_HEIGHT = 88;
 const SUGGEST_HEIGHT = 320;
@@ -113,6 +117,11 @@ let cuentaJxmail = null;
 let historyStore = null;
 let settingsStore = null;
 let bookmarksStore = null;
+let localFilesStore = null;
+let schedulerStore = null;
+let schedulerTimer = null;
+let devicePairingStore = null;
+let updateManager = null;
 const downloads = [];
 
 const HOTKEY_MOSTRAR = "CommandOrControl+Shift+J";
@@ -823,6 +832,117 @@ function mostrarAcercaDe() {
   });
 }
 
+/** Muestra el device_id local y permite copiarlo; no hay secreto ni red. */
+function mostrarIdDispositivo() {
+  if (!devicePairingStore) return;
+  const deviceId = devicePairingStore.id();
+  const opciones = {
+    type: "info",
+    title: "Emparejar dispositivo",
+    message: "ID de este dispositivo",
+    detail: `${deviceId}\n\nEste identificador es local y no contiene secretos. Úsalo para emparejar Barry con tu cuenta o panel.`,
+    buttons: ["Copiar ID", "Cerrar"],
+    defaultId: 0,
+    cancelId: 1,
+  };
+  const promesa = win && !win.isDestroyed()
+    ? dialog.showMessageBox(win, opciones)
+    : dialog.showMessageBox(opciones);
+  void promesa.then((respuesta) => {
+    if (respuesta.response !== 0) return;
+    clipboard.writeText(deviceId);
+    notificar("ID de dispositivo copiado", deviceId, () => mostrarVentana());
+  });
+}
+
+/** Ejecuta solo las acciones declarativas permitidas por el scheduler. */
+async function ejecutarTareaProgramada(tarea) {
+  if (tarea.type === "open_url") {
+    abrirEnTab(tarea.payload.url);
+    return;
+  }
+  if (tarea.type === "search") {
+    abrirEnTab(`${SEARCH_PAGE_URL}?q=${encodeURIComponent(tarea.payload.query)}`);
+    return;
+  }
+  if (tarea.type === "notify") {
+    notificar("Recordatorio de Barry", tarea.payload.message, () => mostrarVentana());
+    return;
+  }
+  throw new Error("tipo_no_soportado");
+}
+
+async function tickScheduler() {
+  if (!schedulerStore) return;
+  try {
+    const resultado = await schedulerStore.processDue(Date.now(), ejecutarTareaProgramada);
+    for (const tarea of resultado.resultados) {
+      // El recordatorio ya mostró su propia notificación.
+      if (tarea.type === "notify") continue;
+      notificar(
+        tarea.ok ? "Tarea programada completada" : "Tarea programada fallida",
+        tarea.ok ? tarea.label : `${tarea.label}: ${tarea.error}`,
+        () => {
+          mostrarVentana();
+          abrirAjustes();
+        },
+      );
+    }
+    if (resultado.resultados.length && shellView && !shellView.webContents.isDestroyed()) {
+      shellView.webContents.send("scheduler:update", schedulerStore.list());
+    }
+  } catch {
+    /* el tick no debe tumbar el navegador */
+  }
+}
+
+function iniciarScheduler() {
+  if (schedulerTimer || !schedulerStore) return;
+  schedulerTimer = setInterval(() => {
+    void tickScheduler();
+  }, 30_000);
+  schedulerTimer.unref?.();
+  const arranque = setTimeout(() => {
+    void tickScheduler();
+  }, 4_000);
+  arranque.unref?.();
+}
+
+/**
+ * Inicializa electron-updater solo con feed propio. Sin feed no se importa el
+ * paquete ni se consulta la red; no existe fallback a GitHub.
+ */
+function crearActualizador() {
+  const feed = feedDesdeEnv();
+  let autoUpdater = null;
+  if (feed) {
+    try {
+      ({ autoUpdater } = require("electron-updater"));
+    } catch {
+      autoUpdater = null;
+    }
+  }
+  updateManager = new UpdateManager({
+    feed,
+    autoUpdater,
+    appIsPackaged: app.isPackaged,
+    onStatus: (estado) => {
+      if (estado.state === "available" && estado.version) {
+        notificar(
+          "Actualización disponible",
+          `Barry ${estado.version} está lista para descargar desde el feed de JUXA.`,
+          () => abrirAjustes(),
+        );
+      }
+      if (shellView && !shellView.webContents.isDestroyed()) {
+        shellView.webContents.send("updates:update", estado);
+      }
+    },
+  });
+  updateManager.scheduleAutoCheck();
+  return updateManager;
+}
+
 function abrirEnTab(url, privada = false) {
   const tab = crearTab(url, privada);
   activarTab(tab.id);
@@ -914,6 +1034,9 @@ function abrirMenuBarry() {
     { label: "Abrir Harness", click: () => abrirEnTab(HARNESS_URL) },
     { label: "Abrir JXMail", click: () => abrirEnTab(JXMAIL_URL) },
     { type: "separator" },
+    { label: "Archivos locales…", click: abrirAjustes },
+    { label: "Tareas programadas…", click: abrirAjustes },
+    { label: "ID de dispositivo…", click: mostrarIdDispositivo },
     { label: "Ajustes…", accelerator: "CmdOrCtrl+,", click: abrirAjustes },
     { label: "Acerca de Barry", click: mostrarAcercaDe },
     { type: "separator" },
@@ -1035,6 +1158,7 @@ function construirMenu() {
     {
       label: "Ayuda",
       submenu: [
+        { label: "ID de dispositivo…", click: mostrarIdDispositivo },
         { label: "Acerca de Barry", click: about },
         { label: "JUXA", click: () => shell.openExternal("https://juxa.io") },
       ],
@@ -1818,6 +1942,130 @@ ipcMain.handle("startup:set", (_e, habilitado) => {
   }
 });
 
+function estadoActualizador() {
+  return updateManager?.status() ?? {
+    enabled: false,
+    feed: null,
+    state: "disabled",
+    version: null,
+    percent: null,
+    error: null,
+    checkedAt: null,
+  };
+}
+
+ipcMain.handle("updates:status", () => estadoActualizador());
+ipcMain.handle("updates:check", async () => {
+  if (!updateManager) return estadoActualizador();
+  return updateManager.check();
+});
+ipcMain.handle("updates:download", async () => {
+  if (!updateManager) return estadoActualizador();
+  return updateManager.download();
+});
+ipcMain.handle("updates:install", () => updateManager?.install() === true);
+
+ipcMain.handle("localfiles:roots", () => ({
+  ok: true,
+  roots: localFilesStore ? localFilesStore.listRoots() : [],
+}));
+ipcMain.handle("localfiles:grant", async () => {
+  if (!localFilesStore) return { ok: false, error: "sin_store" };
+  const opcionesSeleccion = {
+    title: "Conectar carpeta local",
+    properties: ["openDirectory"],
+    buttonLabel: "Conectar",
+  };
+  const seleccion = win && !win.isDestroyed()
+    ? await dialog.showOpenDialog(win, opcionesSeleccion)
+    : await dialog.showOpenDialog(opcionesSeleccion);
+  if (seleccion.canceled || !seleccion.filePaths[0]) {
+    return { ok: false, error: "cancelado" };
+  }
+  const ruta = seleccion.filePaths[0];
+  const opcionesConfirmacion = {
+    type: "question",
+    title: "Permiso de carpeta",
+    message: "¿Permitir que Barry lea archivos de texto de esta carpeta?",
+    detail: `${ruta}\n\nBarry solo lee los archivos de esta carpeta. No se sube nada a la nube. Puedes revocar el permiso cuando quieras.`,
+    buttons: ["Conectar", "Cancelar"],
+    defaultId: 1,
+    cancelId: 1,
+  };
+  const confirmacion = win && !win.isDestroyed()
+    ? await dialog.showMessageBox(win, opcionesConfirmacion)
+    : await dialog.showMessageBox(opcionesConfirmacion);
+  if (confirmacion.response !== 0) return { ok: false, error: "cancelado" };
+  try {
+    return { ok: true, root: localFilesStore.grant(ruta) };
+  } catch (error) {
+    return { ok: false, error: String(error?.message || error) };
+  }
+});
+ipcMain.handle("localfiles:revoke", (_e, idOrPath) => ({
+  ok: localFilesStore ? localFilesStore.revoke(String(idOrPath || "")) : false,
+}));
+ipcMain.handle("localfiles:list", (_e, entrada) => {
+  if (!localFilesStore) return { ok: false, error: "sin_store" };
+  try {
+    const resultado = localFilesStore.listFiles(entrada?.rootId, {
+      limit: entrada?.limit,
+      maxDepth: entrada?.maxDepth,
+    });
+    return { ok: true, ...resultado };
+  } catch (error) {
+    return { ok: false, error: String(error?.message || error) };
+  }
+});
+ipcMain.handle("localfiles:read", (_e, entrada) => {
+  if (!localFilesStore) return { ok: false, error: "sin_store" };
+  try {
+    return {
+      ok: true,
+      ...localFilesStore.readText(entrada?.rootId, entrada?.path, {
+        maxBytes: entrada?.maxBytes,
+      }),
+    };
+  } catch (error) {
+    return { ok: false, error: String(error?.message || error) };
+  }
+});
+
+ipcMain.handle("scheduler:list", () => ({
+  ok: true,
+  tasks: schedulerStore ? schedulerStore.list() : [],
+}));
+ipcMain.handle("scheduler:add", (_e, entrada) => {
+  if (!schedulerStore) return { ok: false, error: "sin_store" };
+  try {
+    const minutos = Math.max(1, Math.min(7 * 24 * 60, Number(entrada?.enMinutos) || 5));
+    const runAt = entrada?.runAt ?? Date.now() + minutos * 60_000;
+    const tarea = schedulerStore.add(
+      {
+        type: entrada?.type,
+        label: entrada?.label,
+        payload: entrada?.payload,
+        runAt,
+        repeatMinutes: entrada?.repeatMinutes,
+      },
+      Date.now(),
+    );
+    return { ok: true, task: tarea };
+  } catch (error) {
+    return { ok: false, error: String(error?.message || error) };
+  }
+});
+ipcMain.handle("scheduler:cancel", (_e, id) => ({
+  ok: schedulerStore ? schedulerStore.cancel(String(id || "")) : false,
+}));
+
+ipcMain.handle("pairing:info", () => (devicePairingStore ? devicePairingStore.info() : null));
+ipcMain.handle("pairing:copy", () => {
+  if (!devicePairingStore) return false;
+  clipboard.writeText(devicePairingStore.text());
+  return true;
+});
+
 ipcMain.handle("history:list", () => (historyStore ? historyStore.list({ limit: 200 }) : []));
 ipcMain.handle("bookmarks:list", () => (bookmarksStore ? bookmarksStore.list() : []));
 ipcMain.handle("bookmarks:has", (_e, url) => (bookmarksStore ? bookmarksStore.has(String(url || "")) : false));
@@ -1896,6 +2144,9 @@ app.whenReady().then(() => {
   PARTITION = profileStore.partitionFor(profileStore.active().id);
   const perfilPw = profileStore?.active()?.id || "principal";
   passwordStore = new PasswordStore(path.join(app.getPath("userData"), `passwords-${perfilPw}.json`), safeStorage);
+  localFilesStore = new LocalFilesStore(path.join(app.getPath("userData"), "local-files.json"));
+  schedulerStore = new SchedulerStore(path.join(app.getPath("userData"), "scheduler.json"));
+  devicePairingStore = new DevicePairingStore(path.join(app.getPath("userData"), "device-pairing.json"));
   nativeTheme.themeSource = "system";
   try {
     const icono = iconoBarry(512);
@@ -1920,6 +2171,18 @@ app.whenReady().then(() => {
   crearVentana();
   crearTray();
   registrarAtajoGlobal();
+  iniciarScheduler();
+  crearActualizador();
+  // Comandos de emparejamiento por línea de argumentos, sin red ni secretos.
+  if (process.argv.includes("--copy-device-id")) {
+    const deviceId = devicePairingStore.id();
+    clipboard.writeText(deviceId);
+    console.log(deviceId);
+  }
+  if (process.argv.includes("--show-device-id")) {
+    mostrarVentana();
+    mostrarIdDispositivo();
+  }
   const enlaceArranque = enlaceEnArgv(process.argv);
   if (enlaceArranque) manejarDeepLink(enlaceArranque);
   if (deepLinkPendiente) {
@@ -1944,6 +2207,9 @@ app.on("will-quit", () => {
   } catch {
     /* atajo best-effort */
   }
+  if (schedulerTimer) clearInterval(schedulerTimer);
+  schedulerTimer = null;
+  updateManager?.stop();
   if (tray) {
     try {
       tray.destroy();

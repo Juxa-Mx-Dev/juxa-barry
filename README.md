@@ -41,16 +41,34 @@ las fuentes no alcanzan. Sin BFF se puede usar el fallback directo con
   `juxa://search?q=…` busca en JUXA Search. Se registran con
   `setAsDefaultProtocolClient` y se manejan por `open-url` (macOS) y `argv`
   (Windows, con instancia única).
+- **Actualizaciones:** `electron-updater` con feed propio por
+  `BARRY_UPDATE_FEED` (provider `generic`). Sin feed queda deshabilitado: no
+  hay fallback a GitHub, no se consulta la red y no se descarga nada. La
+  comprobación automática solo corre en la app empaquetada; la descarga y la
+  instalación las decide el usuario en Ajustes.
+- **Archivos locales:** conector de solo lectura con consentimiento por carpeta
+  (diálogo nativo + confirmación). La raíz se persiste en
+  `userData/local-files.json`; listar/leer está acotado a texto, profundidad y
+  bytes, no sigue symlinks y no sube nada.
+- **Tareas programadas:** cola persistente en `userData/scheduler.json` con
+  tick en main. Solo abre URL, busca o muestra un recordatorio; no ejecuta
+  código arbitrario. Al terminar, notifica.
+- **Emparejamiento:** `device_id` persistente en
+  `userData/device-pairing.json` (sin secretos). Se muestra/copia desde
+  Ajustes, el menú y `--show-device-id` / `--copy-device-id`.
 
 ## Pruebas
 
 ```bash
 npm test
+npm run check
 ```
-52 tests de stores, ranking, AI Overview y deep links. El resto se verifica con
-la app en vivo y la auditoría de staging.
+84 tests puros de stores, ranking, AI Overview, política de URLs y los nuevos
+módulos de actualizador, archivos locales, scheduler y emparejamiento. El resto
+se verifica con la app en vivo y la auditoría de staging.
 
 ## Límites (siguiente slice)
 
-JXMail auth/sesión real, perfiles/sync/passwords/private/find/zoom/print,
-extensiones/plugins runtime, firma/notarización y empaquetado.
+JXMail auth/sesión real, sync de perfiles, descarga/instalación real del
+updater en un feed desplegado, extensiones/plugins runtime,
+firma/notarización y empaquetado firmado.
