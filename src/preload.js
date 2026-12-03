@@ -97,6 +97,10 @@ contextBridge.exposeInMainWorld("barry", {
     get: () => ipcRenderer.invoke("settings:get"),
     setSearch: (engine) => ipcRenderer.invoke("settings:set-search", engine),
   },
+  startup: {
+    get: () => ipcRenderer.invoke("startup:get"),
+    set: (habilitado) => ipcRenderer.invoke("startup:set", Boolean(habilitado)),
+  },
   menu: {
     open: () => ipcRenderer.invoke("menu:open"),
   },

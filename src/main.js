@@ -16,6 +16,9 @@ const {
   session,
   shell,
   Menu,
+  Tray,
+  Notification,
+  globalShortcut,
   dialog,
   nativeImage,
   nativeTheme,
@@ -25,6 +28,7 @@ const {
 const QRCode = require("qrcode");
 const { ProfileStore } = require("./profile-store");
 const { PasswordStore } = require("./password-store");
+const { destinoDeepLink } = require("./deep-link");
 let profileStore = null;
 let passwordStore = null;
 const path = require("node:path");
@@ -97,6 +101,170 @@ let historyStore = null;
 let settingsStore = null;
 let bookmarksStore = null;
 const downloads = [];
+
+const HOTKEY_MOSTRAR = "CommandOrControl+Shift+J";
+const IDENTITY_DIR = path.join(__dirname, "..", "assets", "identity");
+const ES_MAC = process.platform === "darwin";
+const ES_WIN = process.platform === "win32";
+/** @type {Tray | null} */
+let tray = null;
+let saliendo = false;
+/** @type {{action: "open" | "search", url?: string, query?: string} | null} */
+let deepLinkPendiente = null;
+const notificacionesActivas = new Set();
+
+/** Icono oficial desde assets/identity (app, dock y bandeja). */
+function iconoBarry(tamano = 512) {
+  try {
+    for (const nombre of [`barry-icon-${tamano}.png`, "barry-icon-512.png"]) {
+      const icono = nativeImage.createFromPath(path.join(IDENTITY_DIR, nombre));
+      if (!icono.isEmpty()) return icono;
+    }
+  } catch {
+    /* icono best-effort */
+  }
+  return nativeImage.createEmpty();
+}
+
+function recorte(texto, max = 160) {
+  const limpio = String(texto || "").replace(/\s+/g, " ").trim();
+  if (limpio.length <= max) return limpio;
+  return `${limpio.slice(0, Math.max(0, max - 1))}…`;
+}
+
+/** Una sola notificación por evento completado, nunca por token. */
+function notificar(titulo, cuerpo, alHacerClic) {
+  try {
+    if (!Notification.isSupported()) return null;
+    const opciones = { title: String(titulo || "Barry by JUXA"), body: recorte(cuerpo, 180) };
+    const icono = iconoBarry(256);
+    if (!icono.isEmpty()) opciones.icon = icono;
+    const aviso = new Notification(opciones);
+    notificacionesActivas.add(aviso);
+    const limpiar = () => notificacionesActivas.delete(aviso);
+    aviso.on("close", limpiar);
+    aviso.on("click", () => {
+      limpiar();
+      try {
+        alHacerClic?.();
+      } catch {
+        /* notificación best-effort */
+      }
+    });
+    aviso.show();
+    return aviso;
+  } catch {
+    return null;
+  }
+}
+
+function avisarRespuestaIA(resultado) {
+  if (resultado?.ok !== true) return;
+  notificar(
+    "Barry terminó la respuesta",
+    recorte(resultado.answer, 160) || "Tu respuesta está lista.",
+    () => mostrarVentana(),
+  );
+}
+
+function mostrarVentana() {
+  if (!app.isReady() || !profileStore) return;
+  if (!win || win.isDestroyed()) {
+    crearVentana();
+    return;
+  }
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+}
+
+function ocultarVentana() {
+  if (win && !win.isDestroyed()) win.hide();
+}
+
+function alternarVentana() {
+  if (win && !win.isDestroyed() && win.isVisible() && win.isFocused()) ocultarVentana();
+  else mostrarVentana();
+}
+
+function crearTray() {
+  if (tray) return tray;
+  let icono = iconoBarry(ES_MAC ? 64 : 32);
+  if (ES_MAC && !icono.isEmpty()) icono = icono.resize({ width: 18, height: 18 });
+  try {
+    tray = new Tray(icono);
+  } catch {
+    tray = null;
+    return null;
+  }
+  tray.setToolTip("Barry by JUXA");
+  tray.setContextMenu(
+    Menu.buildFromTemplate([
+      { label: "Mostrar Barry", click: () => mostrarVentana() },
+      { label: "Ocultar", click: () => ocultarVentana() },
+      { type: "separator" },
+      {
+        label: "Nueva pestaña",
+        click: () => {
+          mostrarVentana();
+          abrirEnTab(START_URL);
+        },
+      },
+      {
+        label: "Incógnito",
+        click: () => {
+          const privada = crearVentanaPrivada();
+          privada?.focus();
+        },
+      },
+      { type: "separator" },
+      {
+        label: "Salir",
+        click: () => {
+          saliendo = true;
+          app.quit();
+        },
+      },
+    ]),
+  );
+  if (ES_WIN) tray.on("click", () => mostrarVentana());
+  return tray;
+}
+
+function registrarAtajoGlobal() {
+  try {
+    return globalShortcut.register(HOTKEY_MOSTRAR, alternarVentana) === true;
+  } catch {
+    return false;
+  }
+}
+
+function enlaceEnArgv(argv) {
+  return (Array.isArray(argv) ? argv : []).find((arg) => /^juxa:\/\//i.test(String(arg))) || null;
+}
+
+function abrirRutaDeepLink(ruta) {
+  if (!ruta || !win) return false;
+  const url =
+    ruta.action === "search"
+      ? `${SEARCH_PAGE_URL}?q=${encodeURIComponent(ruta.query)}`
+      : ruta.url;
+  if (!url) return false;
+  mostrarVentana();
+  abrirEnTab(url);
+  return true;
+}
+
+function manejarDeepLink(raw) {
+  const ruta = destinoDeepLink(raw);
+  if (!ruta) return false;
+  if (!win && app.isReady() && profileStore) mostrarVentana();
+  if (!win) {
+    deepLinkPendiente = ruta;
+    return true;
+  }
+  return abrirRutaDeepLink(ruta);
+}
 
 function altoSuperior() {
   if (panelKind) return panelKind === "settings" ? 430 : 360;
@@ -254,6 +422,16 @@ function registrarDescargas() {
       else {
         entrada.status = "failed";
         entrada.error = "La descarga no se completó";
+      }
+      if (entrada.status === "completed" || entrada.status === "failed") {
+        notificar(
+          entrada.status === "completed" ? "Descarga completada" : "Descarga fallida",
+          entrada.fileName,
+          () => {
+            mostrarVentana();
+            mostrarPanel("downloads");
+          },
+        );
       }
       if (shellView && !shellView.webContents.isDestroyed()) {
         shellView.webContents.send("downloads:update", downloads);
@@ -831,6 +1009,7 @@ function crearVentanaPrivada() {
     minWidth: 900,
     minHeight: 600,
     title: "Barry · Incógnito",
+    icon: iconoBarry(512),
   });
   const view = new WebContentsView({
     webPreferences: {
@@ -861,6 +1040,7 @@ function crearVentana() {
     minWidth: 900,
     minHeight: 600,
     title: "Barry by JUXA",
+    icon: iconoBarry(512),
   });
 
   shellView = new WebContentsView({
@@ -879,6 +1059,13 @@ function crearVentana() {
   });
 
   win.on("resize", actualizarBounds);
+  win.on("close", (evento) => {
+    // Mac/Windows: cerrar oculta a bandeja. "Salir" (bandeja o Cmd+Q) sí cierra.
+    if (saliendo || !tray) return;
+    if (!ES_MAC && !ES_WIN) return;
+    evento.preventDefault();
+    win.hide();
+  });
   win.on("closed", () => {
     win = null;
     shellView = null;
@@ -1303,7 +1490,10 @@ async function modoIA(q, historial, pageContext, wc) {
 ipcMain.handle("start:web-ai", async (evento, payload) => {
   const q = String(payload?.query ?? "").trim().slice(0, 300);
   if (!q) return { ok: false, error: "empty" };
-  return modoIA(q, payload?.history, payload?.pageContext, evento.sender);
+  const resultado = await modoIA(q, payload?.history, payload?.pageContext, evento.sender);
+  // Incógnito no filtra contenido a notificaciones del sistema.
+  if (!vistasPrivadas.has(evento.sender.id)) avisarRespuestaIA(resultado);
+  return resultado;
 });
 
 /**
@@ -1558,6 +1748,33 @@ ipcMain.handle("settings:set-search", (_e, engine) => {
   return true;
 });
 
+// Auto-arranque optativo: lo decide el usuario; nunca se activa solo.
+ipcMain.handle("startup:get", () => {
+  try {
+    return app.getLoginItemSettings().openAtLogin === true;
+  } catch {
+    return false;
+  }
+});
+ipcMain.handle("startup:set", (_e, habilitado) => {
+  try {
+    const opciones = {
+      openAtLogin: habilitado === true,
+      // Abre la ventana normal: Barry no arranca escondido sin avisar.
+      openAsHidden: false,
+    };
+    // En desarrollo el ejecutable es Electron: apuntamos al proyecto.
+    if (!app.isPackaged) {
+      opciones.path = process.execPath;
+      opciones.args = [app.getAppPath()];
+    }
+    app.setLoginItemSettings(opciones);
+    return app.getLoginItemSettings().openAtLogin === true;
+  } catch {
+    return false;
+  }
+});
+
 ipcMain.handle("history:list", () => (historyStore ? historyStore.list({ limit: 200 }) : []));
 ipcMain.handle("bookmarks:list", () => (bookmarksStore ? bookmarksStore.list() : []));
 ipcMain.handle("bookmarks:has", (_e, url) => (bookmarksStore ? bookmarksStore.has(String(url || "")) : false));
@@ -1609,35 +1826,89 @@ ipcMain.handle("app:info", () => ({
 }));
 
 app.setName("Barry by JUXA");
+// Windows usa AppUserModelID para que las notificaciones nativas se agrupen.
+if (ES_WIN) app.setAppUserModelId("io.juxa.barry");
 // Performance: bfcache para back/forward instantáneo donde Chromium lo permita.
 app.commandLine.appendSwitch("enable-features", "BackForwardCache");
 
+// Una sola instancia: el segundo lanzamiento (p. ej. un deep link) se reenvía.
+const instanciaUnica = app.requestSingleInstanceLock();
+if (!instanciaUnica) app.quit();
+
+// macOS entrega los deep links por `open-url`, incluso antes de `ready`.
+app.on("open-url", (evento, url) => {
+  evento.preventDefault();
+  manejarDeepLink(url);
+});
+
+app.on("second-instance", (_evento, argv) => {
+  const enlace = enlaceEnArgv(argv);
+  if (enlace) manejarDeepLink(enlace);
+  else mostrarVentana();
+});
+
 app.whenReady().then(() => {
+  if (!instanciaUnica) return;
   profileStore = new ProfileStore(path.join(app.getPath("userData"), "profiles.json"));
   PARTITION = profileStore.partitionFor(profileStore.active().id);
   const perfilPw = profileStore?.active()?.id || "principal";
   passwordStore = new PasswordStore(path.join(app.getPath("userData"), `passwords-${perfilPw}.json`), safeStorage);
   nativeTheme.themeSource = "system";
   try {
-    const icono = nativeImage.createFromPath(
-      path.join(__dirname, "..", "assets", "identity", "barry-icon-512.png"),
-    );
+    const icono = iconoBarry(512);
     if (!icono.isEmpty()) app.dock?.setIcon(icono);
     app.setAboutPanelOptions({
       applicationName: "Barry by JUXA",
       applicationVersion: app.getVersion(),
       version: app.getVersion(),
       copyright: "© JX Labs, S.A. de C.V.",
-      iconPath: path.join(__dirname, "..", "assets", "identity", "barry-icon-512.png"),
+      iconPath: path.join(IDENTITY_DIR, "barry-icon-512.png"),
     });
   } catch {
     /* icono best-effort */
   }
+  // Registra juxa:// para abrir URL o búsqueda desde el sistema.
+  try {
+    if (process.defaultApp) app.setAsDefaultProtocolClient("juxa", process.execPath, [app.getAppPath()]);
+    else app.setAsDefaultProtocolClient("juxa");
+  } catch {
+    /* protocolo best-effort */
+  }
   crearVentana();
+  crearTray();
+  registrarAtajoGlobal();
+  const enlaceArranque = enlaceEnArgv(process.argv);
+  if (enlaceArranque) manejarDeepLink(enlaceArranque);
+  if (deepLinkPendiente) {
+    const pendiente = deepLinkPendiente;
+    deepLinkPendiente = null;
+    abrirRutaDeepLink(pendiente);
+  }
   void actualizarCuentaJxmail();
   app.on("activate", () => {
-    if (!win) crearVentana();
+    if (!win || win.isDestroyed()) crearVentana();
+    else mostrarVentana();
   });
+});
+
+app.on("before-quit", () => {
+  saliendo = true;
+});
+
+app.on("will-quit", () => {
+  try {
+    globalShortcut.unregister(HOTKEY_MOSTRAR);
+  } catch {
+    /* atajo best-effort */
+  }
+  if (tray) {
+    try {
+      tray.destroy();
+    } catch {
+      /* bandeja best-effort */
+    }
+    tray = null;
+  }
 });
 
 app.on("window-all-closed", () => {

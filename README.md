@@ -28,13 +28,27 @@ las fuentes no alcanzan. Sin BFF se puede usar el fallback directo con
 `DEEPSEEK_API_KEY` (solo proceso main) y `BARRY_OVERVIEW_MODEL` (por defecto
 `deepseek-flash`).
 
+## Escritorio
+
+- **Bandeja:** cerrar la ventana en macOS/Windows la oculta; “Salir” en el menú
+  de la bandeja (o Cmd/Ctrl+Q) cierra de verdad. La bandeja permite mostrar,
+  ocultar, nueva pestaña, incógnito y salir.
+- **Atajo global:** `CommandOrControl+Shift+J` muestra u oculta Barry.
+- **Notificaciones nativas:** una por respuesta de Modo IA y una por descarga
+  terminada; nunca una por token.
+- **Auto-arranque:** opcional desde Ajustes → Inicio; nunca se activa solo.
+- **Deep links:** `juxa://open?url=https%3A%2F%2F…` abre una URL y
+  `juxa://search?q=…` busca en JUXA Search. Se registran con
+  `setAsDefaultProtocolClient` y se manejan por `open-url` (macOS) y `argv`
+  (Windows, con instancia única).
+
 ## Pruebas
 
 ```bash
 npm test
 ```
-30 tests de stores, ranking y AI Overview. El resto se verifica con la app en
-vivo y la auditoría de staging.
+52 tests de stores, ranking, AI Overview y deep links. El resto se verifica con
+la app en vivo y la auditoría de staging.
 
 ## Límites (siguiente slice)
 

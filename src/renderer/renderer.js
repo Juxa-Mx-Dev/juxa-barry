@@ -935,6 +935,35 @@ function pintarSettings(data) {
   filaMotion.append(labelMotion, checkMotion);
   accesibilidad.appendChild(filaMotion);
 
+  // Inicio — auto-arranque opcional, aplicado por el sistema operativo.
+  const inicio = tarjetaSettings("Inicio");
+  const filaAuto = document.createElement("label");
+  filaAuto.className = "barry-setting-row";
+  const textoAuto = document.createElement("span");
+  textoAuto.textContent = "Abrir Barry al iniciar sesión";
+  const checkAuto = document.createElement("input");
+  checkAuto.type = "checkbox";
+  checkAuto.id = "settings-autostart";
+  const estadoAuto = document.createElement("p");
+  estadoAuto.className = "barry-setting-hint";
+  estadoAuto.textContent = "Opcional. Barry no se registra solo.";
+  checkAuto.addEventListener("change", async () => {
+    const ok = await api.startup?.set?.(checkAuto.checked);
+    const activo = ok === true ? await api.startup?.get?.() : false;
+    checkAuto.checked = activo === true;
+    estadoAuto.textContent =
+      ok === true
+        ? activo
+          ? "Se abrirá al iniciar sesión."
+          : "Auto-arranque desactivado."
+        : "No disponible en este equipo.";
+  });
+  filaAuto.append(textoAuto, checkAuto);
+  inicio.append(filaAuto, estadoAuto);
+  void api.startup?.get?.().then((activo) => {
+    checkAuto.checked = activo === true;
+  });
+
   // Atajos.
   const atajos = tarjetaSettings("Atajos");
   for (const [tecla, accion] of [
@@ -944,6 +973,7 @@ function pintarSettings(data) {
     ["⌘R", "Recargar"],
     ["⌘[ / ⌘]", "Atrás / adelante"],
     ["⌘⇧M", "Menú de Barry"],
+    ["⌘⇧J", "Mostrar u ocultar Barry"],
     ["⌘,", "Ajustes"],
   ]) {
     const filaAtajo = document.createElement("div");
@@ -959,7 +989,7 @@ function pintarSettings(data) {
   version.textContent = "Barry by JUXA · navegador de trabajo · JX Labs.";
   acerca.appendChild(version);
 
-  body.append(cuenta, perfil, apariencia, busqueda, privacidad, passwords, idioma, accesibilidad, atajos, acerca);
+  body.append(cuenta, perfil, apariencia, busqueda, privacidad, passwords, idioma, accesibilidad, inicio, atajos, acerca);
 }
 
 async function abrirAjustesModal() {
