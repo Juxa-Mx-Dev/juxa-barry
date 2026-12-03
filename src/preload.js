@@ -62,10 +62,27 @@ contextBridge.exposeInMainWorld("barry", {
     fill: (id) => ipcRenderer.invoke("autofill:fill", id),
   },
   passwords: {
+    status: () => ipcRenderer.invoke("passwords:status"),
     list: () => ipcRenderer.invoke("passwords:list"),
+    crear: (password) => ipcRenderer.invoke("passwords:crear", password),
+    desbloquear: (password) => ipcRenderer.invoke("passwords:desbloquear", password),
+    bloquear: () => ipcRenderer.invoke("passwords:bloquear"),
+    touch: () => ipcRenderer.invoke("passwords:touch"),
     save: (input) => ipcRenderer.invoke("passwords:save", input),
     remove: (id) => ipcRenderer.invoke("passwords:remove", id),
     generate: (opciones) => ipcRenderer.invoke("password:generate", opciones),
+    totp: (id) => ipcRenderer.invoke("passwords:totp", id),
+    hibp: (password) => ipcRenderer.invoke("passwords:hibp", password),
+    importCsv: () => ipcRenderer.invoke("passwords:import-csv"),
+    exportCsv: (formato) => ipcRenderer.invoke("passwords:export-csv", formato),
+    exportEncrypted: () => ipcRenderer.invoke("passwords:export-encrypted"),
+    importEncrypted: (password) => ipcRenderer.invoke("passwords:import-encrypted", password),
+    migrarLegado: () => ipcRenderer.invoke("passwords:migrar-legado"),
+    onLocked: (cb) => {
+      const listener = () => cb();
+      ipcRenderer.on("passwords:locked", listener);
+      return () => ipcRenderer.removeListener("passwords:locked", listener);
+    },
   },
   profiles: {
     list: () => ipcRenderer.invoke("profile:list"),

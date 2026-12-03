@@ -8,6 +8,45 @@ const JXMAIL_URL = "https://jxmail-web-staging-an44q7h2fq-uc.a.run.app";
 // La tarjeta de Ajustes se repinta; guardamos el pintor activo para que el
 // evento `updates:update` del proceso main llegue a la vista correcta.
 let pintarActualizacionActiva = null;
+let temporizadoresPasswords = [];
+
+function limpiarTemporizadoresPasswords() {
+  for (const temporizador of temporizadoresPasswords) {
+    clearTimeout(temporizador);
+    clearInterval(temporizador);
+  }
+  temporizadoresPasswords = [];
+}
+
+function mensajeErrorBoveda(codigo) {
+  const mensajes = {
+    clave_incorrecta: "No se pudo desbloquear: contraseña incorrecta o bóveda dañada.",
+    bloqueada: "La bóveda está bloqueada. Desbloquéala para continuar.",
+    sin_vault: "Todavía no existe una bóveda en este perfil.",
+    ya_existe: "Ya existe una bóveda en este perfil.",
+    maestra_corta: "La contraseña maestra debe tener al menos 10 caracteres.",
+    maestra_larga: "La contraseña maestra es demasiado larga.",
+    incompleto: "Faltan el sitio o la contraseña.",
+    no_guardado: "No se pudo escribir la bóveda en disco.",
+    legado_ilegible: "No se pudo descifrar el almacén anterior; no se creó la bóveda.",
+    boveda_danada: "La bóveda está dañada o no es un archivo de Barry.",
+    csv_vacio: "El CSV está vacío.",
+    formato_desconocido: "El CSV no tiene un formato Chrome o Bitwarden reconocible.",
+    archivo_invalido: "El archivo no es una bóveda cifrada válida.",
+    archivo_grande: "El archivo supera el tamaño máximo admitido.",
+    totp_invalido: "El TOTP no es un otpauth:// válido.",
+    sin_totp: "Esta entrada no tiene TOTP.",
+    no_encontrada: "La entrada ya no existe.",
+    red: "No se pudo verificar en HIBP: sin conexión.",
+    timeout: "La verificación HIBP tardó demasiado.",
+    password_vacia: "Escribe una contraseña para verificar.",
+    cancelado: "Cancelado.",
+  };
+  if (codigo && String(codigo).startsWith("http_")) {
+    return `HIBP respondió ${String(codigo).replace("http_", "HTTP ")}; no se pudo verificar.`;
+  }
+  return mensajes[codigo] || `Error: ${codigo || "desconocido"}.`;
+}
 
 function pintarCuentaJxmail(cuenta) {
   const boton = $("account");
@@ -430,79 +469,15 @@ function pintarDrawer(kind, data) {
     tituloPw.textContent = "Contraseñas";
     const notaPw = document.createElement("p");
     notaPw.className = "barry-setting-note";
-    const listaPw = document.createElement("div");
-    listaPw.className = "barry-setting-list";
-    async function cargarPasswords() {
-      const data = await api.passwords?.list?.();
-      if (!data) return;
-      notaPw.textContent = data.disponible
-        ? "Bóveda local cifrada con el llavero del sistema. Sin sync."
-        : "El cifrado del sistema no está disponible; no se guardan contraseñas.";
-      listaPw.textContent = "";
-      for (const e of data.entradas) {
-        const fila = document.createElement("div");
-        fila.className = "barry-setting-row";
-        fila.innerHTML = `<span>${e.origin} · ${e.username}</span>`;
-        const borrar = document.createElement("button");
-        borrar.type = "button";
-        borrar.className = "barry-setting-save";
-        borrar.textContent = "Eliminar";
-        borrar.addEventListener("click", async () => { await api.passwords?.remove?.(e.id); void cargarPasswords(); });
-        fila.appendChild(borrar);
-        listaPw.appendChild(fila);
-      }
-    }
-    const agregarPw = document.createElement("button");
-    agregarPw.type = "button";
-    agregarPw.className = "barry-setting-save";
-    agregarPw.textContent = "Añadir contraseña";
-    agregarPw.addEventListener("click", () => {
-      if (document.getElementById("pw-form")) return;
-      const form = document.createElement("form");
-      form.id = "pw-form";
-      form.className = "barry-pw-form";
-      const campo = (tipo, nombre, etiqueta, extra = "") => {
-        const label = document.createElement("label");
-        label.textContent = etiqueta;
-        const input = document.createElement("input");
-        input.type = tipo; input.name = nombre; input.required = true; input.autocomplete = "off";
-        if (extra) input.placeholder = extra;
-        label.appendChild(input);
-        return label;
-      };
-      form.append(
-        campo("url", "origin", "Sitio", "https://…"),
-        campo("text", "username", "Usuario"),
-        campo("password", "password", "Contraseña"),
-      );
-      const acciones = document.createElement("div");
-      acciones.className = "barry-pw-actions";
-      const cancelar = document.createElement("button");
-      cancelar.type = "button"; cancelar.className = "barry-secondary"; cancelar.textContent = "Cancelar";
-      cancelar.addEventListener("click", () => form.remove());
-      const guardar = document.createElement("button");
-      guardar.type = "submit"; guardar.className = "barry-setting-save"; guardar.textContent = "Guardar";
-      acciones.append(cancelar, guardar);
-      form.appendChild(acciones);
-      form.addEventListener("submit", async (event) => {
-        event.preventDefault();
-        const datos = new FormData(form);
-        const r = await api.passwords?.save?.({
-          origin: String(datos.get("origin") || ""),
-          username: String(datos.get("username") || ""),
-          password: String(datos.get("password") || ""),
-        });
-        if (!r?.ok) {
-          notaPw.textContent = "No se pudo guardar (cifrado o datos incompletos).";
-          return;
-        }
-        form.remove();
-        void cargarPasswords();
-      });
-      listaPw.after(form);
+    notaPw.textContent = "La bóveda local se gestiona en Ajustes: desbloquear, generar, TOTP, importar/exportar.";
+    const abrirBoveda = document.createElement("button");
+    abrirBoveda.type = "button";
+    abrirBoveda.className = "barry-setting-save";
+    abrirBoveda.textContent = "Abrir Ajustes";
+    abrirBoveda.addEventListener("click", () => {
+      void cerrarDrawer().then(() => abrirAjustesModal());
     });
-    void cargarPasswords();
-    passwords.append(tituloPw, notaPw, listaPw, agregarPw);
+    passwords.append(tituloPw, notaPw, abrirBoveda);
     lista.appendChild(passwords);
 
     const perfil = document.createElement("div");
@@ -798,6 +773,7 @@ function tarjetaSettings(titulo) {
 }
 
 function pintarSettings(data) {
+  limpiarTemporizadoresPasswords();
   const body = $("settings-body");
   body.textContent = "";
 
@@ -939,61 +915,335 @@ function pintarSettings(data) {
   filaPrivacidad.append(borrar, estadoBorrar);
   privacidad.append(nota, filaPrivacidad);
 
-  // Contraseñas — bóveda local cifrada.
+  // Contraseñas — bóveda local con contraseña maestra (scrypt + AES-256-GCM).
   const passwords = tarjetaSettings("Contraseñas");
   const notaPw = document.createElement("p");
   notaPw.className = "barry-setting-hint";
-  const listaPw = document.createElement("div");
-  async function cargarPasswordsLive() {
-    const datos = await api.passwords?.list?.();
-    if (!datos) return;
-    notaPw.textContent = datos.disponible
-      ? "Bóveda local cifrada con el llavero del sistema. Sin sync."
-      : "El cifrado del sistema no está disponible; no se guardan contraseñas.";
-    listaPw.textContent = "";
-    for (const e of datos.entradas) {
-      const filaPw = document.createElement("div");
-      filaPw.className = "barry-setting-row";
-      filaPw.innerHTML = `<span>${e.origin} · ${e.username}</span>`;
-      const quitar = document.createElement("button");
-      quitar.type = "button";
-      quitar.className = "barry-secondary";
-      quitar.textContent = "Eliminar";
-      quitar.addEventListener("click", async () => { await api.passwords?.remove?.(e.id); void cargarPasswordsLive(); });
-      filaPw.appendChild(quitar);
-      listaPw.appendChild(filaPw);
-    }
-  }
-  const agregarPw = document.createElement("button");
-  agregarPw.type = "button";
-  agregarPw.className = "barry-secondary";
-  agregarPw.textContent = "Añadir contraseña";
-  agregarPw.addEventListener("click", async () => {
-    const origin = window.prompt("Sitio (https://…)");
-    if (!origin) return;
-    const username = window.prompt("Usuario");
-    if (!username) return;
-    const password = window.prompt("Contraseña");
-    if (!password) return;
-    const r = await api.passwords?.save?.({ origin, username, password });
-    if (!r?.ok) notaPw.textContent = "No se pudo guardar (cifrado o datos incompletos).";
-    void cargarPasswordsLive();
-  });
-  const generarPw = document.createElement("button");
-  generarPw.type = "button";
-  generarPw.className = "barry-secondary";
-  generarPw.textContent = "Generar contraseña";
-  generarPw.addEventListener("click", async () => {
-    const r = await api.passwords?.generate?.({ longitud: 20 });
-    if (!r?.ok || !r.password) {
-      notaPw.textContent = "No se pudo generar la contraseña.";
+  const estadoPw = document.createElement("p");
+  estadoPw.className = "barry-setting-status";
+  estadoPw.setAttribute("role", "status");
+  estadoPw.setAttribute("aria-live", "polite");
+  const cuerpoPw = document.createElement("div");
+  cuerpoPw.className = "barry-pw-body";
+  passwords.append(notaPw, estadoPw, cuerpoPw);
+
+  const decirPw = (texto) => { estadoPw.textContent = texto || ""; };
+  const botonPw = (texto, clase = "barry-secondary") => {
+    const boton = document.createElement("button");
+    boton.type = "button";
+    boton.className = clase;
+    boton.textContent = texto;
+    return boton;
+  };
+  const campoPw = (etiqueta, tipo, placeholder) => {
+    const label = document.createElement("label");
+    label.textContent = etiqueta;
+    const input = document.createElement("input");
+    input.type = tipo;
+    input.placeholder = placeholder || "";
+    input.autocomplete = tipo === "password" ? "new-password" : "off";
+    label.appendChild(input);
+    return { label, input };
+  };
+  const filaPw = (...elementos) => {
+    const fila = document.createElement("div");
+    fila.className = "barry-setting-inline";
+    fila.append(...elementos);
+    return fila;
+  };
+
+  async function importarCsvPw() {
+    decirPw("Esperando archivo CSV…");
+    const r = await api.passwords?.importCsv?.();
+    if (!r?.ok) {
+      decirPw(r?.error === "cancelado" ? "" : mensajeErrorBoveda(r?.error));
       return;
     }
-    try { await navigator.clipboard.writeText(r.password); } catch { /* sin portapapeles */ }
-    notaPw.textContent = `Contraseña copiada (${r.fuerza?.nivel || "fuerte"}, ${r.fuerza?.bits || "?"} bits). Pégala al añadir la entrada.`;
-  });
-  void cargarPasswordsLive();
-  passwords.append(notaPw, listaPw, agregarPw, generarPw);
+    const extra = [];
+    if (r.invalidasCsv) extra.push(`${r.invalidasCsv} filas inválidas`);
+    if (r.invalidas) extra.push(`${r.invalidas} entradas inválidas`);
+    if (r.totpInvalidos) extra.push(`${r.totpInvalidos} TOTP inválidos`);
+    if (r.ignoradasCsv) extra.push(`${r.ignoradasCsv} no-login ignoradas`);
+    await refrescarBovedaPw(
+      `Importadas ${r.importadas} · omitidas ${r.omitidas}${extra.length ? ` · ${extra.join(" · ")}` : ""} (${r.formato}).`,
+    );
+  }
+
+  async function exportarCsvPw(formato) {
+    decirPw("Preparando exportación…");
+    const r = await api.passwords?.exportCsv?.(formato);
+    if (!r?.ok) {
+      decirPw(r?.error === "cancelado" ? "" : mensajeErrorBoveda(r?.error));
+      return;
+    }
+    await refrescarBovedaPw(`Exportado en ${r.path}. El CSV no está cifrado; protégelo y bórralo al terminar.`);
+  }
+
+  async function exportarCifradoPw() {
+    decirPw("Preparando exportación cifrada…");
+    const r = await api.passwords?.exportEncrypted?.();
+    if (!r?.ok) {
+      decirPw(r?.error === "cancelado" ? "" : mensajeErrorBoveda(r?.error));
+      return;
+    }
+    await refrescarBovedaPw(`Bóveda cifrada exportada en ${r.path}.`);
+  }
+
+  async function importarCifradoPw() {
+    const password = window.prompt("Contraseña maestra del archivo cifrado");
+    if (!password) return;
+    decirPw("Esperando archivo cifrado…");
+    const r = await api.passwords?.importEncrypted?.(password);
+    if (!r?.ok) {
+      decirPw(r?.error === "cancelado" ? "" : mensajeErrorBoveda(r?.error));
+      return;
+    }
+    await refrescarBovedaPw(`Importadas ${r.importadas} · omitidas ${r.omitidas} desde la bóveda cifrada.`);
+  }
+
+  function pintarCrearBoveda(datos) {
+    notaPw.textContent = "Crea una contraseña maestra. Se deriva con scrypt y cifra la bóveda con AES-256-GCM. No se guarda en claro y no hay recuperación ni sync.";
+    if (datos.migracionPendiente) {
+      const aviso = document.createElement("p");
+      aviso.className = "barry-setting-hint";
+      aviso.textContent = `Al crearla se migrarán ${datos.legadoEntradas} contraseña(s) del almacén anterior; el archivo viejo se conserva como respaldo.`;
+      cuerpoPw.appendChild(aviso);
+    }
+    const form = document.createElement("form");
+    form.className = "barry-pw-form";
+    const pass = campoPw("Contraseña maestra (mínimo 10)", "password", "Frase larga y única");
+    const confirmar = campoPw("Repite la contraseña maestra", "password", "");
+    const acciones = document.createElement("div");
+    acciones.className = "barry-pw-actions";
+    const crear = botonPw("Crear bóveda", "barry-primary");
+    crear.type = "submit";
+    acciones.appendChild(crear);
+    form.append(pass.label, confirmar.label, acciones);
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (pass.input.value !== confirmar.input.value) {
+        decirPw("Las contraseñas maestras no coinciden.");
+        return;
+      }
+      decirPw("Derivando clave…");
+      const r = await api.passwords?.crear?.(pass.input.value);
+      if (!r?.ok) {
+        decirPw(mensajeErrorBoveda(r?.error));
+        return;
+      }
+      const pendientes = (r.legadoFallidas || 0) + (r.legadoInvalidas || 0);
+      const extra = pendientes ? ` ${pendientes} del almacén anterior quedaron pendientes.` : "";
+      await refrescarBovedaPw(`Bóveda creada con ${r.entradas ?? 0} entrada(s).${extra}`);
+    });
+    cuerpoPw.appendChild(form);
+  }
+
+  function pintarDesbloquearBoveda(datos) {
+    notaPw.textContent = `Bóveda bloqueada. Se bloquea automáticamente tras ${Math.max(1, Math.round((datos.lockMs || 300000) / 60000))} min de inactividad.`;
+    const form = document.createElement("form");
+    form.className = "barry-pw-form";
+    const pass = campoPw("Contraseña maestra", "password", "");
+    const acciones = document.createElement("div");
+    acciones.className = "barry-pw-actions";
+    const desbloquear = botonPw("Desbloquear", "barry-primary");
+    desbloquear.type = "submit";
+    acciones.appendChild(desbloquear);
+    form.append(pass.label, acciones);
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      decirPw("Derivando clave…");
+      const r = await api.passwords?.desbloquear?.(pass.input.value);
+      if (!r?.ok) {
+        decirPw(mensajeErrorBoveda(r?.error));
+        pass.input.select();
+        return;
+      }
+      await refrescarBovedaPw(`Bóveda desbloqueada (${r.entradas ?? 0} entradas).`);
+    });
+    cuerpoPw.appendChild(form);
+    pass.input.focus();
+  }
+
+  function pintarBovedaAbierta(datos) {
+    notaPw.textContent = "Bóveda local desbloqueada. Sin sync; la llave solo vive mientras la sesión está desbloqueada.";
+    const acciones = filaPw();
+    const bloquear = botonPw("Bloquear ahora");
+    bloquear.addEventListener("click", async () => {
+      await api.passwords?.bloquear?.();
+      await refrescarBovedaPw("Bóveda bloqueada.");
+    });
+    acciones.appendChild(bloquear);
+    if (datos.legadoPendiente) {
+      const migrar = botonPw(`Migrar ${datos.legadoEntradas} del almacén anterior`);
+      migrar.addEventListener("click", async () => {
+        decirPw("Migrando almacén anterior…");
+        const r = await api.passwords?.migrarLegado?.();
+        if (!r?.ok) {
+          decirPw(mensajeErrorBoveda(r?.error));
+          return;
+        }
+        const extra = r.fallidas ? ` · ${r.fallidas} sin descifrar` : "";
+        await refrescarBovedaPw(`Migradas ${r.importadas} · omitidas ${r.omitidas}${extra}.`);
+      });
+      acciones.appendChild(migrar);
+    }
+    cuerpoPw.appendChild(acciones);
+
+    const lista = document.createElement("div");
+    lista.className = "barry-setting-list";
+    if (!datos.entradas.length) {
+      const vacio = document.createElement("p");
+      vacio.className = "barry-setting-hint";
+      vacio.textContent = "La bóveda está vacía. Añade una entrada o importa un CSV.";
+      lista.appendChild(vacio);
+    }
+    for (const entrada of datos.entradas) {
+      const fila = document.createElement("div");
+      fila.className = "barry-setting-row";
+      const texto = document.createElement("span");
+      texto.textContent = `${entrada.name || entrada.origin} · ${entrada.username || "sin usuario"}`;
+      texto.title = entrada.origin;
+      fila.appendChild(texto);
+
+      if (entrada.tieneTotp) {
+        const codigo = document.createElement("span");
+        codigo.className = "barry-setting-status";
+        codigo.textContent = "TOTP";
+        const ver = botonPw("Ver TOTP");
+        ver.addEventListener("click", async () => {
+          const r = await api.passwords?.totp?.(entrada.id);
+          if (!r?.ok) {
+            codigo.textContent = mensajeErrorBoveda(r?.error);
+            return;
+          }
+          let restantes = r.restantes;
+          codigo.textContent = `${r.code} · ${restantes}s`;
+          const intervalo = setInterval(() => {
+            restantes -= 1;
+            if (restantes <= 0) {
+              clearInterval(intervalo);
+              codigo.textContent = "Código expirado; pulsa Ver TOTP.";
+              return;
+            }
+            codigo.textContent = `${r.code} · ${restantes}s`;
+          }, 1000);
+          temporizadoresPasswords.push(intervalo);
+        });
+        fila.append(codigo, ver);
+      }
+
+      const quitar = botonPw("Eliminar");
+      quitar.addEventListener("click", async () => {
+        const r = await api.passwords?.remove?.(entrada.id);
+        if (!r?.ok) {
+          decirPw(mensajeErrorBoveda(r?.error));
+          return;
+        }
+        await refrescarBovedaPw(`Eliminada: ${entrada.name || entrada.origin}.`);
+      });
+      fila.appendChild(quitar);
+      lista.appendChild(fila);
+    }
+    cuerpoPw.appendChild(lista);
+
+    const form = document.createElement("form");
+    form.className = "barry-pw-form";
+    const sitio = campoPw("Sitio", "text", "https://…");
+    const usuario = campoPw("Usuario", "text", "ana@ejemplo.com");
+    const pass = campoPw("Contraseña", "password", "");
+    const totp = campoPw("TOTP opcional", "text", "otpauth://totp/…");
+    const accionesForm = document.createElement("div");
+    accionesForm.className = "barry-pw-actions";
+    const generar = botonPw("Generar");
+    const verificar = botonPw("Verificar HIBP");
+    const guardar = botonPw("Guardar", "barry-primary");
+    guardar.type = "submit";
+    generar.addEventListener("click", async () => {
+      const r = await api.passwords?.generate?.({ longitud: 20 });
+      if (!r?.ok || !r.password) {
+        decirPw("No se pudo generar la contraseña.");
+        return;
+      }
+      pass.input.value = r.password;
+      decirPw(`Generada (${r.fuerza?.nivel || "?"}, ${r.fuerza?.bits || "?"} bits). Puedes guardarla o verificarla en HIBP.`);
+    });
+    verificar.addEventListener("click", async () => {
+      const valor = pass.input.value;
+      if (!valor) {
+        decirPw("Escribe o genera una contraseña antes de verificar.");
+        return;
+      }
+      decirPw("Verificando con k-anonymity: solo se envía el prefijo SHA-1…");
+      const r = await api.passwords?.hibp?.(valor);
+      if (!r?.ok) {
+        decirPw(mensajeErrorBoveda(r?.error));
+        return;
+      }
+      if (r.comprometida) {
+        decirPw(`Filtrada ${Number(r.conteo).toLocaleString("es-MX")} veces en HIBP. No la uses.`);
+      } else {
+        decirPw("No aparece en la base de HIBP (k-anonymity, sin enviar la contraseña).");
+      }
+    });
+    accionesForm.append(generar, verificar, guardar);
+    form.append(sitio.label, usuario.label, pass.label, totp.label, accionesForm);
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const r = await api.passwords?.save?.({
+        origin: sitio.input.value,
+        username: usuario.input.value,
+        password: pass.input.value,
+        totp: totp.input.value,
+      });
+      if (!r?.ok) {
+        decirPw(mensajeErrorBoveda(r?.error));
+        return;
+      }
+      await refrescarBovedaPw(`Guardada: ${sitio.input.value}.`);
+    });
+    cuerpoPw.appendChild(form);
+
+    const archivos = filaPw();
+    const importar = botonPw("Importar CSV…");
+    const chrome = botonPw("Exportar Chrome CSV…");
+    const bitwarden = botonPw("Exportar Bitwarden CSV…");
+    const cifrado = botonPw("Exportar cifrado…");
+    const importarCifrado = botonPw("Importar cifrado…");
+    importar.addEventListener("click", () => void importarCsvPw());
+    chrome.addEventListener("click", () => void exportarCsvPw("chrome"));
+    bitwarden.addEventListener("click", () => void exportarCsvPw("bitwarden"));
+    cifrado.addEventListener("click", () => void exportarCifradoPw());
+    importarCifrado.addEventListener("click", () => void importarCifradoPw());
+    archivos.append(importar, chrome, bitwarden, cifrado, importarCifrado);
+    cuerpoPw.appendChild(archivos);
+
+    const aviso = document.createElement("p");
+    aviso.className = "barry-setting-hint";
+    aviso.textContent = "Los CSV se exportan sin cifrar (compatibles con Chrome y Bitwarden). La exportación cifrada usa tu contraseña maestra.";
+    cuerpoPw.appendChild(aviso);
+  }
+
+  async function refrescarBovedaPw(mensaje = "") {
+    limpiarTemporizadoresPasswords();
+    const datos = await api.passwords?.status?.();
+    if (!datos) {
+      notaPw.textContent = "La bóveda no está disponible.";
+      return;
+    }
+    cuerpoPw.textContent = "";
+    decirPw(mensaje);
+    if (!datos.existe) {
+      pintarCrearBoveda(datos);
+      return;
+    }
+    if (datos.bloqueada) {
+      pintarDesbloquearBoveda(datos);
+      return;
+    }
+    pintarBovedaAbierta(datos);
+  }
+
+  void refrescarBovedaPw();
 
   const idioma = tarjetaSettings("Idioma");
   const selectIdioma = document.createElement("select");
@@ -1753,6 +2003,7 @@ async function abrirAjustesModal() {
 
 async function cerrarAjustes() {
   if ($("settings-modal").hidden) return;
+  limpiarTemporizadoresPasswords();
   $("settings-modal").hidden = true;
   pintarActualizacionActiva = null;
   await api.panel.close();
@@ -1976,6 +2227,18 @@ async function iniciar() {
     if (!findCount) return;
     findCount.textContent = r?.total ? `${r.activo}/${r.total}` : "0/0";
   });
+  api.passwords?.onLocked?.(() => {
+    if (!$("settings-modal").hidden) void abrirAjustesModal();
+  });
+  let ultimoToqueBoveda = 0;
+  const tocarActividadBoveda = () => {
+    const ahora = Date.now();
+    if (ahora - ultimoToqueBoveda < 30000) return;
+    ultimoToqueBoveda = ahora;
+    void api.passwords?.touch?.();
+  };
+  document.addEventListener("pointerdown", tocarActividadBoveda, { passive: true });
+  document.addEventListener("keydown", tocarActividadBoveda);
   document.addEventListener("keydown", (event) => {
     const mod = event.metaKey || event.ctrlKey;
     if (mod && event.key.toLowerCase() === "f") { event.preventDefault(); abrirFind(); return; }

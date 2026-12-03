@@ -30,7 +30,9 @@ app.setName("Barry by JUXA");
 const QRCode = require("qrcode");
 const { ProfileStore } = require("./profile-store");
 const { cargarPoliticaUrl, evaluarUrl } = require("./url-policy");
-const { PasswordStore } = require("./password-store");
+const { PasswordVault, LOCK_MS_DEFECTO } = require("./password-vault");
+const { importarCSV } = require("./csv-vault");
+const { consultarHIBP } = require("./hibp");
 const { destinoDeepLink } = require("./deep-link");
 const { SafeBrowsing } = require("./safe-browsing");
 const { generarPassword, generarPassphrase, fuerza } = require("./password-generator");
@@ -49,6 +51,47 @@ function politicaUrlActiva() {
   return politicaUrlCache;
 }
 let passwordStore = null;
+let bloqueoBovedaTimer = null;
+
+function avisarBovedaBloqueada() {
+  if (!shellView || shellView.webContents.isDestroyed()) return;
+  shellView.webContents.send("passwords:locked");
+}
+
+function bloquearBovedaAhora() {
+  if (bloqueoBovedaTimer) {
+    clearTimeout(bloqueoBovedaTimer);
+    bloqueoBovedaTimer = null;
+  }
+  const estabaDesbloqueada = passwordStore?.estaDesbloqueada?.() === true;
+  passwordStore?.bloquear?.();
+  if (estabaDesbloqueada) avisarBovedaBloqueada();
+}
+
+function programarBloqueoBoveda() {
+  if (bloqueoBovedaTimer) {
+    clearTimeout(bloqueoBovedaTimer);
+    bloqueoBovedaTimer = null;
+  }
+  if (!passwordStore?.estaDesbloqueada?.()) return;
+  const restante = passwordStore.msHastaBloqueo();
+  if (restante <= 0) {
+    bloquearBovedaAhora();
+    return;
+  }
+  bloqueoBovedaTimer = setTimeout(() => {
+    bloqueoBovedaTimer = null;
+    if (!passwordStore?.estaDesbloqueada?.()) return;
+    if (passwordStore.msHastaBloqueo() <= 0) bloquearBovedaAhora();
+    else programarBloqueoBoveda();
+  }, restante + 50);
+  bloqueoBovedaTimer.unref?.();
+}
+
+function tocarBoveda() {
+  if (passwordStore?.touch?.() === true) programarBloqueoBoveda();
+}
+
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { HistoryStore } = require("./history-store");
@@ -695,9 +738,10 @@ ipcMain.handle("autofill:fill", async (_e, id) => {
   let origenEntrada = "";
   try { origenEntrada = new URL(entrada.origin).origin; } catch { return false; }
   if (origen !== origenEntrada) return false;
-  const credencial = passwordStore.entradas?.find?.((e) => e.id === id);
+  const credencial = passwordStore?.obtener?.(id);
   const password = credencial?.password || "";
   if (!password) return false;
+  tocarBoveda();
   try {
     await t.view.webContents.executeJavaScript(`(() => {
       const user = document.querySelector('input[type="email"], input[name*="user" i], input[autocomplete="username"]');
@@ -717,12 +761,170 @@ ipcMain.handle("autofill:fill", async (_e, id) => {
   } catch { return false; }
 });
 
-ipcMain.handle("passwords:list", () => ({
-  disponible: passwordStore?.disponible() ?? false,
-  entradas: passwordStore?.list() ?? [],
+function estadoBovedaParaUI() {
+  const estado = passwordStore?.estado?.() ?? {
+    existe: false,
+    bloqueada: true,
+    desbloqueada: false,
+    entradas: [],
+    lockMs: LOCK_MS_DEFECTO,
+    legadoEntradas: 0,
+    migracionPendiente: false,
+    legadoPendiente: false,
+  };
+  return { disponible: true, cifrado: "aes-256-gcm", ...estado };
+}
+
+function resultadoBoveda(fn) {
+  try {
+    const resultado = fn();
+    return resultado && typeof resultado === "object" && "ok" in resultado
+      ? resultado
+      : { ok: true, ...(resultado && typeof resultado === "object" ? resultado : {}) };
+  } catch (error) {
+    return { ok: false, error: error?.code || "error", detail: error?.message || String(error) };
+  }
+}
+
+function fechaArchivo() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+ipcMain.handle("passwords:status", () => estadoBovedaParaUI());
+ipcMain.handle("passwords:list", () => {
+  const estado = estadoBovedaParaUI();
+  if (estado.desbloqueada) tocarBoveda();
+  return { ...estado, entradas: estado.entradas };
+});
+ipcMain.handle("passwords:crear", (_e, password) => resultadoBoveda(() => {
+  const resultado = passwordStore.crear(password);
+  programarBloqueoBoveda();
+  return resultado;
 }));
-ipcMain.handle("passwords:save", (_e, input) => passwordStore?.save(input) ?? { ok: false, error: "sin_store" });
-ipcMain.handle("passwords:remove", (_e, id) => passwordStore?.remove(id) ?? false);
+ipcMain.handle("passwords:desbloquear", (_e, password) => resultadoBoveda(() => {
+  const resultado = passwordStore.desbloquear(password);
+  programarBloqueoBoveda();
+  return resultado;
+}));
+ipcMain.handle("passwords:bloquear", () => {
+  bloquearBovedaAhora();
+  return { ok: true };
+});
+ipcMain.handle("passwords:touch", () => {
+  const ok = passwordStore?.touch?.() === true;
+  if (ok) programarBloqueoBoveda();
+  return ok;
+});
+ipcMain.handle("passwords:save", (_e, input) => {
+  tocarBoveda();
+  return resultadoBoveda(() => passwordStore.save(input));
+});
+ipcMain.handle("passwords:remove", (_e, id) => {
+  tocarBoveda();
+  try {
+    const eliminada = passwordStore.remove(id);
+    return eliminada ? { ok: true } : { ok: false, error: "no_encontrada" };
+  } catch (error) {
+    return { ok: false, error: error?.code || "error" };
+  }
+});
+ipcMain.handle("passwords:totp", (_e, id) => {
+  tocarBoveda();
+  return resultadoBoveda(() => passwordStore.codigoTOTP(id));
+});
+ipcMain.handle("passwords:hibp", (_e, password) => consultarHIBP(password));
+ipcMain.handle("passwords:migrar-legado", () => {
+  tocarBoveda();
+  return resultadoBoveda(() => passwordStore.migrarLegado());
+});
+ipcMain.handle("passwords:import-csv", async () => {
+  if (!passwordStore?.estaDesbloqueada?.()) return { ok: false, error: "bloqueada" };
+  tocarBoveda();
+  const seleccion = await dialog.showOpenDialog(win, {
+    title: "Importar contraseñas (CSV)",
+    properties: ["openFile"],
+    filters: [{ name: "CSV", extensions: ["csv"] }],
+  });
+  if (seleccion.canceled || !seleccion.filePaths[0]) return { ok: false, error: "cancelado" };
+  try {
+    const ruta = seleccion.filePaths[0];
+    const info = fs.statSync(ruta);
+    if (!info.isFile()) return { ok: false, error: "archivo_invalido" };
+    if (info.size > 20 * 1024 * 1024) return { ok: false, error: "archivo_grande" };
+    const texto = fs.readFileSync(ruta, "utf8");
+    const parsed = importarCSV(texto);
+    if (!parsed.ok) return parsed;
+    const resumen = passwordStore.importar(parsed.entradas);
+    return {
+      ok: true,
+      formato: parsed.formato,
+      invalidasCsv: parsed.invalidas,
+      ignoradasCsv: parsed.ignoradas,
+      ...resumen,
+    };
+  } catch (error) {
+    return { ok: false, error: error?.code || "lectura" };
+  }
+});
+ipcMain.handle("passwords:export-csv", async (_e, formato) => {
+  if (!passwordStore?.estaDesbloqueada?.()) return { ok: false, error: "bloqueada" };
+  tocarBoveda();
+  try {
+    const normalizado = formato === "bitwarden" ? "bitwarden" : "chrome";
+    const seleccion = await dialog.showSaveDialog(win, {
+      title: `Exportar contraseñas (${normalizado === "bitwarden" ? "Bitwarden" : "Chrome"})`,
+      defaultPath: path.join(app.getPath("downloads"), `barry-contrasenas-${normalizado}-${fechaArchivo()}.csv`),
+      filters: [{ name: "CSV", extensions: ["csv"] }],
+    });
+    if (seleccion.canceled || !seleccion.filePath) return { ok: false, error: "cancelado" };
+    if (!passwordStore?.estaDesbloqueada?.()) return { ok: false, error: "bloqueada" };
+    const contenido = passwordStore.exportarCSV(normalizado);
+    fs.mkdirSync(path.dirname(seleccion.filePath), { recursive: true });
+    fs.writeFileSync(seleccion.filePath, contenido, { mode: 0o600 });
+    return { ok: true, path: seleccion.filePath, formato: normalizado };
+  } catch (error) {
+    return { ok: false, error: error?.code || "no_guardado" };
+  }
+});
+ipcMain.handle("passwords:export-encrypted", async () => {
+  if (!passwordStore?.estaDesbloqueada?.()) return { ok: false, error: "bloqueada" };
+  tocarBoveda();
+  try {
+    const seleccion = await dialog.showSaveDialog(win, {
+      title: "Exportar bóveda cifrada",
+      defaultPath: path.join(app.getPath("downloads"), `barry-contrasenas-${fechaArchivo()}.barryvault`),
+      filters: [{ name: "Bóveda Barry", extensions: ["barryvault"] }],
+    });
+    if (seleccion.canceled || !seleccion.filePath) return { ok: false, error: "cancelado" };
+    if (!passwordStore?.estaDesbloqueada?.()) return { ok: false, error: "bloqueada" };
+    const contenido = passwordStore.exportarCifrado();
+    fs.mkdirSync(path.dirname(seleccion.filePath), { recursive: true });
+    fs.writeFileSync(seleccion.filePath, contenido, { mode: 0o600 });
+    return { ok: true, path: seleccion.filePath };
+  } catch (error) {
+    return { ok: false, error: error?.code || "no_guardado" };
+  }
+});
+ipcMain.handle("passwords:import-encrypted", async (_e, password) => {
+  if (!passwordStore?.estaDesbloqueada?.()) return { ok: false, error: "bloqueada" };
+  tocarBoveda();
+  const seleccion = await dialog.showOpenDialog(win, {
+    title: "Importar bóveda cifrada",
+    properties: ["openFile"],
+    filters: [{ name: "Bóveda Barry", extensions: ["barryvault"] }],
+  });
+  if (seleccion.canceled || !seleccion.filePaths[0]) return { ok: false, error: "cancelado" };
+  try {
+    const ruta = seleccion.filePaths[0];
+    const info = fs.statSync(ruta);
+    if (!info.isFile()) return { ok: false, error: "archivo_invalido" };
+    if (info.size > 50 * 1024 * 1024) return { ok: false, error: "archivo_grande" };
+    const texto = fs.readFileSync(ruta, "utf8");
+    return { ok: true, ...passwordStore.importarCifrado(texto, password) };
+  } catch (error) {
+    return { ok: false, error: error?.code || "archivo_invalido" };
+  }
+});
 
 ipcMain.handle("policy:get", () => politicaUrlActiva());
 ipcMain.handle("policy:set", async (_e, input) => {
@@ -2634,7 +2836,14 @@ app.whenReady().then(async () => {
   profileStore = new ProfileStore(path.join(app.getPath("userData"), "profiles.json"));
   PARTITION = profileStore.partitionFor(profileStore.active().id);
   const perfilPw = profileStore?.active()?.id || "principal";
-  passwordStore = new PasswordStore(path.join(app.getPath("userData"), `passwords-${perfilPw}.json`), safeStorage);
+  passwordStore = new PasswordVault(
+    path.join(app.getPath("userData"), `passwords-vault-${perfilPw}.json`),
+    {
+      legacyFile: path.join(app.getPath("userData"), `passwords-${perfilPw}.json`),
+      safeStorage,
+      lockMs: LOCK_MS_DEFECTO,
+    },
+  );
   localFilesStore = new LocalFilesStore(path.join(app.getPath("userData"), "local-files.json"));
   schedulerStore = new SchedulerStore(path.join(app.getPath("userData"), "scheduler.json"));
   devicePairingStore = new DevicePairingStore(path.join(app.getPath("userData"), "device-pairing.json"));
