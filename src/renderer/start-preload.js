@@ -15,5 +15,6 @@ if (esPaginaLocal) {
     open: (url) => ipcRenderer.invoke("start:open", url),
     settings: () => ipcRenderer.invoke("start:settings"),
     webSearch: (query) => ipcRenderer.invoke("start:web-search", query),
+    webOverview: (payload) => ipcRenderer.invoke("start:web-overview", payload),
   });
 }

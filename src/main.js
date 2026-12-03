@@ -23,6 +23,13 @@ const { pathToFileURL } = require("node:url");
 const { HistoryStore } = require("./history-store");
 const { SettingsStore } = require("./settings-store");
 const { rankearResultados } = require("./search-ranking");
+const {
+  fuentesParaOverview,
+  construirMensajesOverview,
+  limpiarOverview,
+  citasUsadas,
+  esPendiente,
+} = require("./search-overview");
 const { BookmarksStore } = require("./bookmarks-store");
 
 const TOOLBAR_HEIGHT = 88;
@@ -40,6 +47,11 @@ const DEEPSEEK_BASE_URL = (process.env.DEEPSEEK_BASE_URL || "https://api.deepsee
 const DEEPSEEK_API_KEY = process.env.DEEPSEEK_API_KEY || "";
 const busquedasCache = new Map();
 const BUSQUEDA_TTL_MS = 60_000;
+const overviewsCache = new Map();
+const OVERVIEW_TTL_MS = 5 * 60_000;
+const OVERVIEW_TIMEOUT_MS = 45_000;
+// Alias opaco JX-1: el id real del motor nunca se muestra en la UI.
+const OVERVIEW_MODEL = process.env.BARRY_OVERVIEW_MODEL || "deepseek-flash";
 const JXMAIL_URL = "https://jxmail-web-staging-an44q7h2fq-uc.a.run.app";
 const HARNESS_URL = "https://juxa-harness-staging-571188952452.us-central1.run.app";
 const SEARCH_ENGINES = { barry: "" };
@@ -694,6 +706,121 @@ ipcMain.handle("start:web-search", async (_e, texto) => {
   const resultado = await buscarEnMotor(q);
   if (resultado.ok) {
     busquedasCache.set(claveCache, { expira: Date.now() + BUSQUEDA_TTL_MS, data: resultado });
+  }
+  return resultado;
+});
+
+/**
+ * AI Overview vía BFF del harness: la llave del motor y del modelo siguen
+ * server-side. Mismo contrato que la búsqueda (`x-barry-search-key`).
+ */
+async function overviewDesdeBff(q, fuentes) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), OVERVIEW_TIMEOUT_MS);
+  try {
+    const respuesta = await fetch(`${BARRY_SEARCH_URL}/api/v1/web/native/overview`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-barry-search-key": BARRY_SEARCH_KEY,
+      },
+      body: JSON.stringify({ query: q, fuentes }),
+      signal: controller.signal,
+    });
+    if (respuesta.status === 401 || respuesta.status === 403) {
+      return { ok: false, error: "unauthorized" };
+    }
+    if (respuesta.status === 429) return { ok: false, error: "quota" };
+    if (!respuesta.ok) return { ok: false, error: `http_${respuesta.status}` };
+    const data = await respuesta.json();
+    const overview = limpiarOverview(data?.overview);
+    if (!overview) return { ok: false, error: "empty" };
+    return {
+      ok: true,
+      overview,
+      citas: Array.isArray(data?.citas) ? data.citas : [],
+      pendiente: data?.pendiente === true,
+      via: "bff",
+    };
+  } catch (error) {
+    return { ok: false, error: error?.name === "AbortError" ? "timeout" : "network" };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Fallback directo para desarrollo sin BFF: la llave vive solo aquí. */
+async function overviewDirecto(q, fuentes) {
+  if (!DEEPSEEK_API_KEY) return { ok: false, error: "no_key" };
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), OVERVIEW_TIMEOUT_MS);
+  try {
+    const respuesta = await fetch(`${DEEPSEEK_BASE_URL}/v1/chat/completions`, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${DEEPSEEK_API_KEY}`,
+        "content-type": "application/json",
+        accept: "application/json",
+      },
+      body: JSON.stringify({
+        model: OVERVIEW_MODEL,
+        messages: construirMensajesOverview(q, fuentes),
+        temperature: 0.2,
+        max_tokens: 900,
+        stream: false,
+      }),
+      signal: controller.signal,
+    });
+    if (respuesta.status === 401 || respuesta.status === 403) {
+      return { ok: false, error: "unauthorized" };
+    }
+    if (respuesta.status === 429) return { ok: false, error: "quota" };
+    if (!respuesta.ok) return { ok: false, error: `http_${respuesta.status}` };
+    const data = await respuesta.json();
+    const overview = limpiarOverview(data?.choices?.[0]?.message?.content);
+    if (!overview) return { ok: false, error: "empty" };
+    const citas = citasUsadas(overview, fuentes.length);
+    // Sin cita válida no hay overview: la UI lo oculta (cite-or-abstain).
+    if (!citas.length && !esPendiente(overview)) return { ok: false, error: "sin_citas" };
+    return {
+      ok: true,
+      overview,
+      citas,
+      pendiente: esPendiente(overview),
+      via: "directo",
+    };
+  } catch (error) {
+    return { ok: false, error: error?.name === "AbortError" ? "timeout" : "network" };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+ipcMain.handle("start:web-overview", async (_e, payload) => {
+  const q = String(payload?.query ?? "").trim().slice(0, 300);
+  if (!q) return { ok: false, error: "empty" };
+  const fuentes = fuentesParaOverview(payload?.resultados);
+  if (!fuentes.length) return { ok: false, error: "sin_fuentes" };
+  const clave = `${q.toLowerCase()}|${fuentes.map((f) => f.url).join("|")}`;
+  const enCache = overviewsCache.get(clave);
+  if (enCache && enCache.expira > Date.now()) return { ...enCache.data, cached: true };
+
+  let resultado = null;
+  if (BARRY_SEARCH_KEY) resultado = await overviewDesdeBff(q, fuentes);
+  if (!resultado?.ok && DEEPSEEK_API_KEY) resultado = await overviewDirecto(q, fuentes);
+  if (!resultado) resultado = { ok: false, error: "no_key" };
+
+  if (resultado.ok) {
+    overviewsCache.set(clave, { expira: Date.now() + OVERVIEW_TTL_MS, data: resultado });
+    if (overviewsCache.size > 50) {
+      const ahora = Date.now();
+      for (const [k, v] of overviewsCache) {
+        if (v.expira <= ahora) overviewsCache.delete(k);
+      }
+      while (overviewsCache.size > 50) {
+        overviewsCache.delete(overviewsCache.keys().next().value);
+      }
+    }
   }
   return resultado;
 });
