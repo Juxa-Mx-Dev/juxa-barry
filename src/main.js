@@ -396,6 +396,48 @@ ipcMain.handle("profile:set", (_e, id) => {
   return ok;
 });
 
+ipcMain.handle("autofill:list", () => {
+  const t = tabActiva();
+  if (!t) return [];
+  let origin = "";
+  try { origin = new URL(t.url).origin; } catch { return []; }
+  return (passwordStore?.list() || []).filter((e) => {
+    try { return new URL(e.origin).origin === origin; } catch { return false; }
+  });
+});
+
+ipcMain.handle("autofill:fill", async (_e, id) => {
+  const t = tabActiva();
+  if (!t || !passwordStore) return false;
+  const entrada = passwordStore.list().find((e) => e.id === id);
+  if (!entrada) return false;
+  let origen = "";
+  try { origen = new URL(t.url).origin; } catch { return false; }
+  let origenEntrada = "";
+  try { origenEntrada = new URL(entrada.origin).origin; } catch { return false; }
+  if (origen !== origenEntrada) return false;
+  const credencial = passwordStore.entradas?.find?.((e) => e.id === id);
+  const password = credencial?.password || "";
+  if (!password) return false;
+  try {
+    await t.view.webContents.executeJavaScript(`(() => {
+      const user = document.querySelector('input[type="email"], input[name*="user" i], input[autocomplete="username"]');
+      const pass = document.querySelector('input[type="password"]');
+      const set = (el, v) => {
+        if (!el) return;
+        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+        setter.call(el, v);
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+        el.dispatchEvent(new Event("change", { bubbles: true }));
+      };
+      set(user, ${JSON.stringify(entrada.username)});
+      set(pass, ${JSON.stringify(password)});
+      return Boolean(user || pass);
+    })()`);
+    return true;
+  } catch { return false; }
+});
+
 ipcMain.handle("passwords:list", () => ({
   disponible: passwordStore?.disponible() ?? false,
   entradas: passwordStore?.list() ?? [],

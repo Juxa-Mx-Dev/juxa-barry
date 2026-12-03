@@ -1029,6 +1029,25 @@ async function iniciar() {
   findPrev?.addEventListener("click", () => void api.find?.(findInput.value));
   findNext?.addEventListener("click", () => void api.find?.(findInput.value));
   findClose?.addEventListener("click", cerrarFind);
+  const autofillBar = $("autofill");
+  const autofillUsar = $("autofill-usar");
+  const autofillCerrar = $("autofill-cerrar");
+  let autofillEntrada = null;
+  async function refrescarAutofill() {
+    if (!autofillBar) return;
+    const entradas = await api.autofill?.list?.();
+    autofillEntrada = Array.isArray(entradas) && entradas.length ? entradas[0] : null;
+    autofillBar.hidden = !autofillEntrada;
+  }
+  autofillUsar?.addEventListener("click", async () => {
+    if (!autofillEntrada) return;
+    await api.autofill?.fill?.(autofillEntrada.id);
+    if (autofillBar) autofillBar.hidden = true;
+  });
+  autofillCerrar?.addEventListener("click", () => { if (autofillBar) autofillBar.hidden = true; });
+  api.tabs.onUpdate(() => void refrescarAutofill());
+  void refrescarAutofill();
+
   const qrModal = $("qr-modal");
   const qrImg = $("qr-img");
   const qrUrl = $("qr-url");
