@@ -608,6 +608,7 @@ async function iniciar() {
   findPrev?.addEventListener("click", () => void api.find?.(findInput.value));
   findNext?.addEventListener("click", () => void api.find?.(findInput.value));
   findClose?.addEventListener("click", cerrarFind);
+  api.onFindOpen?.(() => abrirFind());
   api.onFind?.((r) => {
     if (!findCount) return;
     findCount.textContent = r?.total ? `${r.activo}/${r.total}` : "0/0";

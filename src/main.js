@@ -19,6 +19,7 @@ const {
   dialog,
   nativeImage,
   nativeTheme,
+  clipboard,
 } = require("electron");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
@@ -469,6 +470,12 @@ function abrirMenuBarry() {
     { label: "Cuenta y sesiones…", click: abrirAjustes },
     { type: "separator" },
     { label: "Nueva pestaña", accelerator: "CmdOrCtrl+T", click: () => abrirEnTab(START_URL) },
+    { label: "Copiar vínculo", click: () => { const t = tabActiva(); if (t) clipboard.writeText(t.url); } },
+    { label: "Traducir página", click: () => { const t = tabActiva(); if (t) abrirEnTab(`https://translate.google.com/translate?sl=auto&tl=es&u=${encodeURIComponent(t.url)}`); } },
+    { label: "Buscar en página", accelerator: "CmdOrCtrl+F", click: () => shellView?.webContents.send("find:open") },
+    { label: "Guardar página…", accelerator: "CmdOrCtrl+S", click: () => { const t = tabActiva(); if (t) void t.view.webContents.savePage(path.join(app.getPath("downloads"), `${(t.title||"pagina").replace(/[^a-z0-9-_ ]/gi,"").slice(0,60)||"pagina"}.html`), "HTMLComplete"); } },
+    { label: "Imprimir…", accelerator: "CmdOrCtrl+P", click: () => tabActiva()?.view.webContents.print({}) },
+    { type: "separator" },
     { label: "Historial", click: () => mostrarPanel("history") },
     { label: "Favoritos", click: () => mostrarPanel("favorites") },
     { label: "Descargas", click: () => mostrarPanel("downloads") },
