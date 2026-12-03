@@ -708,10 +708,6 @@ async function cerrarDrawer() {
 
 const NOMBRES_MOTOR = {
   barry: "Barry Search",
-  google: "Google",
-  bing: "Bing",
-  brave: "Brave Search",
-  duckduckgo: "DuckDuckGo",
 };
 
 function tarjetaSettings(titulo) {
@@ -752,34 +748,45 @@ function pintarSettings(data) {
   fila.append(avatar, info, login);
   cuenta.appendChild(fila);
 
-  // Perfil local — solo nombre en este equipo; sin contraseña ni sincronización.
-  const perfil = tarjetaSettings("Perfil local");
+  // Perfil — partición aislada real; cambiar reinicia la app.
+  const perfil = tarjetaSettings("Perfil");
   const notaPerfil = document.createElement("p");
   notaPerfil.className = "barry-setting-hint";
-  notaPerfil.textContent = "Identifica este equipo. Sin contraseña ni sincronización remota.";
-  const filaPerfil = document.createElement("div");
-  filaPerfil.className = "barry-setting-inline";
-  const inputPerfil = document.createElement("input");
-  inputPerfil.type = "text";
-  inputPerfil.className = "barry-setting-input";
-  inputPerfil.placeholder = "Tu nombre";
-  inputPerfil.maxLength = 40;
-  inputPerfil.value = perfilLocalGuardado();
-  inputPerfil.setAttribute("aria-label", "Nombre del perfil local");
-  const guardarPerfil = document.createElement("button");
-  guardarPerfil.type = "button";
-  guardarPerfil.className = "barry-secondary";
-  guardarPerfil.textContent = "Guardar perfil";
+  notaPerfil.textContent = "Cada perfil usa cookies, sesión, historial y favoritos separados.";
+  const selectPerfil = document.createElement("select");
+  selectPerfil.className = "barry-setting-select";
+  selectPerfil.id = "settings-perfil";
+  const crearPerfil = document.createElement("button");
+  crearPerfil.type = "button";
+  crearPerfil.className = "barry-secondary";
+  crearPerfil.textContent = "Crear perfil";
   const estadoPerfil = document.createElement("span");
   estadoPerfil.className = "barry-setting-status";
-  guardarPerfil.addEventListener("click", () => {
-    const nombre = guardarPerfilLocal(inputPerfil.value);
-    estadoPerfil.textContent = nombre
-      ? `Perfil local: ${nombre}.`
-      : "Perfil local sin nombre.";
+  async function cargarPerfiles() {
+    const datos = await api.profiles?.list?.();
+    if (!datos) return;
+    selectPerfil.textContent = "";
+    for (const p of datos.profiles) {
+      const opcion = document.createElement("option");
+      opcion.value = p.id;
+      opcion.textContent = p.name;
+      if (p.id === datos.activeId) opcion.selected = true;
+      selectPerfil.appendChild(opcion);
+    }
+  }
+  selectPerfil.addEventListener("change", async () => {
+    const ok = await api.profiles?.set?.(selectPerfil.value);
+    estadoPerfil.textContent = ok ? "Cambiando de perfil y reiniciando…" : "No se pudo cambiar.";
   });
-  filaPerfil.append(inputPerfil, guardarPerfil, estadoPerfil);
-  perfil.append(notaPerfil, filaPerfil);
+  crearPerfil.addEventListener("click", async () => {
+    const nombre = window.prompt("Nombre del perfil");
+    if (!nombre) return;
+    const creado = await api.profiles?.create?.(nombre);
+    estadoPerfil.textContent = creado ? "Perfil creado. Cambia a él cuando quieras." : "No se pudo crear.";
+    void cargarPerfiles();
+  });
+  void cargarPerfiles();
+  perfil.append(notaPerfil, selectPerfil, crearPerfil, estadoPerfil);
 
   // Apariencia — día/noche/sistema.
   const apariencia = tarjetaSettings("Apariencia");
@@ -854,6 +861,80 @@ function pintarSettings(data) {
   filaPrivacidad.append(borrar, estadoBorrar);
   privacidad.append(nota, filaPrivacidad);
 
+  // Contraseñas — bóveda local cifrada.
+  const passwords = tarjetaSettings("Contraseñas");
+  const notaPw = document.createElement("p");
+  notaPw.className = "barry-setting-hint";
+  const listaPw = document.createElement("div");
+  async function cargarPasswordsLive() {
+    const datos = await api.passwords?.list?.();
+    if (!datos) return;
+    notaPw.textContent = datos.disponible
+      ? "Bóveda local cifrada con el llavero del sistema. Sin sync."
+      : "El cifrado del sistema no está disponible; no se guardan contraseñas.";
+    listaPw.textContent = "";
+    for (const e of datos.entradas) {
+      const filaPw = document.createElement("div");
+      filaPw.className = "barry-setting-row";
+      filaPw.innerHTML = `<span>${e.origin} · ${e.username}</span>`;
+      const quitar = document.createElement("button");
+      quitar.type = "button";
+      quitar.className = "barry-secondary";
+      quitar.textContent = "Eliminar";
+      quitar.addEventListener("click", async () => { await api.passwords?.remove?.(e.id); void cargarPasswordsLive(); });
+      filaPw.appendChild(quitar);
+      listaPw.appendChild(filaPw);
+    }
+  }
+  const agregarPw = document.createElement("button");
+  agregarPw.type = "button";
+  agregarPw.className = "barry-secondary";
+  agregarPw.textContent = "Añadir contraseña";
+  agregarPw.addEventListener("click", async () => {
+    const origin = window.prompt("Sitio (https://…)");
+    if (!origin) return;
+    const username = window.prompt("Usuario");
+    if (!username) return;
+    const password = window.prompt("Contraseña");
+    if (!password) return;
+    const r = await api.passwords?.save?.({ origin, username, password });
+    if (!r?.ok) notaPw.textContent = "No se pudo guardar (cifrado o datos incompletos).";
+    void cargarPasswordsLive();
+  });
+  void cargarPasswordsLive();
+  passwords.append(notaPw, listaPw, agregarPw);
+
+  const idioma = tarjetaSettings("Idioma");
+  const selectIdioma = document.createElement("select");
+  selectIdioma.className = "barry-setting-select";
+  for (const [id, nombre] of [["es", "Español"], ["en", "English"]]) {
+    const opcion = document.createElement("option");
+    opcion.value = id;
+    opcion.textContent = nombre;
+    try { if ((localStorage.getItem("barry-lang") || "es") === id) opcion.selected = true; } catch { /* sin storage */ }
+    selectIdioma.appendChild(opcion);
+  }
+  selectIdioma.addEventListener("change", () => {
+    try { localStorage.setItem("barry-lang", selectIdioma.value); } catch { /* sin storage */ }
+    document.documentElement.lang = selectIdioma.value;
+  });
+  idioma.appendChild(selectIdioma);
+
+  const accesibilidad = tarjetaSettings("Accesibilidad");
+  const filaMotion = document.createElement("label");
+  filaMotion.className = "barry-setting-row";
+  const checkMotion = document.createElement("input");
+  checkMotion.type = "checkbox";
+  try { checkMotion.checked = localStorage.getItem("barry-reduce-motion") === "yes"; } catch { /* sin storage */ }
+  checkMotion.addEventListener("change", () => {
+    try { localStorage.setItem("barry-reduce-motion", checkMotion.checked ? "yes" : "no"); } catch { /* sin storage */ }
+    document.documentElement.dataset.reduceMotion = checkMotion.checked ? "true" : "false";
+  });
+  const labelMotion = document.createElement("span");
+  labelMotion.textContent = "Reducir movimiento";
+  filaMotion.append(labelMotion, checkMotion);
+  accesibilidad.appendChild(filaMotion);
+
   // Atajos.
   const atajos = tarjetaSettings("Atajos");
   for (const [tecla, accion] of [
@@ -878,7 +959,7 @@ function pintarSettings(data) {
   version.textContent = "Barry by JUXA · navegador de trabajo · JX Labs.";
   acerca.appendChild(version);
 
-  body.append(cuenta, perfil, apariencia, busqueda, privacidad, atajos, acerca);
+  body.append(cuenta, perfil, apariencia, busqueda, privacidad, passwords, idioma, accesibilidad, atajos, acerca);
 }
 
 async function abrirAjustesModal() {
