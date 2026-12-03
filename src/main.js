@@ -20,6 +20,7 @@ const {
 } = require("electron");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
+const { HistoryStore } = require("./history-store");
 
 const TOOLBAR_HEIGHT = 88;
 const PARTITION = "persist:barry";
@@ -48,7 +49,7 @@ let seq = 0;
 /** @type {"history" | "downloads" | "settings" | null} */
 let panelKind = null;
 
-const history = [];
+let historyStore = null;
 const downloads = [];
 
 function altoSuperior() {
@@ -106,7 +107,7 @@ function enviarPanel() {
   if (!shellView || shellView.webContents.isDestroyed()) return;
   shellView.webContents.send("panel:update", {
     kind: panelKind,
-    history: history.slice(0, 100),
+    history: historyStore ? historyStore.list() : [],
     downloads,
   });
 }
@@ -190,8 +191,7 @@ function crearTab(url = START_URL) {
     // La página de error es local: el omnibox conserva la URL que falló.
     if (destino.startsWith(ERROR_URL)) return;
     t.url = destino;
-    history.unshift({ url: destino, title: t.title, visitedAt: new Date().toISOString() });
-    if (history.length > 500) history.length = 500;
+    if (historyStore && /^https?:\/\//i.test(destino)) historyStore.add({ url: destino, title: t.title });
     enviarTabs();
     enviarPanel();
   });
@@ -200,6 +200,7 @@ function crearTab(url = START_URL) {
     const t = tabs.get(id);
     if (!t) return;
     t.title = title;
+    historyStore?.updateTitle(t.url, title);
     enviarTabs();
   });
 
@@ -480,6 +481,7 @@ function crearVentana() {
     shellView = null;
   });
 
+  historyStore = new HistoryStore(path.join(app.getPath("userData"), "history.json"));
   registrarDescargas();
   construirMenu();
   const inicial = crearTab(START_URL);
@@ -541,7 +543,7 @@ ipcMain.handle("reload", () => {
 function datosPanel() {
   return {
     kind: panelKind,
-    history: history.slice(0, 100),
+    history: historyStore ? historyStore.list() : [],
     downloads,
     settings: { engine: searchEngine, engines: Object.keys(SEARCH_ENGINES) },
   };
@@ -577,6 +579,7 @@ ipcMain.handle("privacy:clear", async () => {
   });
   if (respuesta.response !== 1) return false;
   await session.fromPartition(PARTITION).clearStorageData();
+  historyStore?.clear();
   return true;
 });
 
@@ -611,7 +614,26 @@ ipcMain.handle("settings:set-search", (_e, engine) => {
   return true;
 });
 
-ipcMain.handle("history:list", () => history.slice(0, 200));
+ipcMain.handle("history:list", () => (historyStore ? historyStore.list({ limit: 200 }) : []));
+ipcMain.handle("history:search", (_e, query) =>
+  historyStore ? historyStore.list({ query: String(query || ""), limit: 200 }) : [],
+);
+ipcMain.handle("history:clear", async () => {
+  if (!win || !historyStore) return false;
+  const respuesta = await dialog.showMessageBox(win, {
+    type: "warning",
+    title: "Borrar historial",
+    message: "¿Borrar todo el historial de navegación?",
+    detail: "Esta acción no afecta a tus descargas ni a tu cuenta JXMail.",
+    buttons: ["Cancelar", "Borrar"],
+    defaultId: 0,
+    cancelId: 0,
+  });
+  if (respuesta.response !== 1) return false;
+  historyStore.clear();
+  enviarPanel();
+  return true;
+});
 ipcMain.handle("downloads:list", () => downloads);
 ipcMain.handle("window:open-external", (_e, url) => {
   if (esUrlSegura(url)) shell.openExternal(url);

@@ -441,4 +441,25 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 .barry-segment-btn.active { background: var(--b-accent); color: var(--b-accent-ink); font-weight: 600; }
 .barry-segment-btn.active:hover { background: var(--b-accent-hover); }
 
+
+.barry-history-tools {
+  position: sticky; top: 0; z-index: 1;
+  display: flex; gap: 6px; padding-bottom: 6px;
+  background: var(--b-surface);
+}
+.barry-history-search {
+  flex: 1; min-width: 0; height: 32px;
+  border: 1px solid var(--b-line); border-radius: var(--b-radius-sm);
+  background: var(--b-bg); color: var(--b-ink);
+  padding: 0 9px; font-size: 12px;
+}
+.barry-history-search:focus-visible { outline: 2px solid var(--b-focus); outline-offset: 1px; }
+.barry-history-clear {
+  height: 32px; padding: 0 10px;
+  border: 1px solid var(--b-line); border-radius: var(--b-radius-sm);
+  background: var(--b-bg); color: var(--b-muted); font-size: 11px;
+}
+.barry-history-clear:hover { color: var(--b-ink); border-color: var(--b-line-strong); background: var(--b-elevated); }
+.barry-history-rows { display: flex; flex-direction: column; gap: 4px; }
+
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

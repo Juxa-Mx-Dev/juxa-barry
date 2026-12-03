@@ -45,6 +45,8 @@ contextBridge.exposeInMainWorld("barry", {
     clear: () => ipcRenderer.invoke("privacy:clear"),
   },
   history: () => ipcRenderer.invoke("history:list"),
+  historySearch: (query) => ipcRenderer.invoke("history:search", query),
+  historyClear: () => ipcRenderer.invoke("history:clear"),
   downloads: () => ipcRenderer.invoke("downloads:list"),
   openExternal: (url) => ipcRenderer.invoke("window:open-external", url),
   info: () => ipcRenderer.invoke("app:info"),

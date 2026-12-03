@@ -197,29 +197,72 @@ function pintarDrawer(kind, data) {
     return;
   }
 
-  const items = data.history || [];
-  if (items.length === 0) {
-    const vacio = document.createElement("p");
-    vacio.className = "barry-drawer-empty";
-    vacio.textContent = "No hay historial.";
-    lista.appendChild(vacio);
-    return;
-  }
-  for (const item of items) {
-    const boton = document.createElement("button");
-    boton.type = "button";
-    boton.className = "barry-drawer-row";
-    const titulo = document.createElement("strong");
-    titulo.textContent = item.title || item.url;
-    const url = document.createElement("span");
-    url.textContent = item.url;
-    boton.append(titulo, url);
-    boton.addEventListener("click", async () => {
-      await api.navigate(item.url);
-      await cerrarDrawer();
-    });
-    lista.appendChild(boton);
-  }
+  pintarHistorial(data.history || []);
+}
+
+function pintarHistorial(items) {
+  const lista = $("drawer-list");
+  lista.textContent = "";
+
+  const herramientas = document.createElement("div");
+  herramientas.className = "barry-history-tools";
+  const buscador = document.createElement("input");
+  buscador.type = "search";
+  buscador.className = "barry-history-search";
+  buscador.placeholder = "Buscar en el historial";
+  buscador.setAttribute("aria-label", "Buscar en el historial");
+  buscador.autocomplete = "off";
+  const borrar = document.createElement("button");
+  borrar.type = "button";
+  borrar.className = "barry-history-clear";
+  borrar.textContent = "Borrar";
+  borrar.title = "Borrar todo el historial";
+  herramientas.append(buscador, borrar);
+
+  const filas = document.createElement("div");
+  filas.className = "barry-history-rows";
+  lista.append(herramientas, filas);
+
+  const pintarFilas = (entradas, consulta = "") => {
+    filas.textContent = "";
+    if (entradas.length === 0) {
+      const vacio = document.createElement("p");
+      vacio.className = "barry-drawer-empty";
+      vacio.textContent = consulta ? "Sin resultados." : "No hay historial.";
+      filas.appendChild(vacio);
+      return;
+    }
+    for (const item of entradas) {
+      const boton = document.createElement("button");
+      boton.type = "button";
+      boton.className = "barry-drawer-row";
+      const titulo = document.createElement("strong");
+      titulo.textContent = item.title || item.url;
+      const url = document.createElement("span");
+      url.textContent = item.url;
+      boton.append(titulo, url);
+      boton.addEventListener("click", async () => {
+        await api.navigate(item.url);
+        await cerrarDrawer();
+      });
+      filas.appendChild(boton);
+    }
+  };
+
+  pintarFilas(items);
+  buscador.addEventListener("input", async () => {
+    const consulta = buscador.value.trim();
+    const resultados = api.historySearch
+      ? await api.historySearch(consulta)
+      : items.filter((item) =>
+          `${item.title || ""} ${item.url}`.toLowerCase().includes(consulta.toLowerCase()),
+        );
+    pintarFilas(resultados, consulta);
+  });
+  borrar.addEventListener("click", async () => {
+    const ok = api.historyClear ? await api.historyClear() : false;
+    if (ok) pintarFilas([]);
+  });
 }
 
 async function abrirDrawer(kind) {
