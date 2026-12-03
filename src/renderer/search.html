@@ -1069,6 +1069,14 @@
         card.append(cuerpo, acciones, fila, nota);
       }
 
+      function esConsultaPregunta(consulta, intencion) {
+        const q = String(consulta || "").trim().toLowerCase();
+        if (!q) return false;
+        if (intencion === "navegacional") return false;
+        if (/\?/.test(q)) return true;
+        return /^(qu[eé]|c[oó]mo|cu[aá]l|cu[aá]ndo|d[oó]nde|qui[eé]n|por qu[eé]|para qu[eé]|sirve|significa|funciona|es |son |puedo |debo |cu[aá]nto)/.test(q);
+      }
+
       function setModo(nuevo) {
         modo = nuevo;
         if (modoBuscar) modoBuscar.setAttribute("aria-selected", nuevo === "buscar" ? "true" : "false");
@@ -1414,7 +1422,9 @@
           respuesta.intencion || "informacional",
         );
         pintarOficial(respuesta.oficial);
-        void cargarOverview(consulta, respuesta.resultados || [], miGeneracion);
+        if (esConsultaPregunta(consulta, respuesta.intencion)) {
+          void cargarOverview(consulta, respuesta.resultados || [], miGeneracion);
+        }
         void cargarAd(consulta, miGeneracion);
         resultadosActuales = respuesta.resultados || [];
         pintarRelacionadas(consulta, respuesta.relacionadas);
