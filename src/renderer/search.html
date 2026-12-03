@@ -132,6 +132,41 @@
         padding:4px 10px; background:var(--surface); color:var(--accent); font:inherit; font-size:10.5px; cursor:pointer;
       }
       .ia-note { margin:10px 0 0; color:var(--muted); font-size:10.5px; }
+      .ia-layout { display:grid; grid-template-columns:220px minmax(0,1fr); gap:14px; align-items:start; margin:14px 0; }
+      .ia-sidebar {
+        border:1px solid var(--line); border-radius:16px; background:var(--surface);
+        padding:10px; display:flex; flex-direction:column; gap:8px; position:sticky; top:12px;
+      }
+      .ia-nueva {
+        width:100%; padding:8px 10px; border:1px solid color-mix(in srgb, var(--accent) 35%, var(--line));
+        border-radius:10px; background:var(--accent-soft); color:var(--accent); font:inherit; font-size:11.5px; font-weight:600; cursor:pointer;
+      }
+      .ia-buscar-conv {
+        width:100%; padding:6px 9px; border:1px solid var(--line); border-radius:9px;
+        background:var(--bg); color:var(--ink); font:inherit; font-size:11px;
+      }
+      .ia-side-title { font-size:9.5px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); margin-top:4px; }
+      .ia-recientes { display:flex; flex-direction:column; gap:4px; max-height:240px; overflow:auto; }
+      .ia-reciente {
+        text-align:left; border:0; background:transparent; color:var(--muted); font:inherit; font-size:11px;
+        padding:6px 8px; border-radius:8px; cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+      }
+      .ia-reciente:hover { background:var(--elevated); color:var(--ink); }
+      .ia-acciones { display:flex; gap:6px; margin-top:10px; }
+      .ia-accion {
+        border:1px solid var(--line); border-radius:999px; padding:3px 9px;
+        background:var(--surface); color:var(--muted); font:inherit; font-size:10.5px; cursor:pointer;
+      }
+      .ia-accion[aria-pressed="true"] { color:var(--accent); border-color:var(--accent); }
+      .ia-source {
+        display:flex; flex-direction:column; gap:1px; max-width:240px; min-width:160px;
+        padding:7px 9px; border:1px solid var(--line); border-radius:10px;
+        background:var(--bg); color:var(--muted); text-decoration:none; font-size:10.5px;
+      }
+      .ia-source:hover { border-color:var(--line-strong); color:var(--ink); }
+      .ia-source .ia-source-title { color:var(--ink); font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+      .ia-source .ia-source-host { font-size:9.5px; color:var(--muted); }
+      @media (max-width: 760px) { .ia-layout { grid-template-columns:1fr; } .ia-sidebar { position:static; } }
       .more {
         display:block; width:100%; margin:14px 0 4px; padding:10px 14px;
         border:1px solid var(--line); border-radius:12px; background:var(--surface);
@@ -284,17 +319,30 @@
         <span id="contador"></span>
         <button id="ubicacion" class="chip" type="button" aria-pressed="false">Cerca de mí</button>
       </div>
-      <section id="ia" class="ia-card" hidden aria-live="polite">
-        <div class="ia-head">
-          <img src="../../assets/barry-mark.svg" alt="" />
-          <strong>Barry IA</strong>
-          <span class="ia-badge">Modo IA</span>
-        </div>
-        <div id="ia-answer" class="ia-answer"></div>
-        <div id="ia-sources" class="ia-sources"></div>
-        <div id="ia-siguientes" class="ia-siguientes"></div>
-        <p class="ia-note">Respuesta generada con IA a partir de las fuentes. Puede contener errores; verifica los enlaces.</p>
-      </section>
+      <div id="ia-layout" class="ia-layout" hidden>
+        <aside class="ia-sidebar" aria-label="Conversaciones IA">
+          <button id="ia-nueva" class="ia-nueva" type="button">+ Nueva conversación</button>
+          <input id="ia-buscar-conv" class="ia-buscar-conv" type="search" placeholder="Buscar conversaciones" aria-label="Buscar conversaciones" />
+          <div class="ia-side-title">Reciente</div>
+          <div id="ia-recientes" class="ia-recientes"></div>
+        </aside>
+        <section id="ia" class="ia-card" hidden aria-live="polite">
+          <div class="ia-head">
+            <img src="../../assets/barry-mark.svg" alt="" />
+            <strong>Barry IA</strong>
+            <span class="ia-badge">Modo IA</span>
+          </div>
+          <div id="ia-answer" class="ia-answer"></div>
+          <div class="ia-acciones">
+            <button id="ia-copiar" class="ia-accion" type="button" aria-label="Copiar respuesta">Copiar</button>
+            <button id="ia-like" class="ia-accion" type="button" aria-label="Me gusta" aria-pressed="false">Útil</button>
+            <button id="ia-dislike" class="ia-accion" type="button" aria-label="No me gusta" aria-pressed="false">No útil</button>
+          </div>
+          <div id="ia-sources" class="ia-sources"></div>
+          <div id="ia-siguientes" class="ia-siguientes"></div>
+          <p class="ia-note">Respuesta generada con IA a partir de las fuentes. Puede contener errores; verifica los enlaces.</p>
+        </section>
+      </div>
       <section id="oficial" class="oficial-card" hidden aria-label="Sitio oficial">
         <span class="oficial-label">Sitio oficial</span>
         <a id="oficial-link" href="#">
@@ -340,7 +388,17 @@
       const iaAnswer = document.getElementById("ia-answer");
       const iaSources = document.getElementById("ia-sources");
       const iaSiguientes = document.getElementById("ia-siguientes");
+      const iaLayout = document.getElementById("ia-layout");
+      const iaNueva = document.getElementById("ia-nueva");
+      const iaBuscarConv = document.getElementById("ia-buscar-conv");
+      const iaRecientes = document.getElementById("ia-recientes");
+      const iaCopiar = document.getElementById("ia-copiar");
+      const iaLike = document.getElementById("ia-like");
+      const iaDislike = document.getElementById("ia-dislike");
       const mas = document.getElementById("more");
+      let conversacionId = null;
+      let ultimaRespuestaIA = "";
+      let historialConversaciones = cargarHistorialIA();
       let modo = "buscar";
       let conversacion = [];
       let ultimaConsulta = "";
@@ -720,10 +778,87 @@
         modo = nuevo;
         if (modoBuscar) modoBuscar.setAttribute("aria-selected", nuevo === "buscar" ? "true" : "false");
         if (modoIA) modoIA.setAttribute("aria-selected", nuevo === "ia" ? "true" : "false");
+        if (iaLayout) iaLayout.hidden = nuevo !== "ia";
         if (nuevo === "buscar" && iaCard) iaCard.hidden = true;
       }
       modoBuscar?.addEventListener("click", () => setModo("buscar"));
       modoIA?.addEventListener("click", () => setModo("ia"));
+
+      function cargarHistorialIA() {
+        try {
+          const raw = JSON.parse(localStorage.getItem("barry-ia-conv") || "[]");
+          return Array.isArray(raw) ? raw : [];
+        } catch { return []; }
+      }
+      function guardarHistorialIA() {
+        try { localStorage.setItem("barry-ia-conv", JSON.stringify(historialConversaciones.slice(0, 20))); } catch { /* sin storage */ }
+      }
+      function pintarRecientes(filtro = "") {
+        if (!iaRecientes) return;
+        iaRecientes.textContent = "";
+        const f = filtro.toLowerCase();
+        for (const c of historialConversaciones) {
+          if (f && !String(c.title || "").toLowerCase().includes(f)) continue;
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "ia-reciente";
+          b.textContent = c.title || "Conversación";
+          b.title = c.title || "";
+          b.addEventListener("click", () => cargarConversacionIA(c.id));
+          iaRecientes.appendChild(b);
+        }
+      }
+      function nuevaConversacionIA() {
+        conversacionId = null;
+        conversacion = [];
+        ultimaRespuestaIA = "";
+        if (iaCard) iaCard.hidden = true;
+        if (iaAnswer) iaAnswer.textContent = "";
+        if (iaSources) iaSources.textContent = "";
+        if (iaSiguientes) iaSiguientes.textContent = "";
+        setModo("ia");
+        pintarOficial(null);
+        ocultarAd();
+      }
+      function guardarConversacionIA(consulta, answer) {
+        if (!conversacionId) conversacionId = (globalThis.crypto?.randomUUID?.() || `conv_${Date.now()}`);
+        const titulo = String(consulta || "Conversación").slice(0, 60);
+        const entrada = { id: conversacionId, title: titulo, updatedAt: Date.now(), messages: conversacion.slice(-8) };
+        const idx = historialConversaciones.findIndex((c) => c.id === conversacionId);
+        if (idx >= 0) historialConversaciones[idx] = entrada;
+        else historialConversaciones.unshift(entrada);
+        guardarHistorialIA();
+        pintarRecientes(iaBuscarConv?.value || "");
+      }
+      function cargarConversacionIA(id) {
+        const c = historialConversaciones.find((x) => x.id === id);
+        if (!c) return;
+        conversacionId = c.id;
+        conversacion = Array.isArray(c.messages) ? c.messages : [];
+        setModo("ia");
+        const ultima = [...conversacion].reverse().find((m) => m.role === "assistant");
+        if (ultima) {
+          const resultado = { answer: ultima.content, fuentes: [], siguientes: [], pendiente: false };
+          pintarIA(resultado);
+          ultimaRespuestaIA = ultima.content;
+        }
+      }
+      iaNueva?.addEventListener("click", nuevaConversacionIA);
+      iaBuscarConv?.addEventListener("input", () => pintarRecientes(iaBuscarConv.value));
+      iaCopiar?.addEventListener("click", async () => {
+        try { await navigator.clipboard.writeText(ultimaRespuestaIA); iaCopiar.textContent = "Copiado"; setTimeout(() => { iaCopiar.textContent = "Copiar"; }, 1200); } catch { /* sin clipboard */ }
+      });
+      iaLike?.addEventListener("click", () => {
+        const activo = iaLike.getAttribute("aria-pressed") !== "true";
+        iaLike.setAttribute("aria-pressed", activo ? "true" : "false");
+        iaDislike?.setAttribute("aria-pressed", "false");
+      });
+      iaDislike?.addEventListener("click", () => {
+        const activo = iaDislike.getAttribute("aria-pressed") !== "true";
+        iaDislike.setAttribute("aria-pressed", activo ? "true" : "false");
+        iaLike?.setAttribute("aria-pressed", "false");
+      });
+      pintarRecientes();
 
       function pintarIA(resultado) {
         if (!iaCard || !iaAnswer) return;
@@ -747,7 +882,13 @@
             a.href = urlSegura(f.url) || "#";
             a.target = "_blank";
             a.rel = "noopener noreferrer";
-            a.textContent = `${i + 1} · ${f.titulo || f.url}`;
+            const titulo = document.createElement("span");
+            titulo.className = "ia-source-title";
+            titulo.textContent = `${i + 1} · ${f.titulo || f.url}`;
+            const host = document.createElement("span");
+            host.className = "ia-source-host";
+            try { host.textContent = new URL(f.url).hostname.replace(/^www\./, ""); } catch { host.textContent = f.url; }
+            a.append(titulo, host);
             iaSources.appendChild(a);
           }
         }
@@ -808,6 +949,8 @@
         conversacion.push({ role: "user", content: consulta });
         conversacion.push({ role: "assistant", content: respuesta.answer });
         conversacion = conversacion.slice(-8);
+        ultimaRespuestaIA = respuesta.answer;
+        guardarConversacionIA(consulta, respuesta.answer);
         estado("");
         iaCard.hidden = false;
         pintarIA(respuesta);
