@@ -964,6 +964,40 @@ function pintarSettings(data) {
     checkAuto.checked = activo === true;
   });
 
+  // Enterprise — política de URLs por organización.
+  const politicaCard = tarjetaSettings("Política de URLs (enterprise)");
+  const notaPolitica = document.createElement("p");
+  notaPolitica.className = "barry-setting-hint";
+  notaPolitica.textContent = "Allowlist y blocklist por host (uno por línea, admite *.dominio). Con allowlist, el resto se bloquea.";
+  const allow = document.createElement("textarea");
+  allow.className = "barry-setting-textarea";
+  allow.placeholder = "juxa.io\n*.example.com";
+  allow.setAttribute("aria-label", "Dominios permitidos");
+  const block = document.createElement("textarea");
+  block.className = "barry-setting-textarea";
+  block.placeholder = "malware.example";
+  block.setAttribute("aria-label", "Dominios bloqueados");
+  const guardarPolitica = document.createElement("button");
+  guardarPolitica.type = "button";
+  guardarPolitica.className = "barry-secondary";
+  guardarPolitica.textContent = "Guardar política";
+  const estadoPolitica = document.createElement("span");
+  estadoPolitica.className = "barry-setting-status";
+  api.policy?.get?.().then((p) => {
+    if (!p) return;
+    allow.value = (p.allowlist || []).join("\n");
+    block.value = (p.blocklist || []).join("\n");
+  }).catch(() => {});
+  guardarPolitica.addEventListener("click", async () => {
+    const r = await api.policy?.set?.({
+      allowlist: allow.value.split(/[\n,]/).map((x) => x.trim()).filter(Boolean),
+      blocklist: block.value.split(/[\n,]/).map((x) => x.trim()).filter(Boolean),
+    });
+    estadoPolitica.textContent = r ? "Política aplicada." : "No se pudo guardar.";
+  });
+  politicaCard.append(notaPolitica, allow, block, guardarPolitica, estadoPolitica);
+  lista.append(politicaCard);
+
   // Atajos.
   const atajos = tarjetaSettings("Atajos");
   for (const [tecla, accion] of [

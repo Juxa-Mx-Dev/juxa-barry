@@ -97,6 +97,10 @@ contextBridge.exposeInMainWorld("barry", {
     get: () => ipcRenderer.invoke("settings:get"),
     setSearch: (engine) => ipcRenderer.invoke("settings:set-search", engine),
   },
+  policy: {
+    get: () => ipcRenderer.invoke("policy:get"),
+    set: (input) => ipcRenderer.invoke("policy:set", input),
+  },
   onPolicyBlocked: (cb) => {
     const listener = (_event, data) => cb(data);
     ipcRenderer.on("policy:blocked", listener);

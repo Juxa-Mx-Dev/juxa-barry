@@ -651,3 +651,9 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   background: var(--surface); color: var(--ink); font-size: 11px; box-shadow: var(--shadow);
 }
 .barry-policy[hidden] { display: none; }
+
+.barry-setting-textarea {
+  width: 100%; min-height: 64px; resize: vertical; padding: 7px 9px;
+  border: 1px solid var(--line); border-radius: 8px;
+  background: var(--bg); color: var(--ink); font: inherit; font-size: 11px;
+}

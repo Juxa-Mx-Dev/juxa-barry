@@ -640,6 +640,21 @@ ipcMain.handle("passwords:list", () => ({
 ipcMain.handle("passwords:save", (_e, input) => passwordStore?.save(input) ?? { ok: false, error: "sin_store" });
 ipcMain.handle("passwords:remove", (_e, id) => passwordStore?.remove(id) ?? false);
 
+ipcMain.handle("policy:get", () => politicaUrlActiva());
+ipcMain.handle("policy:set", async (_e, input) => {
+  const allowlist = Array.isArray(input?.allowlist) ? input.allowlist : [];
+  const blocklist = Array.isArray(input?.blocklist) ? input.blocklist : [];
+  const ruta = path.join(app.getPath("userData"), "barry-policy.json");
+  try {
+    fs.mkdirSync(path.dirname(ruta), { recursive: true });
+    fs.writeFileSync(ruta, JSON.stringify({ allowlist, blocklist }, null, 2));
+    politicaUrlCache = null;
+    return politicaUrlActiva();
+  } catch {
+    return null;
+  }
+});
+
 ipcMain.handle("start:theme", () => temaActual());
 ipcMain.handle("start:set-theme", (_e, source) => {
   nativeTheme.themeSource = ["system", "light", "dark"].includes(source) ? source : "system";
