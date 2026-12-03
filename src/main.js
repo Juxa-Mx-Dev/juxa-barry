@@ -22,6 +22,8 @@ const {
   clipboard,
 } = require("electron");
 const QRCode = require("qrcode");
+const { ProfileStore } = require("./profile-store");
+let profileStore = null;
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { HistoryStore } = require("./history-store");
@@ -38,7 +40,7 @@ const { BookmarksStore } = require("./bookmarks-store");
 
 const TOOLBAR_HEIGHT = 88;
 const SUGGEST_HEIGHT = 320;
-const PARTITION = "persist:barry";
+let PARTITION = "persist:barry";
 const START_URL = pathToFileURL(path.join(__dirname, "renderer", "start.html")).href;
 const ERROR_URL = pathToFileURL(path.join(__dirname, "renderer", "error.html")).href;
 const SEARCH_PAGE_URL = pathToFileURL(path.join(__dirname, "renderer", "search.html")).href;
@@ -372,6 +374,23 @@ ipcMain.handle("share:qr", async () => {
   } catch {
     return null;
   }
+});
+
+ipcMain.handle("profile:list", () => ({
+  activeId: profileStore?.active()?.id ?? "principal",
+  profiles: profileStore?.list() ?? [],
+}));
+ipcMain.handle("profile:create", (_e, nombre) => {
+  const creado = profileStore?.create(nombre);
+  return creado ?? null;
+});
+ipcMain.handle("profile:set", (_e, id) => {
+  const ok = profileStore?.setActive(id) === true;
+  if (ok) {
+    app.relaunch();
+    setTimeout(() => app.quit(), 80);
+  }
+  return ok;
 });
 
 ipcMain.handle("start:theme", () => temaActual());
@@ -1475,6 +1494,8 @@ app.setName("Barry by JUXA");
 app.commandLine.appendSwitch("enable-features", "BackForwardCache");
 
 app.whenReady().then(() => {
+  profileStore = new ProfileStore(path.join(app.getPath("userData"), "profiles.json"));
+  PARTITION = profileStore.partitionFor(profileStore.active().id);
   nativeTheme.themeSource = "system";
   try {
     const icono = nativeImage.createFromPath(

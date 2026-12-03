@@ -53,6 +53,11 @@ contextBridge.exposeInMainWorld("barry", {
     return () => ipcRenderer.removeListener("cuenta:update", listener);
   },
   find: (texto) => ipcRenderer.invoke("find:start", texto),
+  profiles: {
+    list: () => ipcRenderer.invoke("profile:list"),
+    create: (nombre) => ipcRenderer.invoke("profile:create", nombre),
+    set: (id) => ipcRenderer.invoke("profile:set", id),
+  },
   pageContext: () => ipcRenderer.invoke("page:context"),
   qr: () => ipcRenderer.invoke("share:qr"),
   onQrOpen: (cb) => {

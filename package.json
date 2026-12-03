@@ -2,11 +2,11 @@
   "name": "barry-by-juxa",
   "version": "0.1.0",
   "private": true,
-  "description": "Barry by JUXA — navegador independiente (Electron/Chromium)",
+  "description": "Barry by JUXA \u2014 navegador independiente (Electron/Chromium)",
   "main": "src/main.js",
   "scripts": {
     "start": "env -u ELECTRON_RUN_AS_NODE electron .",
-    "check": "node --check src/main.js && node --check src/preload.js && node --check src/renderer/renderer.js && node --check src/omnibox-suggestions.js && node --check src/search-overview.js",
+    "check": "node --check src/main.js && node --check src/preload.js && node --check src/renderer/renderer.js && node --check src/search-overview.js && node --check src/profile-store.js",
     "test": "node --test src/*.test.js"
   },
   "devDependencies": {

@@ -385,6 +385,47 @@ function pintarDrawer(kind, data) {
     etiqueta.appendChild(select);
     lista.append(etiqueta, guardar, estado);
 
+    const perfil = document.createElement("div");
+    perfil.className = "barry-setting-block";
+    const tituloPerfil = document.createElement("strong");
+    tituloPerfil.textContent = "Perfil";
+    const selectPerfil = document.createElement("select");
+    selectPerfil.className = "barry-setting-select";
+    selectPerfil.id = "settings-perfil";
+    const estadoPerfil = document.createElement("span");
+    estadoPerfil.className = "barry-setting-status";
+    const crearPerfil = document.createElement("button");
+    crearPerfil.type = "button";
+    crearPerfil.className = "barry-setting-save";
+    crearPerfil.textContent = "Crear perfil";
+    crearPerfil.addEventListener("click", async () => {
+      const nombre = window.prompt("Nombre del perfil");
+      if (!nombre) return;
+      const creado = await api.profiles?.create?.(nombre);
+      if (!creado) { estadoPerfil.textContent = "No se pudo crear."; return; }
+      estadoPerfil.textContent = "Perfil creado. Reinicia para usarlo.";
+      void cargarPerfiles();
+    });
+    async function cargarPerfiles() {
+      const data = await api.profiles?.list?.();
+      if (!data) return;
+      selectPerfil.textContent = "";
+      for (const p of data.profiles) {
+        const opcion = document.createElement("option");
+        opcion.value = p.id;
+        opcion.textContent = p.name;
+        if (p.id === data.activeId) opcion.selected = true;
+        selectPerfil.appendChild(opcion);
+      }
+    }
+    selectPerfil.addEventListener("change", async () => {
+      const ok = await api.profiles?.set?.(selectPerfil.value);
+      estadoPerfil.textContent = ok ? "Cambiando de perfil y reiniciando…" : "No se pudo cambiar.";
+    });
+    void cargarPerfiles();
+    perfil.append(tituloPerfil, selectPerfil, crearPerfil, estadoPerfil);
+    lista.appendChild(perfil);
+
     const idioma = document.createElement("div");
     idioma.className = "barry-setting-block";
     const tituloIdioma = document.createElement("strong");
