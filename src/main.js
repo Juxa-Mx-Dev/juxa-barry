@@ -180,6 +180,7 @@ let extensionWorldSeq = 0;
 const extensionErrors = new Map();
 let updateManager = null;
 const downloads = [];
+const downloadItems = new Map();
 
 const HOTKEY_MOSTRAR = "CommandOrControl+Shift+J";
 const IDENTITY_DIR = path.join(__dirname, "..", "assets", "identity");
@@ -488,6 +489,7 @@ function registrarDescargas() {
   });
   ses.on("will-download", (_event, item) => {
     const id = `dl_${++seq}`;
+    downloadItems.set(id, item);
     const entrada = {
       id,
       fileName: item.getFilename(),
@@ -521,6 +523,7 @@ function registrarDescargas() {
       }
     });
     item.once("done", (_e, state) => {
+      downloadItems.delete(id);
       entrada.receivedBytes = item.getReceivedBytes();
       if (state === "completed") entrada.status = "completed";
       else if (state === "cancelled") entrada.status = "cancelled";
@@ -1849,6 +1852,27 @@ ipcMain.handle("tabs:new", (_e, url = START_URL) => {
 });
 
 ipcMain.handle("tabs:reopen", () => reabrirTabCerrada());
+
+// Descargas: pausar/reanudar por id (Electron DownloadItem).
+ipcMain.handle("downloads:pause", (_e, id) => {
+  const item = downloadItems.get(id);
+  if (!item) return false;
+  try { item.pause(); } catch { return false; }
+  const entrada = downloads.find((d) => d.id === id);
+  if (entrada) entrada.status = "paused";
+  enviarPanel();
+  return true;
+});
+
+ipcMain.handle("downloads:resume", (_e, id) => {
+  const item = downloadItems.get(id);
+  if (!item || !item.canResume()) return false;
+  try { item.resume(); } catch { return false; }
+  const entrada = downloads.find((d) => d.id === id);
+  if (entrada) entrada.status = "downloading";
+  enviarPanel();
+  return true;
+});
 
 ipcMain.handle("tabs:mute", (_e, id) => {
   const tab = tabs.get(id);
