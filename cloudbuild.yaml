@@ -1,0 +1,30 @@
+# CI/release alterno en GCP (GitHub Actions bloqueado por billing).
+steps:
+  - id: test
+    name: node:20
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        npm ci --ignore-scripts
+        npm test
+        npm run check
+  - id: package-win
+    name: electronuserland/builder:wine
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        npm ci --ignore-scripts
+        CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder --win --publish never
+    waitFor: ['test']
+artifacts:
+  objects:
+    location: gs://juxa-barry-builds/
+    paths:
+      - release/*.exe
+      - release/*.blockmap
+      - release/latest.yml
+timeout: 3600s
+options:
+  machineType: E2_HIGHCPU_8
