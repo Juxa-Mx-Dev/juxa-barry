@@ -426,7 +426,7 @@
         </div>
         <h3 id="sponsor-title"></h3>
         <p id="sponsor-desc"></p>
-        <a id="sponsor-link" class="sponsor-link" href="#" target="_blank" rel="noopener noreferrer">Abrir</a>
+        <a id="sponsor-link" class="sponsor-link" href="#" target="_self" rel="noopener">Abrir</a>
       </section>
       <div id="resultados" aria-live="polite"></div>
       <section id="relacionadas" class="relacionadas" hidden aria-label="Búsquedas relacionadas">
@@ -644,12 +644,12 @@
         if (!url) { oficialCard.hidden = true; return; }
         const enlace = document.getElementById("oficial-link");
         enlace.href = url;
-        enlace.target = "_blank";
-        enlace.rel = "noopener noreferrer";
+        enlace.target = "_self";
+        enlace.rel = "noopener";
         const abrir = document.getElementById("oficial-open");
         abrir.href = url;
-        abrir.target = "_blank";
-        abrir.rel = "noopener noreferrer";
+        abrir.target = "_self";
+        abrir.rel = "noopener";
       }
       overviewAudio?.addEventListener("click", () => {
         if (!("speechSynthesis" in window)) { overviewAudio.hidden = true; return; }
@@ -1185,8 +1185,8 @@
             const a = document.createElement("a");
             a.className = "ia-source";
             a.href = urlSegura(f.url) || "#";
-            a.target = "_blank";
-            a.rel = "noopener noreferrer";
+            a.target = "_self";
+            a.rel = "noopener";
             const titulo = document.createElement("span");
             titulo.className = "ia-source-title";
             titulo.textContent = `${i + 1} · ${f.titulo || f.url}`;
