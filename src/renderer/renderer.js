@@ -785,6 +785,8 @@ async function iniciar() {
     event.preventDefault();
     const opcion = opcionesSugeridas()[sugerenciaActiva] || null;
     cerrarSugerencias();
+    // Devuelve el foco a la página para que el omnibox muestre la URL final.
+    $("url").blur();
     await api.navigate(opcion?.url || opcion?.consulta || $("url").value);
   });
 
