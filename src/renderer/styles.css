@@ -64,14 +64,11 @@ body {
   white-space: nowrap;
 }
 
-.barry-badge {
-  font-size: 9px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--barry-accent);
-  background: var(--barry-accent-soft);
-  border-radius: var(--barry-pill);
-  padding: 2px 6px;
+.barry-juxa {
+  height: 12px;
+  width: auto;
+  opacity: 0.9;
+  margin-left: 2px;
 }
 
 .barry-nav {
@@ -260,4 +257,80 @@ input:focus-visible {
   margin: 8px;
   color: var(--barry-muted);
   font-size: 12px;
+}
+
+/* Ajustes nativos (drawer) */
+.barry-setting-label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--barry-muted);
+}
+
+.barry-setting-select {
+  height: 32px;
+  border-radius: var(--barry-radius);
+  border: 1px solid var(--barry-line);
+  background: var(--barry-surface);
+  color: var(--barry-ink);
+  padding: 0 8px;
+  font: inherit;
+}
+
+.barry-setting-save {
+  height: 30px;
+  margin-top: 8px;
+  padding: 0 12px;
+  border-radius: var(--barry-radius);
+  border: 1px solid var(--barry-line-strong);
+  background: var(--barry-raised);
+  color: var(--barry-ink);
+  cursor: pointer;
+}
+
+.barry-setting-status {
+  display: block;
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--barry-muted);
+}
+
+.barry-setting-block {
+  margin-top: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border-top: 1px solid var(--barry-line);
+  padding-top: 12px;
+}
+
+.barry-setting-block strong {
+  font-size: 12px;
+}
+
+.barry-setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 11px;
+  color: var(--barry-muted);
+}
+
+.barry-setting-row kbd {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  border: 1px solid var(--barry-line);
+  background: var(--barry-surface);
+  color: var(--barry-ink);
+}
+
+.barry-setting-note {
+  font-size: 11px;
+  color: var(--barry-muted);
+  margin: 0;
+  line-height: 1.5;
 }

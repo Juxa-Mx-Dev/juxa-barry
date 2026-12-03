@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Barry — 3 direcciones de logo</title>
+    <style>
+      :root {
+        --ink: #101828;
+        --muted: #5d6b82;
+        --line: #e1e8f2;
+        --soft: #f4f7fb;
+        --cobalt: #2a5fd9;
+        --teal: #2fa79e;
+        --paper: #ffffff;
+        font-family: Inter, "Google Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--soft); color: var(--ink); line-height: 1.55; }
+      header { padding: 32px clamp(16px, 5vw, 56px) 8px; max-width: 1240px; margin: 0 auto; }
+      h1 { font-size: clamp(26px, 4vw, 44px); letter-spacing: -0.03em; margin: 0 0 6px; }
+      header p { color: var(--muted); max-width: 75ch; margin: 0; }
+      main { max-width: 1240px; margin: 0 auto; padding: 20px clamp(16px, 5vw, 56px) 56px; }
+      .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+      .card { background: var(--paper); border: 1px solid var(--line); border-radius: 18px; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+      .card.pick { border: 2px solid var(--cobalt); }
+      .card h2 { margin: 0; font-size: 18px; letter-spacing: -0.02em; }
+      .badge { display: inline-block; font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--cobalt); background: #e8f0ff; border-radius: 999px; padding: 3px 7px; width: fit-content; }
+      .stage { display: flex; align-items: center; justify-content: center; gap: 18px; flex-wrap: wrap; padding: 18px; background: var(--soft); border-radius: 14px; }
+      .stage.dark { background: #0b1220; }
+      .sizes { display: flex; align-items: end; gap: 14px; flex-wrap: wrap; justify-content: center; }
+      .sizes figure { margin: 0; text-align: center; }
+      .sizes figcaption { font-size: 9px; color: var(--muted); margin-top: 4px; }
+      .stage.dark figcaption { color: #9aa8bc; }
+      .sizes img { display: block; margin: 0 auto; }
+      .psych { font-size: 12px; color: var(--muted); }
+      .psych strong { color: var(--ink); }
+      .pros { font-size: 12px; color: var(--muted); padding-left: 18px; margin: 0; }
+      .pros li { margin: 3px 0; }
+      .actions { margin-top: auto; display: flex; gap: 8px; }
+      .actions a { font-size: 11px; color: var(--cobalt); text-decoration: none; border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; }
+      .actions a:hover { border-color: var(--cobalt); }
+      .note { margin-top: 20px; background: var(--paper); border: 1px solid var(--line); border-radius: 16px; padding: 18px; }
+      .note h3 { margin: 0 0 8px; font-size: 15px; }
+      .note p, .note li { color: var(--muted); font-size: 13px; }
+      .note ul { margin: 6px 0; padding-left: 18px; }
+      footer { max-width: 1240px; margin: 0 auto; padding: 0 clamp(16px, 5vw, 56px) 40px; color: var(--muted); font-size: 11px; }
+      @media (max-width: 980px) { .grid { grid-template-columns: 1fr; } }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Barry · 3 direcciones de logo</h1>
+      <p>Rayo = velocidad; robot = asistente; azul/teal JUXA = confianza y tecnología. Sin copiar el traje rojo/amarillo de The Flash: el ADN es JUXA. Prueba a 16/20/32/64/160 px.</p>
+    </header>
+
+    <main>
+      <div class="grid">
+        <section class="card">
+          <span class="badge">A · Profesional</span>
+          <h2>B + rayo</h2>
+          <div class="stage"><img src="../assets/concepts-v2/barry-a-bolt-b.svg" alt="Concepto A" width="160" height="160" /></div>
+          <div class="stage dark">
+            <div class="sizes">
+              <figure><img src="../assets/concepts-v2/barry-a-bolt-b.svg" width="64" height="64" /><figcaption>64</figcaption></figure>
+              <figure><img src="../assets/concepts-v2/barry-a-bolt-b.svg" width="32" height="32" /><figcaption>32</figcaption></figure>
+              <figure><img src="../assets/concepts-v2/barry-a-bolt-b.svg" width="20" height="20" /><figcaption>20</figcaption></figure>
+              <figure><img src="../assets/concepts-v2/barry-a-bolt-b.svg" width="16" height="16" /><figcaption>16</figcaption></figure>
+            </div>
+          </div>
+          <p class="psych"><strong>Psicología:</strong> confianza, orden y velocidad contenida. La B da identidad; el rayo, energía. Es el más escalable y el más corporativo.</p>
+          <ul class="pros"><li>Legible a 16 px</li><li>Funciona en favicon y wordmark</li><li>Bajo riesgo de “juguete”</li></ul>
+          <div class="actions"><a href="../assets/concepts-v2/barry-a-bolt-b.svg" target="_blank" rel="noreferrer">Abrir SVG</a></div>
+        </section>
+
+        <section class="card pick">
+          <span class="badge">B · Recomendado</span>
+          <h2>Robot + rayo</h2>
+          <div class="stage"><img src="../assets/concepts-v2/barry-b-bot-bolt.svg" alt="Concepto B" width="160" height="160" /></div>
+          <div class="stage dark">
+            <div class="sizes">
+              <figure><img src="../assets/concepts-v2/barry-b-bot-bolt.svg" width="64" height="64" /><figcaption>64</figcaption></figure>
+              <figure><img src="../assets/concepts-v2/barry-b-bot-bolt.svg" width="32" height="32" /><figcaption>32</figcaption></figure>
+              <figure><img src="../assets/concepts-v2/barry-b-bot-bolt.svg" width="20" height="20" /><figcaption>20</figcaption></figure>
+              <figure><img src="../assets/concepts-v2/barry-b-bot-bolt.svg" width="16" height="16" /><figcaption>16</figcaption></figure>
+            </div>
+          </div>
+          <p class="psych"><strong>Psicología:</strong> el rayo da velocidad; la cara de robot humaniza la IA. Dos ojos y una visera simple comunican “asistente”, no “juguete”. Es el más diferenciador para un navegador con IA.</p>
+          <ul class="pros"><li>Comunica IA + velocidad</li><li>Más memorable</li><li>Funciona en app icon</li></ul>
+          <div class="actions"><a href="../assets/concepts-v2/barry-b-bot-bolt.svg" target="_blank" rel="noreferrer">Abrir SVG</a></div>
+        </section>
+
+        <section class="card">
+          <span class="badge">C · Campaña</span>
+          <h2>Rayo con ojos</h2>
+          <div class="stage"><img src="../assets/concepts-v2/barry-c-bolt-eyes.svg" alt="Concepto C" width="160" height="160" /></div>
+          <div class="stage dark">
+            <div class="sizes">
+              <figure><img src="../assets/concepts-v2/barry-c-bolt-eyes.svg" width="64" height="64" /><figcaption>64</figcaption></figure>
+              <figure><img src="../assets/concepts-v2/barry-c-bolt-eyes.svg" width="32" height="32" /><figcaption>32</figcaption></figure>
+              <figure><img src="../assets/concepts-v2/barry-c-bolt-eyes.svg" width="20" height="20" /><figcaption>20</figcaption></figure>
+              <figure><img src="../assets/concepts-v2/barry-c-bolt-eyes.svg" width="16" height="16" /><figcaption>16</figcaption></figure>
+            </div>
+          </div>
+          <p class="psych"><strong>Psicología:</strong> máxima energía y asociación con “Flash”. Los ojos sugieren agente. Es el más agresivo y el más difícil de equilibrar con un producto legal/corporativo.</p>
+          <ul class="pros"><li>Muy dinámico</li><li>Buena campaña/merch</li><li>Rayo icónico</li></ul>
+          <div class="actions"><a href="../assets/concepts-v2/barry-c-bolt-eyes.svg" target="_blank" rel="noreferrer">Abrir SVG</a></div>
+        </section>
+      </div>
+
+      <div class="note">
+        <h3>Lectura de consumidor</h3>
+        <ul>
+          <li><strong>Azul/teal:</strong> confianza, tecnología, estabilidad. Es el puente con el logo JUXA (degradado teal→azul).</li>
+          <li><strong>Rayo:</strong> velocidad y energía; en exceso, riesgo. Por eso el rayo se suaviza con geometría limpia y sin rojo/amarillo de superhéroe.</li>
+          <li><strong>Robot:</strong> asistente, automatización, cercanía. Dos ojos simples bastan; una cara compleja lo vuelve mascota y resta seriedad.</li>
+          <li><strong>16 px:</strong> el icono debe leerse por silueta; los detalles (ojos, visera) son para 32 px+.</li>
+          <li><strong>Consistencia:</strong> JUXA oficial va en el lockup (navbar/footer), no dentro del isotipo; Barry conserva su B/rayo.</li>
+        </ul>
+        <p><strong>Recomendación:</strong> B como marca principal (AI browser), A como favicon/wordmark y contexto enterprise, C para campañas. Validar con 5–10 usuarios y prueba de reconocimiento a 16/32 px antes de reemplazar producción.</p>
+      </div>
+    </main>
+    <footer>Barry by JUXA · conceptos v2 · colores JUXA teal→azul · sin copiar The Flash/DC.</footer>
+  </body>
+</html>

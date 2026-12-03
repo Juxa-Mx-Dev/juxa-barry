@@ -71,7 +71,75 @@ function estadoDescarga(status) {
 function pintarDrawer(kind, data) {
   const lista = $("drawer-list");
   lista.textContent = "";
-  $("drawer-title").textContent = kind === "downloads" ? "Descargas" : "Historial";
+  $("drawer-title").textContent =
+    kind === "downloads" ? "Descargas" : kind === "settings" ? "Ajustes" : "Historial";
+
+  if (kind === "settings") {
+    const motores = [
+      ["barry", "Barry Search"],
+      ["google", "Google"],
+      ["bing", "Bing"],
+      ["brave", "Brave Search"],
+      ["duckduckgo", "DuckDuckGo"],
+    ];
+    const etiqueta = document.createElement("label");
+    etiqueta.className = "barry-setting-label";
+    etiqueta.textContent = "Motor de búsqueda";
+    const select = document.createElement("select");
+    select.className = "barry-setting-select";
+    select.id = "settings-engine";
+    for (const [id, nombre] of motores) {
+      const opcion = document.createElement("option");
+      opcion.value = id;
+      opcion.textContent = nombre;
+      if (data.settings?.engine === id) opcion.selected = true;
+      select.appendChild(opcion);
+    }
+    const guardar = document.createElement("button");
+    guardar.type = "button";
+    guardar.className = "barry-setting-save";
+    guardar.textContent = "Guardar";
+    const estado = document.createElement("span");
+    estado.className = "barry-setting-status";
+    guardar.addEventListener("click", async () => {
+      const ok = await api.settings.setSearch(select.value);
+      estado.textContent = ok ? "Motor actualizado." : "No se pudo actualizar.";
+    });
+    etiqueta.appendChild(select);
+    lista.append(etiqueta, guardar, estado);
+
+    const atajos = document.createElement("div");
+    atajos.className = "barry-setting-block";
+    const tituloAtajos = document.createElement("strong");
+    tituloAtajos.textContent = "Atajos";
+    atajos.appendChild(tituloAtajos);
+    for (const [tecla, accion] of [
+      ["⌘L", "Abrir ubicación"],
+      ["⌘T", "Nueva pestaña"],
+      ["⌘W", "Cerrar pestaña"],
+      ["⌘R", "Recargar"],
+      ["⌘[ / ⌘]", "Atrás / adelante"],
+      ["⌘,", "Ajustes"],
+    ]) {
+      const fila = document.createElement("div");
+      fila.className = "barry-setting-row";
+      fila.innerHTML = `<span>${accion}</span><kbd>${tecla}</kbd>`;
+      atajos.appendChild(fila);
+    }
+    lista.appendChild(atajos);
+
+    const acerca = document.createElement("div");
+    acerca.className = "barry-setting-block";
+    const tituloAcerca = document.createElement("strong");
+    tituloAcerca.textContent = "Acerca de";
+    acerca.appendChild(tituloAcerca);
+    const info = document.createElement("p");
+    info.className = "barry-setting-note";
+    info.textContent = "Barry by JUXA · staging · Barry Search en acceso anticipado.";
+    acerca.appendChild(info);
+    lista.appendChild(acerca);
+    return;
+  }
 
   if (kind === "downloads") {
     const items = data.downloads || [];
@@ -143,9 +211,13 @@ async function iniciar() {
   $("back").addEventListener("click", () => api.back());
   $("forward").addEventListener("click", () => api.forward());
   $("reload").addEventListener("click", () => api.reload());
-  $("new-tab").addEventListener("click", () => api.tabs.new("about:blank"));
+  $("new-tab").addEventListener("click", () => api.tabs.new());
   $("history").addEventListener("click", () => void abrirDrawer("history"));
   $("downloads").addEventListener("click", () => void abrirDrawer("downloads"));
+  $("settings").addEventListener("click", () => void abrirDrawer("settings"));
+  api.panel.onOpenRequest((kind) => {
+    void abrirDrawer(kind);
+  });
   $("drawer-close").addEventListener("click", () => void cerrarDrawer());
   api.panel.onUpdate((data) => {
     if (!$("drawer").hidden && data.kind) pintarDrawer(data.kind, data);
@@ -164,7 +236,7 @@ async function iniciar() {
       $("url").select();
     } else if (event.key.toLowerCase() === "t") {
       event.preventDefault();
-      api.tabs.new("about:blank");
+      api.tabs.new();
     } else if (event.key.toLowerCase() === "w") {
       event.preventDefault();
       if (activeId) api.tabs.close(activeId);

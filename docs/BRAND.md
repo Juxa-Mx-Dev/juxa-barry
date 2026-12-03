@@ -11,9 +11,9 @@ Barry se inspira en la velocidad y la dirección de un rayo, no en copiar una
 marca existente. El isotipo final (ronda L5) combina:
 
 - **B geométrica:** identidad Barry, legible a 16 px.
-- **Rayo cian dentro del contador:** velocidad y arranque.
-- **Órbita fina:** contexto JUXA, navegación y sesión.
-- **Chispa ámbar:** criterio humano; la IA acelera, la persona decide.
+- **Rayo cian en la esquina:** velocidad y arranque.
+- **Sin órbita:** a 20–32 px sumaba ruido; se eliminó.
+- **Lockup JUXA:** el logo oficial de JUXA va en el navbar/footer, no como línea “by JUXA” dentro del isotipo.
 
 Los 5 conceptos de la exploración viven en `assets/concepts/`
 (`barry-01-bolt.svg` … `barry-05-b-orbit.svg`); se eligió `barry-02-b-bolt`.

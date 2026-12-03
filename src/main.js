@@ -8,12 +8,31 @@
  * Pendiente (fases N1–N6): perfiles JXMail, vault, bridge Native↔Panel/Agent,
  * PDF/media/auth completa, extensiones, firma/notarización y productización.
  */
-const { app, BaseWindow, WebContentsView, ipcMain, session, shell } = require("electron");
+const {
+  app,
+  BaseWindow,
+  WebContentsView,
+  ipcMain,
+  session,
+  shell,
+  Menu,
+  dialog,
+} = require("electron");
 const path = require("node:path");
+const { pathToFileURL } = require("node:url");
 
 const TOOLBAR_HEIGHT = 88;
 const PARTITION = "persist:barry";
-const SEARCH_URL = "https://barry.juxa.io/search?q="; // endpoint público pendiente
+const START_URL = pathToFileURL(path.join(__dirname, "renderer", "start.html")).href;
+const SEARCH_ENGINES = {
+  barry: "https://barry.juxa.io/search?q=",
+  google: "https://www.google.com/search?q=",
+  bing: "https://www.bing.com/search?q=",
+  brave: "https://search.brave.com/search?q=",
+  duckduckgo: "https://duckduckgo.com/?q=",
+};
+let searchEngine = "barry";
+let searchTemplate = SEARCH_ENGINES.barry;
 
 /** @type {BaseWindow | null} */
 let win = null;
@@ -23,14 +42,15 @@ let shellView = null;
 const tabs = new Map();
 let activeId = null;
 let seq = 0;
-/** @type {"history" | "downloads" | null} */
+/** @type {"history" | "downloads" | "settings" | null} */
 let panelKind = null;
 
 const history = [];
 const downloads = [];
 
 function altoSuperior() {
-  return panelKind ? 360 : TOOLBAR_HEIGHT;
+  if (!panelKind) return TOOLBAR_HEIGHT;
+  return panelKind === "settings" ? 430 : 360;
 }
 
 function esUrlSegura(texto) {
@@ -47,7 +67,7 @@ function normalizarEntrada(texto) {
   if (!t) return null;
   if (/^https?:\/\//i.test(t)) return t;
   if (/^[\w-]+(\.[\w-]+)+([/?#].*)?$/.test(t)) return `https://${t}`;
-  return `${SEARCH_URL}${encodeURIComponent(t)}`;
+  return `${searchTemplate}${encodeURIComponent(t)}`;
 }
 
 function boundsPagina() {
@@ -136,11 +156,12 @@ function registrarDescargas() {
   });
 }
 
-function crearTab(url = "about:blank") {
+function crearTab(url = START_URL) {
   const id = `tab_${++seq}`;
   const view = new WebContentsView({
     webPreferences: {
       partition: PARTITION,
+      preload: path.join(__dirname, "renderer", "start-preload.js"),
       contextIsolation: true,
       sandbox: true,
       nodeIntegration: false,
@@ -179,7 +200,7 @@ function crearTab(url = "about:blank") {
 
   const tab = { id, url, title: "Nueva pestaña", view };
   tabs.set(id, tab);
-  if (esUrlSegura(url)) view.webContents.loadURL(url);
+  if (esUrlSegura(url) || String(url).startsWith("file:")) view.webContents.loadURL(url);
   else view.webContents.loadURL("about:blank");
   return tab;
 }
@@ -202,12 +223,161 @@ function cerrarTab(id) {
   tab.view.webContents.close();
   tabs.delete(id);
   if (tabs.size === 0) {
-    const nueva = crearTab("about:blank");
+    const nueva = crearTab(START_URL);
     activarTab(nueva.id);
   } else if (activeId === id) {
     activarTab([...tabs.keys()][0]);
   }
   enviarTabs();
+}
+
+function tabActiva() {
+  return activeId ? tabs.get(activeId) : null;
+}
+
+function enfocarOmnibox() {
+  if (!shellView || shellView.webContents.isDestroyed()) return;
+  void shellView.webContents.executeJavaScript(
+    "(() => { const el = document.getElementById('url'); if (!el) return; el.focus(); el.select(); })()",
+  );
+}
+
+function abrirAjustes() {
+  if (!shellView || shellView.webContents.isDestroyed()) return;
+  shellView.webContents.send("panel:open-request", "settings");
+}
+
+function mostrarPanel(kind) {
+  if (!shellView || shellView.webContents.isDestroyed()) return;
+  shellView.webContents.send("panel:open-request", kind);
+}
+
+function irAInicio() {
+  tabActiva()?.view.webContents.loadURL(START_URL);
+}
+
+function construirMenu() {
+  const esMac = process.platform === "darwin";
+  const about = () => {
+    void dialog.showMessageBox({
+      type: "info",
+      title: "Barry by JUXA",
+      message: "Barry by JUXA",
+      detail: `Versión ${app.getVersion()}\nNavegador de trabajo · JX Labs\nBarry Search en acceso anticipado.`,
+    });
+  };
+
+  const template = [
+    ...(esMac
+      ? [
+          {
+            label: app.name,
+            submenu: [
+              { label: "Acerca de Barry", click: about },
+              { label: "Ajustes…", accelerator: "Cmd+,", click: abrirAjustes },
+              { type: "separator" },
+              { role: "services" },
+              { type: "separator" },
+              { role: "hide" },
+              { role: "hideOthers" },
+              { role: "unhide" },
+              { type: "separator" },
+              { role: "quit" },
+            ],
+          },
+        ]
+      : []),
+    {
+      label: "Archivo",
+      submenu: [
+        {
+          label: "Nueva pestaña",
+          accelerator: "CmdOrCtrl+T",
+          click: () => {
+            const t = crearTab(START_URL);
+            activarTab(t.id);
+          },
+        },
+        {
+          label: "Cerrar pestaña",
+          accelerator: "CmdOrCtrl+W",
+          click: () => {
+            if (activeId) cerrarTab(activeId);
+          },
+        },
+        { label: "Abrir ubicación", accelerator: "CmdOrCtrl+L", click: enfocarOmnibox },
+        { type: "separator" },
+        { label: "Ajustes…", accelerator: "CmdOrCtrl+,", click: abrirAjustes },
+        { type: "separator" },
+        { role: "close" },
+      ],
+    },
+    {
+      label: "Editar",
+      submenu: [
+        { role: "undo" },
+        { role: "redo" },
+        { type: "separator" },
+        { role: "cut" },
+        { role: "copy" },
+        { role: "paste" },
+        { role: "selectAll" },
+      ],
+    },
+    {
+      label: "Ver",
+      submenu: [
+        {
+          label: "Recargar",
+          accelerator: "CmdOrCtrl+R",
+          click: () => tabActiva()?.view.webContents.reload(),
+        },
+        {
+          label: "Ir atrás",
+          accelerator: "CmdOrCtrl+[",
+          click: () => {
+            const nav = tabActiva()?.view.webContents.navigationHistory;
+            if (nav?.canGoBack()) nav.goBack();
+          },
+        },
+        {
+          label: "Ir adelante",
+          accelerator: "CmdOrCtrl+]",
+          click: () => {
+            const nav = tabActiva()?.view.webContents.navigationHistory;
+            if (nav?.canGoForward()) nav.goForward();
+          },
+        },
+        { type: "separator" },
+        { role: "zoomIn" },
+        { role: "zoomOut" },
+        { role: "resetZoom" },
+        { type: "separator" },
+        { role: "togglefullscreen" },
+      ],
+    },
+    {
+      label: "Historial",
+      submenu: [
+        { label: "Inicio", accelerator: "CmdOrCtrl+Shift+H", click: irAInicio },
+        { label: "Mostrar historial", click: () => mostrarPanel("history") },
+        { label: "Mostrar descargas", click: () => mostrarPanel("downloads") },
+      ],
+    },
+    {
+      label: "Ventana",
+      submenu: [{ role: "minimize" }, { role: "zoom" }, { type: "separator" }, { role: "close" }],
+    },
+    {
+      label: "Ayuda",
+      submenu: [
+        { label: "Acerca de Barry", click: about },
+        { label: "JUXA", click: () => shell.openExternal("https://juxa.io") },
+      ],
+    },
+  ];
+
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
 function crearVentana() {
@@ -237,7 +407,8 @@ function crearVentana() {
   });
 
   registrarDescargas();
-  const inicial = crearTab("about:blank");
+  construirMenu();
+  const inicial = crearTab(START_URL);
   activarTab(inicial.id);
   actualizarBounds();
 }
@@ -247,7 +418,7 @@ ipcMain.handle("tabs:list", () => ({
   tabs: [...tabs.values()].map((t) => ({ id: t.id, url: t.url, title: t.title })),
 }));
 
-ipcMain.handle("tabs:new", (_e, url = "about:blank") => {
+ipcMain.handle("tabs:new", (_e, url = START_URL) => {
   const tab = crearTab(url);
   activarTab(tab.id);
   return tab.id;
@@ -293,22 +464,59 @@ ipcMain.handle("reload", () => {
   return true;
 });
 
+function datosPanel() {
+  return {
+    kind: panelKind,
+    history: history.slice(0, 100),
+    downloads,
+    settings: { engine: searchEngine, engines: Object.keys(SEARCH_ENGINES) },
+  };
+}
+
 ipcMain.handle("panel:open", (_e, kind) => {
-  panelKind = kind === "downloads" ? "downloads" : "history";
+  const permitidos = new Set(["history", "downloads", "settings"]);
+  panelKind = permitidos.has(kind) ? kind : "history";
   actualizarBounds();
   enviarPanel();
-  return { kind: panelKind, history: history.slice(0, 100), downloads };
+  return datosPanel();
 });
 ipcMain.handle("panel:close", () => {
   panelKind = null;
   actualizarBounds();
   return true;
 });
-ipcMain.handle("panel:data", () => ({
-  kind: panelKind,
-  history: history.slice(0, 100),
-  downloads,
+ipcMain.handle("panel:data", () => datosPanel());
+
+ipcMain.handle("start:search", async (_e, texto) => {
+  const url = normalizarEntrada(texto);
+  const tab = activeId ? tabs.get(activeId) : null;
+  if (!url || !tab) return false;
+  await tab.view.webContents.loadURL(url);
+  return true;
+});
+ipcMain.handle("start:open", async (_e, url) => {
+  if (!esUrlSegura(url)) return false;
+  const tab = activeId ? tabs.get(activeId) : null;
+  if (!tab) return false;
+  await tab.view.webContents.loadURL(url);
+  return true;
+});
+ipcMain.handle("start:settings", () => {
+  if (shellView && !shellView.webContents.isDestroyed()) {
+    shellView.webContents.send("panel:open-request", "settings");
+  }
+  return true;
+});
+ipcMain.handle("settings:get", () => ({
+  engine: searchEngine,
+  engines: Object.keys(SEARCH_ENGINES),
 }));
+ipcMain.handle("settings:set-search", (_e, engine) => {
+  if (!Object.prototype.hasOwnProperty.call(SEARCH_ENGINES, engine)) return false;
+  searchEngine = engine;
+  searchTemplate = SEARCH_ENGINES[engine];
+  return true;
+});
 
 ipcMain.handle("history:list", () => history.slice(0, 200));
 ipcMain.handle("downloads:list", () => downloads);
@@ -320,8 +528,11 @@ ipcMain.handle("app:info", () => ({
   name: "Barry by JUXA",
   version: app.getVersion(),
   search: "Barry Search",
-  searchUrl: SEARCH_URL,
+  searchEngine,
+  searchUrl: searchTemplate,
 }));
+
+app.setName("Barry by JUXA");
 
 app.whenReady().then(() => {
   crearVentana();
