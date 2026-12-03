@@ -1,0 +1,12 @@
+#barry-demo-badge {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 2147483647;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: #0b1f3a;
+  color: #fff;
+  font: 600 11px/1.2 system-ui, sans-serif;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.25);
+}

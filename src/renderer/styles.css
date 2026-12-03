@@ -557,6 +557,42 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   font-family: var(--b-mono); font-size: 10.5px; line-height: 1.5;
   white-space: pre-wrap; overflow-wrap: anywhere;
 }
+.barry-extensions { display: flex; flex-direction: column; gap: 8px; }
+.barry-ext-empty {
+  border: 1px dashed var(--b-line-strong); border-radius: var(--b-radius-md);
+  padding: 12px; background: var(--b-surface);
+}
+.barry-ext-empty strong { display: block; font-size: 12px; margin-bottom: 2px; }
+.barry-ext-item {
+  border: 1px solid var(--b-line); border-radius: var(--b-radius-md);
+  padding: 10px; display: flex; flex-direction: column; gap: 6px;
+  background: var(--b-bg);
+}
+.barry-ext-item[data-status="error"] { border-color: #c4453f; }
+.barry-ext-head { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.barry-ext-head strong { font-size: 12px; }
+.barry-ext-version { color: var(--b-muted); font-size: 10px; }
+.barry-ext-badge {
+  margin-left: auto; padding: 1px 7px; border-radius: var(--b-pill);
+  font-size: 9px; letter-spacing: 0.04em; text-transform: uppercase;
+  background: var(--b-elevated); color: var(--b-muted);
+}
+.barry-ext-badge.is-active { background: #dff0e2; color: #1d5b2c; }
+.barry-ext-badge.is-disabled { background: var(--b-elevated); color: var(--b-muted); }
+.barry-ext-badge.is-error { background: #f7dfdd; color: #8a211c; }
+.barry-ext-badge.is-external { background: var(--b-accent-soft); color: var(--b-accent); }
+.barry-ext-perms { display: flex; flex-wrap: wrap; gap: 4px; }
+.barry-ext-chip {
+  border: 1px solid var(--b-line); border-radius: var(--b-pill);
+  padding: 1px 7px; font-size: 9px; color: var(--b-muted);
+  background: var(--b-surface); overflow-wrap: anywhere;
+}
+.barry-ext-chip[data-risk="alto"] { border-color: #c4453f; color: #8a211c; background: #f7dfdd; }
+.barry-ext-chip[data-risk="medio"] { border-color: #b8872f; color: #6b4a00; background: #fbf0d9; }
+.barry-secondary:disabled { opacity: 0.55; cursor: not-allowed; }
+.barry-ext-warning { margin: 0; color: #8a5a00; font-size: 10px; line-height: 1.4; }
+.barry-ext-error { margin: 0; color: #a12a24; font-size: 10px; line-height: 1.4; overflow-wrap: anywhere; }
+.barry-ext-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 2px; }
 .barry-device-id {
   flex: 1 1 220px; min-width: 0; padding: 6px 9px;
   border: 1px dashed var(--b-line-strong); border-radius: var(--b-radius-sm);

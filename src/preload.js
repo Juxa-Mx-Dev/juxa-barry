@@ -97,6 +97,15 @@ contextBridge.exposeInMainWorld("barry", {
     get: () => ipcRenderer.invoke("settings:get"),
     setSearch: (engine) => ipcRenderer.invoke("settings:set-search", engine),
   },
+  extensions: {
+    list: () => ipcRenderer.invoke("extensions:list"),
+    installFolder: () => ipcRenderer.invoke("extensions:install-folder"),
+    installZip: () => ipcRenderer.invoke("extensions:install-zip"),
+    setEnabled: (key, enabled) =>
+      ipcRenderer.invoke("extensions:set-enabled", String(key || ""), enabled === true),
+    remove: (key) => ipcRenderer.invoke("extensions:remove", String(key || "")),
+    openFolder: () => ipcRenderer.invoke("extensions:open-folder"),
+  },
   policy: {
     get: () => ipcRenderer.invoke("policy:get"),
     set: (input) => ipcRenderer.invoke("policy:set", input),

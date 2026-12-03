@@ -57,6 +57,14 @@ las fuentes no alcanzan. Sin BFF se puede usar el fallback directo con
 - **Emparejamiento:** `device_id` persistente en
   `userData/device-pairing.json` (sin secretos). Se muestra/copia desde
   Ajustes, el menú y `--show-device-id` / `--copy-device-id`.
+- **Extensiones:** manager local real sobre `session.loadExtension` de
+  Electron/Chromium. Instala carpetas o ZIP con `manifest.json` validado
+  (nombre, versión, permisos de API/host, rutas locales, CSP), lista el estado
+  real (activa/desactivada/error de Chromium), activa/desactiva, elimina y
+  muestra los permisos declarados. Estado y archivos se separan por perfil en
+  `userData/extensions-<perfil>.json` y `userData/extensions/<perfil>/`. Sin
+  tienda, sin código remoto, sin auto-actualización y sin simular una extensión
+  activa; si Chromium la rechaza se muestra el error y se puede reintentar.
 
 ## Release, firma y feed
 
@@ -81,12 +89,14 @@ npm test
 npm run check
 ```
 Tests puros de stores, ranking, AI Overview, política de URLs, preflight de
-release y los módulos de actualizador, archivos locales, scheduler y
-emparejamiento. El resto se verifica con la app en vivo y la auditoría de
-staging.
+release, actualizador, archivos locales, scheduler, emparejamiento y manager de
+extensiones (manifest, ZIP, store, activar/desactivar/eliminar, errores). El
+resto se verifica con la app en vivo y la auditoría de staging.
 
 ## Límites (siguiente slice)
 
-JXMail auth/sesión real, sync de perfiles, descarga/instalación real del
-updater en un feed desplegado y extensiones/plugins runtime. El pipeline de
-firma/notarización está listo, pero no se ejecutó con certificados reales.
+JXMail auth/sesión real, sync de perfiles y descarga/instalación real del
+updater en un feed desplegado. El pipeline de firma/notarización está listo,
+pero no se ejecutó con certificados reales. Las extensiones locales ya cargan
+con Chromium; la tienda, firma de paquetes, revisión automática y pagos no
+existen todavía.

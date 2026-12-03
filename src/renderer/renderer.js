@@ -1336,6 +1336,244 @@ function pintarSettings(data) {
     estadoActualizaciones,
   );
 
+  // Extensiones — runtime real de Chromium vía session.loadExtension. La UI
+  // solo muestra el estado que reporta main; nunca inventa una extensión activa.
+  const extensionesCard = tarjetaSettings("Extensiones");
+  const notaExtensiones = document.createElement("p");
+  notaExtensiones.className = "barry-setting-hint";
+  notaExtensiones.textContent =
+    "Extensiones locales cargadas con el runtime de Chromium (session.loadExtension). Barry no incluye tienda, no descarga código remoto y no las actualiza solo. Los permisos se muestran tal como los declara el manifest.";
+  const filaExtensiones = document.createElement("div");
+  filaExtensiones.className = "barry-setting-inline";
+  const instalarCarpeta = document.createElement("button");
+  instalarCarpeta.type = "button";
+  instalarCarpeta.className = "barry-secondary";
+  instalarCarpeta.textContent = "Instalar carpeta…";
+  const instalarZip = document.createElement("button");
+  instalarZip.type = "button";
+  instalarZip.className = "barry-secondary";
+  instalarZip.textContent = "Instalar ZIP…";
+  const abrirCarpetaExtensiones = document.createElement("button");
+  abrirCarpetaExtensiones.type = "button";
+  abrirCarpetaExtensiones.className = "barry-secondary";
+  abrirCarpetaExtensiones.textContent = "Abrir carpeta";
+  const estadoExtensiones = document.createElement("span");
+  estadoExtensiones.className = "barry-setting-status";
+  filaExtensiones.append(
+    instalarCarpeta,
+    instalarZip,
+    abrirCarpetaExtensiones,
+    estadoExtensiones,
+  );
+  const listaExtensiones = document.createElement("div");
+  listaExtensiones.className = "barry-extensions";
+  const ETIQUETAS_EXTENSION = {
+    active: "Activa",
+    disabled: "Desactivada",
+    error: "Error",
+    external: "Activa · externa",
+  };
+
+  function detalleResultadoExtension(resultado) {
+    return [
+      resultado?.detail,
+      resultado?.mensaje,
+      ...(resultado?.errors || []),
+      ...(resultado?.errores || []).map((item) => item?.mensaje || item?.codigo || String(item)),
+      ...(resultado?.warnings || []).map((warning) => `Aviso: ${warning}`),
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  }
+
+  async function cargarExtensiones() {
+    listaExtensiones.textContent = "";
+    let datos = null;
+    try {
+      datos = await api.extensions?.list?.();
+    } catch {
+      datos = null;
+    }
+    if (!datos || datos.ok !== true) {
+      const error = document.createElement("p");
+      error.className = "barry-setting-hint";
+      error.textContent = "No se pudo consultar el runtime de extensiones.";
+      listaExtensiones.appendChild(error);
+      return;
+    }
+    if (datos.ready === false) {
+      estadoExtensiones.textContent = "El runtime de extensiones no está disponible en este arranque.";
+    }
+    const extensiones = datos.extensions || [];
+    if (extensiones.length === 0) {
+      const vacio = document.createElement("div");
+      vacio.className = "barry-ext-empty";
+      const tituloVacio = document.createElement("strong");
+      tituloVacio.textContent = "No hay extensiones instaladas.";
+      const textoVacio = document.createElement("p");
+      textoVacio.className = "barry-setting-hint";
+      textoVacio.textContent =
+        "Instala una carpeta o un ZIP con manifest.json válido. Puedes activarlas, desactivarlas o eliminarlas desde aquí.";
+      vacio.append(tituloVacio, textoVacio);
+      listaExtensiones.appendChild(vacio);
+      return;
+    }
+    for (const extension of extensiones) {
+      const item = document.createElement("article");
+      item.className = "barry-ext-item";
+      item.dataset.status = extension.status;
+      const cabecera = document.createElement("div");
+      cabecera.className = "barry-ext-head";
+      const nombre = document.createElement("strong");
+      nombre.textContent = extension.name || "Extensión sin nombre";
+      const version = document.createElement("span");
+      version.className = "barry-ext-version";
+      version.textContent = `v${extension.version || "?"}`;
+      const estado = document.createElement("span");
+      estado.className = `barry-ext-badge is-${extension.status}`;
+      estado.textContent = ETIQUETAS_EXTENSION[extension.status] || extension.status;
+      cabecera.append(nombre, version, estado);
+      item.appendChild(cabecera);
+
+      if (extension.description) {
+        const descripcion = document.createElement("p");
+        descripcion.className = "barry-setting-hint";
+        descripcion.textContent = extension.description;
+        item.appendChild(descripcion);
+      }
+
+      const permisos = [
+        ...(extension.permissions || []),
+        ...(extension.hostPermissions || []).map((host) => `host: ${host}`),
+      ];
+      const detallePermisos = new Map(
+        (extension.permissionDetails || []).map((permiso) => [permiso.id, permiso]),
+      );
+      if (permisos.length > 0) {
+        const filaPermisos = document.createElement("div");
+        filaPermisos.className = "barry-ext-perms";
+        for (const permiso of permisos.slice(0, 24)) {
+          const chip = document.createElement("span");
+          chip.className = "barry-ext-chip";
+          const info = detallePermisos.get(permiso);
+          chip.textContent = info ? `${info.etiqueta} · ${info.riesgo}` : permiso;
+          chip.dataset.risk = info?.riesgo || "";
+          chip.title = info
+            ? `${info.descripcion} (declarado en el manifest; lo aplica Chromium)`
+            : "Permiso o sitio declarado en el manifest.";
+          filaPermisos.appendChild(chip);
+        }
+        if (permisos.length > 24) {
+          const resto = document.createElement("span");
+          resto.className = "barry-ext-chip";
+          resto.textContent = `+${permisos.length - 24} más`;
+          filaPermisos.appendChild(resto);
+        }
+        item.appendChild(filaPermisos);
+      } else {
+        const sinPermisos = document.createElement("p");
+        sinPermisos.className = "barry-setting-hint";
+        sinPermisos.textContent = "Sin permisos declarados en el manifest.";
+        item.appendChild(sinPermisos);
+      }
+
+      if (extension.warnings?.length) {
+        const avisos = document.createElement("p");
+        avisos.className = "barry-ext-warning";
+        avisos.textContent = `Avisos: ${extension.warnings.join(", ")}`;
+        item.appendChild(avisos);
+      }
+      if (extension.error) {
+        const error = document.createElement("p");
+        error.className = "barry-ext-error";
+        error.textContent = `Error de carga: ${extension.error}`;
+        item.appendChild(error);
+      }
+      if (extension.status === "external") {
+        const externa = document.createElement("p");
+        externa.className = "barry-setting-hint";
+        externa.textContent = "Cargada fuera de este panel; se gestiona en el runtime, no aquí.";
+        item.appendChild(externa);
+      }
+
+      const acciones = document.createElement("div");
+      acciones.className = "barry-ext-actions";
+      if (extension.managed !== false && extension.key) {
+        const alternar = document.createElement("button");
+        alternar.type = "button";
+        alternar.className = "barry-secondary";
+        if (extension.status === "active") {
+          alternar.textContent = "Desactivar";
+          alternar.addEventListener("click", async () => {
+            estadoExtensiones.textContent = "Desactivando…";
+            const resultado = await api.extensions?.setEnabled?.(extension.key, false);
+            estadoExtensiones.textContent = resultado?.ok
+              ? "Extensión desactivada."
+              : `No se pudo desactivar: ${detalleResultadoExtension(resultado) || resultado?.error || "error"}`;
+            await cargarExtensiones();
+          });
+        } else {
+          alternar.textContent = extension.status === "error" ? "Reintentar" : "Activar";
+          alternar.addEventListener("click", async () => {
+            estadoExtensiones.textContent = "Activando…";
+            const resultado = await api.extensions?.setEnabled?.(extension.key, true);
+            estadoExtensiones.textContent = resultado?.ok
+              ? "Extensión activada."
+              : `No se pudo activar: ${detalleResultadoExtension(resultado) || resultado?.error || "error"}`;
+            await cargarExtensiones();
+          });
+        }
+        const eliminar = document.createElement("button");
+        eliminar.type = "button";
+        eliminar.className = "barry-secondary";
+        eliminar.textContent = "Eliminar";
+        eliminar.addEventListener("click", async () => {
+          estadoExtensiones.textContent = "Eliminando…";
+          const resultado = await api.extensions?.remove?.(extension.key);
+          estadoExtensiones.textContent =
+            resultado?.error === "cancelado"
+              ? ""
+              : resultado?.ok
+                ? "Extensión eliminada."
+                : `No se pudo eliminar: ${detalleResultadoExtension(resultado) || resultado?.error || "error"}`;
+          await cargarExtensiones();
+        });
+        acciones.append(alternar, eliminar);
+      }
+      item.appendChild(acciones);
+      listaExtensiones.appendChild(item);
+    }
+  }
+
+  async function manejarInstalacionExtension(resultado) {
+    if (resultado?.ok) {
+      estadoExtensiones.textContent = `Instalada: ${resultado.extension?.name || "extensión"} v${resultado.extension?.version || "?"}.`;
+    } else if (resultado?.error === "cancelado") {
+      estadoExtensiones.textContent = "";
+    } else {
+      const detalle = detalleResultadoExtension(resultado);
+      estadoExtensiones.textContent = `No se pudo instalar: ${detalle || resultado?.error || "error"}`;
+    }
+    await cargarExtensiones();
+  }
+
+  instalarCarpeta.addEventListener("click", async () => {
+    estadoExtensiones.textContent = "Esperando carpeta…";
+    await manejarInstalacionExtension(await api.extensions?.installFolder?.());
+  });
+  instalarZip.addEventListener("click", async () => {
+    estadoExtensiones.textContent = "Esperando ZIP…";
+    await manejarInstalacionExtension(await api.extensions?.installZip?.());
+  });
+  abrirCarpetaExtensiones.addEventListener("click", async () => {
+    const resultado = await api.extensions?.openFolder?.();
+    estadoExtensiones.textContent = resultado?.ok
+      ? "Carpeta de extensiones abierta."
+      : `No se pudo abrir: ${resultado?.detail || resultado?.error || "error"}`;
+  });
+  void cargarExtensiones();
+  extensionesCard.append(notaExtensiones, filaExtensiones, listaExtensiones);
+
   // Atajos.
   const atajos = tarjetaSettings("Atajos");
   for (const [tecla, accion] of [
@@ -1372,6 +1610,7 @@ function pintarSettings(data) {
     tareasCard,
     dispositivoCard,
     actualizacionesCard,
+    extensionesCard,
     idioma,
     accesibilidad,
     inicio,
