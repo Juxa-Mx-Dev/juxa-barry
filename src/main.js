@@ -72,14 +72,14 @@ const ERROR_URL = pathToFileURL(path.join(__dirname, "renderer", "error.html")).
 const SEARCH_PAGE_URL = pathToFileURL(path.join(__dirname, "renderer", "search.html")).href;
 // BARRY Search es propia: el navegador no busca en Google/Bing/DuckDuckGo.
 // El BFF del harness exige la sesión del panel o esta llave S2S para Native.
-const BARRY_SEARCH_URL = (process.env.BARRY_SEARCH_URL || "http://127.0.0.1:3100").replace(/\/+$/, "");
+const BARRY_SEARCH_URL = (process.env.BARRY_SEARCH_URL || "https://juxa-harness-staging-an44q7h2fq-uc.a.run.app").replace(/\/+$/, "");
 const BARRY_SEARCH_KEY = process.env.BARRY_SEARCH_KEY || "";
 // Fallback directo al motor (JUXA Search) para desarrollo sin el BFF:
 // la llave vive solo en el proceso main, nunca en el renderer.
 const DEEPSEEK_BASE_URL = (process.env.DEEPSEEK_BASE_URL || "https://api.deepseek.com").replace(/\/+$/, "");
 const DEEPSEEK_API_KEY = process.env.DEEPSEEK_API_KEY || "";
 // JUXA ADS: serving real, separado de la respuesta; solo free con consentimiento.
-const BARRY_ADS_URL = (process.env.BARRY_ADS_URL || "http://127.0.0.1:3105").replace(/\/+$/, "");
+const BARRY_ADS_URL = (process.env.BARRY_ADS_URL || "https://juxa-ads-staging-an44q7h2fq-uc.a.run.app").replace(/\/+$/, "");
 const BARRY_ADS_TENANT = process.env.BARRY_ADS_TENANT || "barry-native";
 const adsCache = new Map();
 const ADS_TTL_MS = 60_000;
@@ -92,9 +92,9 @@ const OVERVIEW_TIMEOUT_MS = 45_000;
 const OVERVIEW_MODEL = process.env.BARRY_OVERVIEW_MODEL || "deepseek-flash";
 const fs = require("node:fs");
 const SESION_PATH = () => path.join(app.getPath("userData"), "session-restore.json");
-const JXMAIL_URL = "https://jxmail-web-staging-an44q7h2fq-uc.a.run.app";
+const JXMAIL_URL = process.env.BARRY_JXMAIL_URL || "https://jxmail-web-staging-an44q7h2fq-uc.a.run.app";
 const JXMAIL_ME = `${JXMAIL_URL}/api/me`;
-const HARNESS_URL = "https://juxa-harness-staging-571188952452.us-central1.run.app";
+const HARNESS_URL = process.env.BARRY_HARNESS_URL || "https://juxa-harness-staging-an44q7h2fq-uc.a.run.app";
 const SEARCH_ENGINES = { barry: "" };
 let searchEngine = "barry";
 let searchTemplate = "";
@@ -787,8 +787,21 @@ function crearTab(url = START_URL, privada = false) {
     void view.webContents.loadURL(errorUrl);
   });
 
-  if (esUrlSegura(url) || String(url).startsWith("file:")) view.webContents.loadURL(url);
-  else view.webContents.loadURL("about:blank");
+  if (esUrlSegura(url) || String(url).startsWith("file:")) {
+    if (/^https?:/i.test(url)) {
+      const permiso = evaluarUrl(url, politicaUrlActiva());
+      if (!permiso.permitido) {
+        shellView?.webContents.send("policy:blocked", { url, motivo: permiso.motivo });
+        view.webContents.loadURL("about:blank");
+      } else {
+        view.webContents.loadURL(url);
+      }
+    } else {
+      view.webContents.loadURL(url);
+    }
+  } else {
+    view.webContents.loadURL("about:blank");
+  }
   return tab;
 }
 
