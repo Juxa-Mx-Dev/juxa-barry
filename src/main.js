@@ -1041,10 +1041,11 @@ async function buscarEnMotor(q) {
   }
 }
 
-async function buscarWeb(q, count = 10) {
+async function buscarWeb(q, count = 10, vertical = "web") {
   if (!q) return { ok: false, error: "empty" };
   const limite = Math.max(5, Math.min(20, Number(count) || 10));
-  const claveCache = `${q.toLowerCase()}|${limite}`;
+  const tipo = ["web", "images", "news", "videos"].includes(vertical) ? vertical : "web";
+  const claveCache = `${q.toLowerCase()}|${limite}|${tipo}`;
   const enCache = busquedasCache.get(claveCache);
   if (enCache && enCache.expira > Date.now()) return enCache.data;
   if (BARRY_SEARCH_KEY) {
@@ -1057,7 +1058,7 @@ async function buscarWeb(q, count = 10) {
           "content-type": "application/json",
           "x-barry-search-key": BARRY_SEARCH_KEY,
         },
-        body: JSON.stringify({ query: q, count: limite }),
+        body: JSON.stringify({ query: q, count: limite, vertical: tipo }),
         signal: controller.signal,
       });
       if (respuesta.ok) {
@@ -1092,8 +1093,9 @@ async function buscarWeb(q, count = 10) {
 ipcMain.handle("start:web-search", async (_e, entrada) => {
   const q = String(typeof entrada === "string" ? entrada : entrada?.query ?? "").trim();
   const count = typeof entrada === "object" ? entrada?.count : 10;
+  const vertical = typeof entrada === "object" ? entrada?.vertical : "web";
   if (!q) return { ok: false, error: "empty" };
-  return buscarWeb(q, count);
+  return buscarWeb(q, count, vertical);
 });
 
 function mensajesModoIA(consulta, fuentes, historial) {

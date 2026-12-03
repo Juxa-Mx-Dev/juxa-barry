@@ -348,9 +348,9 @@
       </div>
       <div class="tabs" role="tablist" aria-label="Tipo de resultados">
         <button class="tab" role="tab" aria-selected="true" type="button">Todo</button>
-        <button class="tab" role="tab" aria-selected="false" type="button" disabled title="No disponible en esta versión">Imágenes</button>
-        <button class="tab" role="tab" aria-selected="false" type="button" disabled title="No disponible en esta versión">Vídeos</button>
-        <button class="tab" role="tab" aria-selected="false" type="button" disabled title="No disponible en esta versión">Noticias</button>
+        <button class="tab" role="tab" aria-selected="false" type="button" data-vertical="images" title="Imágenes">Imágenes</button>
+        <button class="tab" role="tab" aria-selected="false" type="button" data-vertical="videos" title="Vídeos">Vídeos</button>
+        <button class="tab" role="tab" aria-selected="false" type="button" data-vertical="news" title="Noticias">Noticias</button>
       </div>
       <form id="search" role="search">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
@@ -479,6 +479,7 @@
       let conversacion = [];
       let ultimaConsulta = "";
       let resultadosActuales = [];
+      let vertical = "web";
       const adsConsent = document.getElementById("ads-consent");
       let generacion = 0;
       let cuenta = null;
@@ -1263,6 +1264,21 @@
         ocultarAd();
       }
 
+      const tabsVertical = [...document.querySelectorAll(".tabs .tab")];
+      function setVertical(nuevo) {
+        vertical = ["web", "images", "news", "videos"].includes(nuevo) ? nuevo : "web";
+        for (const t of tabsVertical) {
+          const v = t.dataset.vertical || "web";
+          t.setAttribute("aria-selected", v === vertical ? "true" : "false");
+        }
+      }
+      for (const t of tabsVertical) {
+        t.addEventListener("click", () => {
+          setVertical(t.dataset.vertical || "web");
+          if (ultimaConsulta) void buscar(ultimaConsulta, 10);
+        });
+      }
+
       async function buscar(texto, count = 10) {
         const consulta = String(texto || "").trim();
         if (!consulta) {
@@ -1280,7 +1296,7 @@
           estado("JUXA Search no está conectado a la app. Reinicia Barry.", true);
           return;
         }
-        const respuesta = await window.barryStart.webSearch({ query: consulta, count });
+        const respuesta = await window.barryStart.webSearch({ query: consulta, count, vertical });
         if (miGeneracion !== generacion) return;
         if (!respuesta?.ok) {
           estado(mensaje(respuesta?.error), true);
