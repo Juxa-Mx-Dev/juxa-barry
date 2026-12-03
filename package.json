@@ -7,12 +7,57 @@
   "scripts": {
     "start": "env -u ELECTRON_RUN_AS_NODE electron .",
     "check": "node --check src/main.js && node --check src/preload.js && node --check src/renderer/renderer.js && node --check src/search-overview.js && node --check src/profile-store.js && node --check src/password-store.js && node --check src/deep-link.js",
-    "test": "node --test src/*.test.js"
+    "test": "node --test src/*.test.js",
+    "pack": "electron-builder --dir",
+    "dist:mac": "electron-builder --mac --publish never",
+    "dist:mac:unsigned": "CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --mac --publish never",
+    "dist:win": "electron-builder --win --x64 --publish never"
   },
   "devDependencies": {
-    "electron": "^33.0.0"
+    "electron": "^33.0.0",
+    "electron-builder": "^26.18.0"
   },
   "dependencies": {
     "qrcode": "^1.5.4"
+  },
+  "build": {
+    "appId": "io.juxa.barry",
+    "productName": "Barry by JUXA",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "assets/identity/**/*",
+      "assets/barry-mark.svg",
+      "assets/barry-favicon.svg",
+      "package.json"
+    ],
+    "mac": {
+      "category": "public.app-category.productivity",
+      "icon": "build/icon.icns",
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "hardenedRuntime": true,
+      "gatekeeperAssess": false
+    },
+    "win": {
+      "icon": "build/icon.png",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
   }
 }
