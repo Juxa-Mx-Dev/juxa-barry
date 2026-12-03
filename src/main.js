@@ -17,6 +17,7 @@ const {
   shell,
   Menu,
   dialog,
+  nativeImage,
 } = require("electron");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
@@ -149,6 +150,10 @@ function enviarTabs() {
 
 function registrarDescargas() {
   const ses = session.fromPartition(PARTITION);
+  ses.setPermissionRequestHandler((_wc, permission, callback) => {
+    // Solo geolocalización para "Cerca de mí"; el resto sigue fail-closed.
+    callback(permission === "geolocation");
+  });
   ses.on("will-download", (_event, item) => {
     const id = `dl_${++seq}`;
     const entrada = {
@@ -212,6 +217,10 @@ function normalizarCuentaJxmail(data) {
 async function leerCuentaJxmail() {
   try {
     const ses = session.fromPartition(PARTITION);
+  ses.setPermissionRequestHandler((_wc, permission, callback) => {
+    // Solo geolocalización para "Cerca de mí"; el resto sigue fail-closed.
+    callback(permission === "geolocation");
+  });
     const respuesta = await ses.fetch(JXMAIL_ME, {
       headers: { accept: "application/json" },
     });
@@ -982,6 +991,21 @@ app.setName("Barry by JUXA");
 app.commandLine.appendSwitch("enable-features", "BackForwardCache");
 
 app.whenReady().then(() => {
+  try {
+    const icono = nativeImage.createFromPath(
+      path.join(__dirname, "..", "assets", "identity", "barry-icon-512.png"),
+    );
+    if (!icono.isEmpty()) app.dock?.setIcon(icono);
+    app.setAboutPanelOptions({
+      applicationName: "Barry by JUXA",
+      applicationVersion: app.getVersion(),
+      version: app.getVersion(),
+      copyright: "© JX Labs, S.A. de C.V.",
+      iconPath: path.join(__dirname, "..", "assets", "identity", "barry-icon-512.png"),
+    });
+  } catch {
+    /* icono best-effort */
+  }
   crearVentana();
   void actualizarCuentaJxmail();
   app.on("activate", () => {

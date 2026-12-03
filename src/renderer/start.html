@@ -4,6 +4,9 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Nueva pestaña — Barry</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="../../assets/identity/barry-favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="../../assets/identity/barry-favicon-16.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="../../assets/identity/barry-icon-180.png" />
     <script>
       (() => {
         try {
@@ -250,9 +253,11 @@
     </style>
   </head>
   <body>
-    <a class="signin" href="https://jxmail-web-staging-an44q7h2fq-uc.a.run.app" data-open id="signin" aria-label="Iniciar sesión en JXMail">
-      <span class="avatar" id="signin-avatar" aria-hidden="true">JX</span><span id="signin-label">Iniciar sesión</span>
-    </a>
+    <header class="start-top">
+      <a class="signin" href="https://jxmail-web-staging-an44q7h2fq-uc.a.run.app" data-open id="signin" aria-label="Iniciar sesión en JXMail">
+        <span class="avatar" id="signin-avatar" aria-hidden="true">JX</span><span id="signin-label">Iniciar sesión</span>
+      </a>
+    </header>
 
     <main>
       <div class="brand">
@@ -273,7 +278,7 @@
           <circle cx="11" cy="11" r="7" /><path d="m20 20-3.2-3.2" />
         </svg>
         <input id="q" type="text" placeholder="Busca o escribe una dirección" aria-label="Busca o escribe una dirección" autocomplete="off" spellcheck="false" autofocus />
-        <button type="submit" aria-label="Buscar">→</button>
+        <button type="submit" aria-label="Buscar →"><span aria-hidden="true">→</span></button>
       </form>
 
       <div class="after">

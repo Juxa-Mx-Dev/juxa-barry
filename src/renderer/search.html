@@ -4,6 +4,9 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>JUXA Search — Barry</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="../../assets/identity/barry-favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="../../assets/identity/barry-favicon-16.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="../../assets/identity/barry-icon-180.png" />
     <script>
       (() => {
         try {
@@ -79,6 +82,16 @@
       button:focus-visible, a:focus-visible { outline:2px solid var(--focus); outline-offset:2px; }
       .meta { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:16px 0 12px; color:var(--muted); font-size:11.5px; flex-wrap:wrap; }
       .meta strong { color:var(--ink); font-weight:600; }
+      .chip {
+        border:1px solid var(--line); border-radius:999px; padding:3px 10px;
+        background:var(--surface); color:var(--muted); font:inherit; font-size:10.5px; cursor:pointer;
+        transition:border-color var(--motion) ease, background var(--motion) ease, color var(--motion) ease;
+      }
+      .chip[aria-pressed="true"] {
+        color:var(--accent); border-color:color-mix(in srgb, var(--accent) 40%, var(--line));
+        background:var(--accent-soft);
+      }
+      .chip:disabled { opacity:.6; cursor:default; }
       .status { padding:14px 0; color:var(--muted); font-size:13px; }
       .status.loading { display:flex; align-items:center; gap:8px; }
       .status.loading::before { content:""; width:12px; height:12px; border-radius:50%; border:2px solid var(--line-strong); border-top-color:var(--accent); animation: spin 700ms linear infinite; }
@@ -189,6 +202,7 @@
       <div class="meta">
         <span id="resumen">Resultados de JUXA Search</span>
         <span id="contador"></span>
+        <button id="ubicacion" class="chip" type="button" aria-pressed="false">Cerca de mí</button>
       </div>
       <div id="resultados" aria-live="polite"></div>
     </main>
@@ -205,6 +219,7 @@
       const resultados = document.getElementById("resultados");
       const resumen = document.getElementById("resumen");
       const contador = document.getElementById("contador");
+      const ubicacion = document.getElementById("ubicacion");
       let generacion = 0;
 
       input.value = q;
@@ -532,6 +547,50 @@
         );
         void cargarOverview(consulta, respuesta.resultados || [], miGeneracion);
       }
+
+      function ubicacionGuardada() {
+        try {
+          const raw = localStorage.getItem("barry-ubicacion");
+          const u = raw ? JSON.parse(raw) : null;
+          return u && Number.isFinite(u.lat) && Number.isFinite(u.lng) ? u : null;
+        } catch {
+          return null;
+        }
+      }
+
+      function pintarUbicacion(activa, texto) {
+        if (!ubicacion) return;
+        ubicacion.setAttribute("aria-pressed", activa ? "true" : "false");
+        ubicacion.textContent = texto;
+      }
+
+      const guardada = ubicacionGuardada();
+      if (guardada) pintarUbicacion(true, "Cerca de mí · activo");
+      ubicacion?.addEventListener("click", () => {
+        if (!navigator.geolocation) {
+          pintarUbicacion(false, "Ubicación no disponible");
+          return;
+        }
+        ubicacion.disabled = true;
+        pintarUbicacion(false, "Ubicando…");
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            try {
+              localStorage.setItem(
+                "barry-ubicacion",
+                JSON.stringify({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+              );
+            } catch { /* sin storage */ }
+            ubicacion.disabled = false;
+            pintarUbicacion(true, "Cerca de mí · activo");
+          },
+          () => {
+            ubicacion.disabled = false;
+            pintarUbicacion(false, "Ubicación no disponible");
+          },
+          { timeout: 8000, maximumAge: 300000 },
+        );
+      });
 
       form.addEventListener("submit", (event) => {
         event.preventDefault();
