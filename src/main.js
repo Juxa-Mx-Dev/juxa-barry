@@ -373,6 +373,10 @@ function esUrlSegura(texto) {
 function normalizarEntrada(texto) {
   const t = String(texto || "").trim();
   if (!t) return null;
+  // HTTPS-only por defecto: una URL http:// se intenta por https.
+  if (/^http:\/\//i.test(t) && process.env.BARRY_HTTPS_ONLY !== "0") {
+    return t.replace(/^http:\/\//i, "https://");
+  }
   if (/^https?:\/\//i.test(t)) return t;
   if (/^[\w-]+(\.[\w-]+)+([/?#].*)?$/.test(t)) return `https://${t}`;
   if (searchEngine === "barry") return `${SEARCH_PAGE_URL}?q=${encodeURIComponent(t)}`;
