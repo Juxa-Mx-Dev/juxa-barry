@@ -97,6 +97,11 @@ contextBridge.exposeInMainWorld("barry", {
     get: () => ipcRenderer.invoke("settings:get"),
     setSearch: (engine) => ipcRenderer.invoke("settings:set-search", engine),
   },
+  onPolicyBlocked: (cb) => {
+    const listener = (_event, data) => cb(data);
+    ipcRenderer.on("policy:blocked", listener);
+    return () => ipcRenderer.removeListener("policy:blocked", listener);
+  },
   startup: {
     get: () => ipcRenderer.invoke("startup:get"),
     set: (habilitado) => ipcRenderer.invoke("startup:set", Boolean(habilitado)),

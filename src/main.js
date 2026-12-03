@@ -27,9 +27,22 @@ const {
 } = require("electron");
 const QRCode = require("qrcode");
 const { ProfileStore } = require("./profile-store");
+const { cargarPoliticaUrl, evaluarUrl } = require("./url-policy");
 const { PasswordStore } = require("./password-store");
 const { destinoDeepLink } = require("./deep-link");
 let profileStore = null;
+let politicaUrlCache = null;
+function politicaUrlActiva() {
+  if (politicaUrlCache) return politicaUrlCache;
+  politicaUrlCache = cargarPoliticaUrl(process.env, () => {
+    try {
+      return JSON.parse(fs.readFileSync(path.join(app.getPath("userData"), "barry-policy.json"), "utf8"));
+    } catch {
+      return null;
+    }
+  });
+  return politicaUrlCache;
+}
 let passwordStore = null;
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
@@ -668,8 +681,23 @@ function crearTab(url = START_URL, privada = false) {
   const tab = { id, url: START_URL, title: "Nueva pestaña", view, privada: Boolean(privada) };
   tabs.set(id, tab);
   view.webContents.setWindowOpenHandler(({ url: destino }) => {
+    const politica = politicaUrlActiva();
+    const permiso = evaluarUrl(destino, politica);
+    if (!permiso.permitido) {
+      shellView?.webContents.send("policy:blocked", { url: destino, motivo: permiso.motivo });
+      return { action: "deny" };
+    }
     if (esUrlSegura(destino)) crearTab(destino, tab.privada);
     return { action: "deny" };
+  });
+
+  view.webContents.on("will-navigate", (evento, destino) => {
+    if (String(destino).startsWith("file:") || String(destino).startsWith(ERROR_URL)) return;
+    const permiso = evaluarUrl(destino, politicaUrlActiva());
+    if (!permiso.permitido) {
+      evento.preventDefault();
+      shellView?.webContents.send("policy:blocked", { url: destino, motivo: permiso.motivo });
+    }
   });
 
   view.webContents.on("did-navigate", (_e, destino) => {

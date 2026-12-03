@@ -1178,6 +1178,13 @@ async function iniciar() {
   qrCopy?.addEventListener("click", () => { const t = activa(); if (t) void navigator.clipboard.writeText(t.url); });
   qrModal?.addEventListener("click", (e) => { if (e.target === qrModal) cerrarQr(); });
   api.onQrOpen?.(() => void abrirQr());
+  api.onPolicyBlocked?.((data) => {
+    const aviso = document.getElementById("policy-aviso");
+    if (!aviso) return;
+    aviso.textContent = `Bloqueado por la política de tu organización: ${data?.motivo || "restricción"}`;
+    aviso.hidden = false;
+    setTimeout(() => { aviso.hidden = true; }, 5000);
+  });
   api.onFindOpen?.(() => abrirFind());
   api.onFind?.((r) => {
     if (!findCount) return;
