@@ -14,6 +14,27 @@ if (esPaginaLocal) {
     search: (texto) => ipcRenderer.invoke("start:search", texto),
     open: (url) => ipcRenderer.invoke("start:open", url),
     settings: () => ipcRenderer.invoke("start:settings"),
+    recent: () => ipcRenderer.invoke("start:recent"),
     webSearch: (query) => ipcRenderer.invoke("start:web-search", query),
+    webOverview: (payload) => ipcRenderer.invoke("start:web-overview", payload),
+    webAI: (payload) => ipcRenderer.invoke("start:web-ai", payload),
+    webAds: (payload) => ipcRenderer.invoke("start:web-ads", payload),
+    adEvent: (payload) => ipcRenderer.invoke("start:web-ad-event", payload),
+    permitirSitio: (host) => ipcRenderer.invoke("safe:permitir", host),
+    safeEstado: () => ipcRenderer.invoke("safe:estado"),
+    theme: () => ipcRenderer.invoke("start:theme"),
+    setTheme: (source) => ipcRenderer.invoke("start:set-theme", source),
+    onTheme: (cb) => {
+      const listener = (_event, data) => cb(data);
+      ipcRenderer.on("theme:update", listener);
+      return () => ipcRenderer.removeListener("theme:update", listener);
+    },
+    cuenta: () => ipcRenderer.invoke("start:cuenta"),
+    login: () => ipcRenderer.invoke("start:login"),
+    onCuenta: (cb) => {
+      const listener = (_event, data) => cb(data);
+      ipcRenderer.on("cuenta:update", listener);
+      return () => ipcRenderer.removeListener("cuenta:update", listener);
+    },
   });
 }

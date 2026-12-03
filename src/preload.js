@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld("barry", {
     new: (url) => ipcRenderer.invoke("tabs:new", url),
     close: (id) => ipcRenderer.invoke("tabs:close", id),
     activate: (id) => ipcRenderer.invoke("tabs:activate", id),
+    group: (grupo) => ipcRenderer.invoke("tabs:group", grupo),
     onUpdate: (cb) => {
       const listener = (_event, data) => cb(data);
       ipcRenderer.on("tabs:update", listener);
@@ -34,9 +35,124 @@ contextBridge.exposeInMainWorld("barry", {
       return () => ipcRenderer.removeListener("panel:open-request", listener);
     },
   },
+  omnibox: {
+    setOpen: (abierto) => ipcRenderer.invoke("omnibox:set-open", Boolean(abierto)),
+  },
+  theme: () => ipcRenderer.invoke("start:theme"),
+  setTheme: (source) => ipcRenderer.invoke("start:set-theme", source),
+  onTheme: (cb) => {
+    const listener = (_event, data) => cb(data);
+    ipcRenderer.on("theme:update", listener);
+    return () => ipcRenderer.removeListener("theme:update", listener);
+  },
+  cuenta: () => ipcRenderer.invoke("start:cuenta"),
+  login: () => ipcRenderer.invoke("start:login"),
+  onCuenta: (cb) => {
+    const listener = (_event, data) => cb(data);
+    ipcRenderer.on("cuenta:update", listener);
+    return () => ipcRenderer.removeListener("cuenta:update", listener);
+  },
+  find: (texto, forward) => ipcRenderer.invoke("find:start", texto, forward),
+  autofill: {
+    list: () => ipcRenderer.invoke("autofill:list"),
+    fill: (id) => ipcRenderer.invoke("autofill:fill", id),
+  },
+  passwords: {
+    list: () => ipcRenderer.invoke("passwords:list"),
+    save: (input) => ipcRenderer.invoke("passwords:save", input),
+    remove: (id) => ipcRenderer.invoke("passwords:remove", id),
+    generate: (opciones) => ipcRenderer.invoke("password:generate", opciones),
+  },
+  profiles: {
+    list: () => ipcRenderer.invoke("profile:list"),
+    create: (nombre) => ipcRenderer.invoke("profile:create", nombre),
+    set: (id) => ipcRenderer.invoke("profile:set", id),
+  },
+  pageContext: () => ipcRenderer.invoke("page:context"),
+  onAIToken: (cb) => {
+    const listener = (_event, token) => cb(token);
+    ipcRenderer.on("ai:token", listener);
+    return () => ipcRenderer.removeListener("ai:token", listener);
+  },
+  qr: () => ipcRenderer.invoke("share:qr"),
+  onQrOpen: (cb) => {
+    const listener = () => cb();
+    ipcRenderer.on("qr:open", listener);
+    return () => ipcRenderer.removeListener("qr:open", listener);
+  },
+  onFindOpen: (cb) => {
+    const listener = () => cb();
+    ipcRenderer.on("find:open", listener);
+    return () => ipcRenderer.removeListener("find:open", listener);
+  },
+  onFind: (cb) => {
+    const listener = (_event, data) => cb(data);
+    ipcRenderer.on("find:result", listener);
+    return () => ipcRenderer.removeListener("find:result", listener);
+  },
+  stopFind: () => ipcRenderer.invoke("find:stop"),
+  setZoom: (delta) => ipcRenderer.invoke("zoom:set", delta),
+  print: () => ipcRenderer.invoke("page:print"),
+  savePage: () => ipcRenderer.invoke("page:save"),
   settings: {
     get: () => ipcRenderer.invoke("settings:get"),
     setSearch: (engine) => ipcRenderer.invoke("settings:set-search", engine),
+  },
+  extensions: {
+    list: () => ipcRenderer.invoke("extensions:list"),
+    installFolder: () => ipcRenderer.invoke("extensions:install-folder"),
+    installZip: () => ipcRenderer.invoke("extensions:install-zip"),
+    setEnabled: (key, enabled) =>
+      ipcRenderer.invoke("extensions:set-enabled", String(key || ""), enabled === true),
+    setDeveloperMode: (enabled) =>
+      ipcRenderer.invoke("extensions:set-developer-mode", enabled === true),
+    remove: (key) => ipcRenderer.invoke("extensions:remove", String(key || "")),
+    openFolder: () => ipcRenderer.invoke("extensions:open-folder"),
+  },
+  policy: {
+    get: () => ipcRenderer.invoke("policy:get"),
+    set: (input) => ipcRenderer.invoke("policy:set", input),
+  },
+  onPolicyBlocked: (cb) => {
+    const listener = (_event, data) => cb(data);
+    ipcRenderer.on("policy:blocked", listener);
+    return () => ipcRenderer.removeListener("policy:blocked", listener);
+  },
+  startup: {
+    get: () => ipcRenderer.invoke("startup:get"),
+    set: (habilitado) => ipcRenderer.invoke("startup:set", Boolean(habilitado)),
+  },
+  updates: {
+    status: () => ipcRenderer.invoke("updates:status"),
+    check: () => ipcRenderer.invoke("updates:check"),
+    download: () => ipcRenderer.invoke("updates:download"),
+    install: () => ipcRenderer.invoke("updates:install"),
+    onUpdate: (cb) => {
+      const listener = (_event, data) => cb(data);
+      ipcRenderer.on("updates:update", listener);
+      return () => ipcRenderer.removeListener("updates:update", listener);
+    },
+  },
+  localFiles: {
+    roots: () => ipcRenderer.invoke("localfiles:roots"),
+    grant: () => ipcRenderer.invoke("localfiles:grant"),
+    revoke: (idOrPath) => ipcRenderer.invoke("localfiles:revoke", idOrPath),
+    list: (entrada) => ipcRenderer.invoke("localfiles:list", entrada),
+    read: (entrada) => ipcRenderer.invoke("localfiles:read", entrada),
+  },
+  scheduler: {
+    list: () => ipcRenderer.invoke("scheduler:list"),
+    add: (entrada) => ipcRenderer.invoke("scheduler:add", entrada),
+    cancel: (id) => ipcRenderer.invoke("scheduler:cancel", id),
+    onUpdate: (cb) => {
+      const listener = (_event, data) => cb(data);
+      ipcRenderer.on("scheduler:update", listener);
+      return () => ipcRenderer.removeListener("scheduler:update", listener);
+    },
+  },
+  pairing: {
+    info: () => ipcRenderer.invoke("pairing:info"),
+    copy: () => ipcRenderer.invoke("pairing:copy"),
   },
   menu: {
     open: () => ipcRenderer.invoke("menu:open"),

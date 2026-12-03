@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "Barry Demo",
+  "version": "1.0.0",
+  "description": "Marcador visual de Barry en páginas de ejemplo.",
+  "permissions": ["storage"],
+  "content_scripts": [
+    {
+      "matches": ["*://example.com/*", "*://*.example.org/*"],
+      "js": ["content.js"],
+      "css": ["content.css"],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": { "default_title": "Barry Demo" }
+}

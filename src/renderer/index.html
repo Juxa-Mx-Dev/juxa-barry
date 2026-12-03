@@ -4,9 +4,34 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Barry by JUXA</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="../../assets/identity/barry-favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="../../assets/identity/barry-favicon-16.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="../../assets/identity/barry-icon-180.png" />
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
+    <div id="qr-modal" class="barry-modal" hidden role="dialog" aria-modal="true" aria-label="Compartir QR">
+      <div class="barry-qr-card">
+        <h3>Compartir QR</h3>
+        <img id="qr-img" alt="Código QR de la página" width="240" height="240" />
+        <p id="qr-url" class="barry-qr-url"></p>
+        <button id="qr-copy" class="barry-primary" type="button">Copiar vínculo</button>
+        <button id="qr-close" class="barry-secondary" type="button">Cerrar</button>
+      </div>
+    </div>
+    <div id="autofill" class="barry-autofill" hidden>
+      <span>Contraseña guardada para este sitio</span>
+      <button id="autofill-usar" type="button">Usar</button>
+      <button id="autofill-cerrar" type="button" aria-label="Cerrar">×</button>
+    </div>
+    <div id="policy-aviso" class="barry-policy" hidden role="status"></div>
+    <div id="find" class="barry-find" hidden>
+      <input id="find-input" type="search" placeholder="Buscar en la página" aria-label="Buscar en la página" />
+      <span id="find-count" class="barry-find-count" aria-live="polite"></span>
+      <button id="find-prev" type="button" aria-label="Anterior">↑</button>
+      <button id="find-next" type="button" aria-label="Siguiente">↓</button>
+      <button id="find-close" type="button" aria-label="Cerrar búsqueda">×</button>
+    </div>
     <header class="barry-chrome">
       <div id="tabs" class="barry-tabs" role="tablist" aria-label="Pestañas"></div>
 
@@ -23,13 +48,28 @@
         <button id="reload" type="button" title="Recargar" aria-label="Recargar">⟳</button>
       </nav>
 
-      <form id="omnibox" class="barry-omnibox" autocomplete="off">
-        <svg class="barry-glyph" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-          <circle cx="11" cy="11" r="7" /><path d="m20 20-3.2-3.2" />
-        </svg>
-        <input id="url" aria-label="Dirección o búsqueda" placeholder="Busca o escribe una dirección" spellcheck="false" />
-        <button type="submit">Ir</button>
-      </form>
+      <div class="barry-omnibox-wrap">
+        <form id="omnibox" class="barry-omnibox" role="search" autocomplete="off">
+          <svg class="barry-glyph" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" /><path d="m20 20-3.2-3.2" />
+          </svg>
+          <input
+            id="url"
+            role="combobox"
+            aria-label="Dirección o búsqueda"
+            aria-autocomplete="list"
+            aria-expanded="false"
+            aria-controls="omnibox-list"
+            placeholder="Busca o escribe una dirección"
+            spellcheck="false"
+            autocomplete="off"
+          />
+          <button type="submit">Ir</button>
+        </form>
+        <div id="omnibox-suggest" class="barry-suggest" hidden>
+          <ul id="omnibox-list" class="barry-suggest-list" role="listbox" aria-label="Sugerencias de navegación"></ul>
+        </div>
+      </div>
 
       <div class="barry-actions">
         <button id="theme" type="button" class="barry-iconbtn" title="Cambiar tema" aria-label="Cambiar tema">
@@ -82,6 +122,7 @@
         </footer>
       </div>
     </div>
+    <script src="../omnibox-suggestions.js"></script>
     <script src="renderer.js"></script>
   </body>
 </html>

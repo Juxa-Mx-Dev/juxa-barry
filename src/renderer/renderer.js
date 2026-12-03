@@ -5,6 +5,32 @@
 const api = window.barry;
 const $ = (id) => document.getElementById(id);
 const JXMAIL_URL = "https://jxmail-web-staging-an44q7h2fq-uc.a.run.app";
+// La tarjeta de Ajustes se repinta; guardamos el pintor activo para que el
+// evento `updates:update` del proceso main llegue a la vista correcta.
+let pintarActualizacionActiva = null;
+
+function pintarCuentaJxmail(cuenta) {
+  const boton = $("account");
+  if (!boton) return;
+  const avatar = boton.querySelector(".barry-avatar");
+  const etiqueta = boton.querySelector(".barry-account-label");
+  if (cuenta?.email) {
+    const inicial = (cuenta.nombre || cuenta.email).trim().charAt(0).toUpperCase() || "J";
+    if (avatar) avatar.textContent = inicial;
+    if (etiqueta) {
+      etiqueta.textContent = cuenta.plan
+        ? `${cuenta.email} · ${cuenta.plan}`
+        : cuenta.email;
+    }
+    boton.title = `Cuenta JXMail: ${cuenta.email} (${cuenta.plan || "free"})`;
+    boton.dataset.cuenta = "activa";
+  } else {
+    if (avatar) avatar.textContent = "JX";
+    if (etiqueta) etiqueta.textContent = "Entrar";
+    boton.title = "Iniciar sesión en JXMail";
+    delete boton.dataset.cuenta;
+  }
+}
 
 function temaGuardado() {
   try {
@@ -37,10 +63,199 @@ function aplicarTema(tema, persistir = true) {
   if (tema === "light" || tema === "dark") document.documentElement.dataset.theme = tema;
   else document.documentElement.removeAttribute("data-theme");
   actualizarBotonTema();
+  void api.setTheme?.(tema === "light" || tema === "dark" ? tema : "system");
+}
+
+function perfilLocalGuardado() {
+  try {
+    return localStorage.getItem("barry-profile-name") || "";
+  } catch {
+    return "";
+  }
+}
+
+function guardarPerfilLocal(nombre) {
+  const limpio = String(nombre || "").trim().slice(0, 40);
+  try {
+    if (limpio) localStorage.setItem("barry-profile-name", limpio);
+    else localStorage.removeItem("barry-profile-name");
+  } catch {
+    /* file:// sin storage */
+  }
+  return limpio;
 }
 
 let tabs = [];
 let activeId = null;
+
+/* -------------------------------------------------------------------------- */
+/* Sugerencias del omnibox (favoritos + historial, sin red)                    */
+/* -------------------------------------------------------------------------- */
+
+const SUGERENCIA_LIMITE = 6;
+const ICONOS_SUGERENCIA = {
+  buscar:
+    '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>',
+  favorito:
+    '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9Z"/></svg>',
+  historial:
+    '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>',
+};
+let sugerenciasAbiertas = false;
+let sugerenciasShellAbiertas = false;
+let sugerenciaActiva = -1;
+let sugerenciasToken = 0;
+let sugerenciasTimer = null;
+let sugerenciasActuales = { search: null, items: [] };
+
+function opcionesSugeridas() {
+  return [
+    ...(sugerenciasActuales.search ? [sugerenciasActuales.search] : []),
+    ...sugerenciasActuales.items,
+  ];
+}
+
+function notificarSugerencias(abierto) {
+  if (sugerenciasShellAbiertas === abierto) return;
+  sugerenciasShellAbiertas = abierto;
+  void api.omnibox?.setOpen?.(abierto);
+}
+
+function cerrarSugerencias() {
+  if (sugerenciasTimer) {
+    clearTimeout(sugerenciasTimer);
+    sugerenciasTimer = null;
+  }
+  sugerenciasToken += 1;
+  sugerenciasAbiertas = false;
+  sugerenciasActuales = { search: null, items: [] };
+  sugerenciaActiva = -1;
+  const contenedor = $("omnibox-suggest");
+  if (contenedor) contenedor.hidden = true;
+  const input = $("url");
+  input?.setAttribute("aria-expanded", "false");
+  input?.removeAttribute("aria-activedescendant");
+  notificarSugerencias(false);
+}
+
+function marcarSugerenciaActiva(indice) {
+  const opciones = opcionesSugeridas();
+  if (!opciones.length) return;
+  sugerenciaActiva = indice >= 0 && indice < opciones.length ? indice : -1;
+  const lista = $("omnibox-list");
+  if (!lista) return;
+  for (const [i, opcion] of [...lista.children].entries()) {
+    opcion.setAttribute("aria-selected", String(i === sugerenciaActiva));
+    if (i === sugerenciaActiva) opcion.scrollIntoView({ block: "nearest" });
+  }
+  const input = $("url");
+  if (!input) return;
+  if (sugerenciaActiva >= 0) {
+    input.setAttribute("aria-activedescendant", `omnibox-opt-${sugerenciaActiva}`);
+  } else {
+    input.removeAttribute("aria-activedescendant");
+  }
+}
+
+function crearOpcionSugerencia(opcion, indice) {
+  const item = document.createElement("li");
+  item.className = "barry-suggest-item";
+  item.id = `omnibox-opt-${indice}`;
+  item.dataset.tipo = opcion.tipo;
+  item.setAttribute("role", "option");
+  item.setAttribute("aria-selected", "false");
+
+  const icono = document.createElement("span");
+  icono.className = "barry-suggest-icon";
+  icono.innerHTML = ICONOS_SUGERENCIA[opcion.tipo] || ICONOS_SUGERENCIA.historial;
+
+  const texto = document.createElement("span");
+  texto.className = "barry-suggest-text";
+  const titulo = document.createElement("strong");
+  if (opcion.tipo === "buscar") {
+    titulo.textContent = `Buscar «${opcion.consulta}»`;
+  } else {
+    titulo.textContent = opcion.title;
+  }
+  const detalle = document.createElement("span");
+  detalle.className = "barry-suggest-detail";
+  detalle.textContent = opcion.tipo === "buscar" ? "JUXA Search" : opcion.host || opcion.url;
+  texto.append(titulo, detalle);
+
+  const tipo = document.createElement("span");
+  tipo.className = "barry-suggest-kind";
+  tipo.textContent =
+    opcion.tipo === "buscar" ? "Intro" : opcion.tipo === "favorito" ? "Favorito" : "Historial";
+
+  item.title = opcion.tipo === "buscar" ? opcion.consulta : opcion.url;
+  item.append(icono, texto, tipo);
+  item.addEventListener("pointerenter", () => marcarSugerenciaActiva(indice));
+  item.addEventListener("pointerdown", (event) => event.preventDefault());
+  item.addEventListener("click", () => void activarSugerencia(opcion));
+  return item;
+}
+
+function pintarSugerencias() {
+  const contenedor = $("omnibox-suggest");
+  const lista = $("omnibox-list");
+  const input = $("url");
+  if (!contenedor || !lista || !input) return;
+  const opciones = opcionesSugeridas();
+  if (!opciones.length) {
+    cerrarSugerencias();
+    return;
+  }
+  lista.textContent = "";
+  for (const [i, opcion] of opciones.entries()) lista.appendChild(crearOpcionSugerencia(opcion, i));
+  contenedor.hidden = false;
+  sugerenciasAbiertas = true;
+  input.setAttribute("aria-expanded", "true");
+  notificarSugerencias(true);
+  marcarSugerenciaActiva(-1);
+}
+
+async function activarSugerencia(opcion) {
+  if (!opcion) return;
+  const destino = opcion.tipo === "buscar" ? opcion.consulta : opcion.url;
+  cerrarSugerencias();
+  $("url")?.blur();
+  if (destino) await api.navigate(destino);
+}
+
+async function actualizarSugerencias() {
+  const input = $("url");
+  if (!input || document.activeElement !== input) return;
+  if (!$("settings-modal").hidden) return;
+  if (!$("drawer").hidden) await cerrarDrawer();
+  const consulta = input.value.trim();
+  const token = ++sugerenciasToken;
+  const [favoritos, historial] = await Promise.all([
+    api.bookmarks?.list ? api.bookmarks.list() : [],
+    api.historySearch ? api.historySearch(consulta) : [],
+  ]);
+  if (token !== sugerenciasToken || document.activeElement !== input) return;
+  const resultado = window.BarrySuggestions?.construirSugerencias({
+    query: consulta,
+    favoritos: Array.isArray(favoritos) ? favoritos : [],
+    historial: Array.isArray(historial) ? historial : [],
+    limit: SUGERENCIA_LIMITE,
+  });
+  sugerenciasActuales = resultado || { search: null, items: [] };
+  sugerenciaActiva = -1;
+  if (!sugerenciasActuales.search && sugerenciasActuales.items.length === 0) {
+    cerrarSugerencias();
+    return;
+  }
+  pintarSugerencias();
+}
+
+function programarSugerencias(retraso = 60) {
+  if (sugerenciasTimer) clearTimeout(sugerenciasTimer);
+  sugerenciasTimer = setTimeout(() => {
+    sugerenciasTimer = null;
+    void actualizarSugerencias();
+  }, retraso);
+}
 
 function activa() {
   return tabs.find((t) => t.id === activeId) || null;
@@ -53,6 +268,15 @@ function pintarTabs() {
     const wrapper = document.createElement("div");
     wrapper.className = "barry-tab";
     wrapper.dataset.active = String(tab.id === activeId);
+    if (tab.grupo) wrapper.dataset.grupo = tab.grupo;
+    if (tab.privada) {
+      wrapper.dataset.privada = "true";
+      const badge = document.createElement("span");
+      badge.className = "tab-privada";
+      badge.textContent = "◐";
+      badge.setAttribute("aria-label", "Pestaña de incógnito");
+      wrapper.appendChild(badge);
+    }
 
     const label = document.createElement("button");
     label.type = "button";
@@ -81,7 +305,10 @@ function pintarTabs() {
 
 function sincronizarUrl() {
   const tab = activa();
-  $("url").value = tab && tab.url !== "about:blank" ? tab.url : "";
+  const input = $("url");
+  // No pisar lo que el usuario está escribiendo mientras la página carga.
+  if (document.activeElement === input) return;
+  input.value = tab && tab.url !== "about:blank" ? tab.url : "";
 }
 
 async function actualizarEstrella() {
@@ -161,6 +388,144 @@ function pintarDrawer(kind, data) {
     etiqueta.appendChild(select);
     lista.append(etiqueta, guardar, estado);
 
+    const passwords = document.createElement("div");
+    passwords.className = "barry-setting-block";
+    const tituloPw = document.createElement("strong");
+    tituloPw.textContent = "Contraseñas";
+    const notaPw = document.createElement("p");
+    notaPw.className = "barry-setting-note";
+    const listaPw = document.createElement("div");
+    listaPw.className = "barry-setting-list";
+    async function cargarPasswords() {
+      const data = await api.passwords?.list?.();
+      if (!data) return;
+      notaPw.textContent = data.disponible
+        ? "Bóveda local cifrada con el llavero del sistema. Sin sync."
+        : "El cifrado del sistema no está disponible; no se guardan contraseñas.";
+      listaPw.textContent = "";
+      for (const e of data.entradas) {
+        const fila = document.createElement("div");
+        fila.className = "barry-setting-row";
+        fila.innerHTML = `<span>${e.origin} · ${e.username}</span>`;
+        const borrar = document.createElement("button");
+        borrar.type = "button";
+        borrar.className = "barry-setting-save";
+        borrar.textContent = "Eliminar";
+        borrar.addEventListener("click", async () => { await api.passwords?.remove?.(e.id); void cargarPasswords(); });
+        fila.appendChild(borrar);
+        listaPw.appendChild(fila);
+      }
+    }
+    const agregarPw = document.createElement("button");
+    agregarPw.type = "button";
+    agregarPw.className = "barry-setting-save";
+    agregarPw.textContent = "Añadir contraseña";
+    agregarPw.addEventListener("click", async () => {
+      const origin = window.prompt("Sitio (https://…)");
+      if (!origin) return;
+      const username = window.prompt("Usuario");
+      if (!username) return;
+      const password = window.prompt("Contraseña");
+      if (!password) return;
+      const r = await api.passwords?.save?.({ origin, username, password });
+      if (!r?.ok) notaPw.textContent = "No se pudo guardar (cifrado o datos incompletos).";
+      void cargarPasswords();
+    });
+    void cargarPasswords();
+    passwords.append(tituloPw, notaPw, listaPw, agregarPw);
+    lista.appendChild(passwords);
+
+    const perfil = document.createElement("div");
+    perfil.className = "barry-setting-block";
+    const tituloPerfil = document.createElement("strong");
+    tituloPerfil.textContent = "Perfil";
+    const selectPerfil = document.createElement("select");
+    selectPerfil.className = "barry-setting-select";
+    selectPerfil.id = "settings-perfil";
+    const estadoPerfil = document.createElement("span");
+    estadoPerfil.className = "barry-setting-status";
+    const crearPerfil = document.createElement("button");
+    crearPerfil.type = "button";
+    crearPerfil.className = "barry-setting-save";
+    crearPerfil.textContent = "Crear perfil";
+    crearPerfil.addEventListener("click", async () => {
+      const nombre = window.prompt("Nombre del perfil");
+      if (!nombre) return;
+      const creado = await api.profiles?.create?.(nombre);
+      if (!creado) { estadoPerfil.textContent = "No se pudo crear."; return; }
+      estadoPerfil.textContent = "Perfil creado. Reinicia para usarlo.";
+      void cargarPerfiles();
+    });
+    async function cargarPerfiles() {
+      const data = await api.profiles?.list?.();
+      if (!data) return;
+      selectPerfil.textContent = "";
+      for (const p of data.profiles) {
+        const opcion = document.createElement("option");
+        opcion.value = p.id;
+        opcion.textContent = p.name;
+        if (p.id === data.activeId) opcion.selected = true;
+        selectPerfil.appendChild(opcion);
+      }
+    }
+    selectPerfil.addEventListener("change", async () => {
+      const ok = await api.profiles?.set?.(selectPerfil.value);
+      estadoPerfil.textContent = ok ? "Cambiando de perfil y reiniciando…" : "No se pudo cambiar.";
+    });
+    void cargarPerfiles();
+    perfil.append(tituloPerfil, selectPerfil, crearPerfil, estadoPerfil);
+    lista.appendChild(perfil);
+
+    const idioma = document.createElement("div");
+    idioma.className = "barry-setting-block";
+    const tituloIdioma = document.createElement("strong");
+    tituloIdioma.textContent = "Idioma";
+    const selectIdioma = document.createElement("select");
+    selectIdioma.className = "barry-setting-select";
+    selectIdioma.id = "settings-idioma";
+    for (const [id, nombre] of [["es", "Español"], ["en", "English"]]) {
+      const opcion = document.createElement("option");
+      opcion.value = id;
+      opcion.textContent = nombre;
+      try { if ((localStorage.getItem("barry-lang") || "es") === id) opcion.selected = true; } catch { /* sin storage */ }
+      selectIdioma.appendChild(opcion);
+    }
+    selectIdioma.addEventListener("change", () => {
+      try { localStorage.setItem("barry-lang", selectIdioma.value); } catch { /* sin storage */ }
+      document.documentElement.lang = selectIdioma.value;
+    });
+    idioma.append(tituloIdioma, selectIdioma);
+    lista.appendChild(idioma);
+
+    const accesibilidad = document.createElement("div");
+    accesibilidad.className = "barry-setting-block";
+    const tituloA11y = document.createElement("strong");
+    tituloA11y.textContent = "Accesibilidad";
+    const filaMotion = document.createElement("label");
+    filaMotion.className = "barry-setting-row";
+    const checkMotion = document.createElement("input");
+    checkMotion.type = "checkbox";
+    try { checkMotion.checked = localStorage.getItem("barry-reduce-motion") === "yes"; } catch { /* sin storage */ }
+    checkMotion.addEventListener("change", () => {
+      try { localStorage.setItem("barry-reduce-motion", checkMotion.checked ? "yes" : "no"); } catch { /* sin storage */ }
+      document.documentElement.dataset.reduceMotion = checkMotion.checked ? "true" : "false";
+    });
+    const labelMotion = document.createElement("span");
+    labelMotion.textContent = "Reducir movimiento";
+    filaMotion.append(labelMotion, checkMotion);
+    accesibilidad.append(tituloA11y, filaMotion);
+    lista.appendChild(accesibilidad);
+
+    const sistema = document.createElement("div");
+    sistema.className = "barry-setting-block";
+    const tituloSistema = document.createElement("strong");
+    tituloSistema.textContent = "Sistema";
+    const nota = document.createElement("p");
+    nota.className = "barry-setting-note";
+    nota.textContent = "Descargas y guardados usan la carpeta Descargas del sistema. Incógnito no guarda historial.";
+    sistema.append(tituloSistema, nota);
+    lista.appendChild(sistema);
+
     const atajos = document.createElement("div");
     atajos.className = "barry-setting-block";
     const tituloAtajos = document.createElement("strong");
@@ -188,7 +553,7 @@ function pintarDrawer(kind, data) {
     acerca.appendChild(tituloAcerca);
     const info = document.createElement("p");
     info.className = "barry-setting-note";
-    info.textContent = "Barry by JUXA · staging · Barry Search en acceso anticipado.";
+    info.textContent = "Barry by JUXA · JX Labs. Búsqueda propia con IA verificable.";
     acerca.appendChild(info);
     lista.appendChild(acerca);
     return;
@@ -332,6 +697,7 @@ function pintarHistorial(items) {
 }
 
 async function abrirDrawer(kind) {
+  cerrarSugerencias();
   const data = await api.panel.open(kind);
   $("drawer").hidden = false;
   pintarDrawer(data.kind, data);
@@ -345,10 +711,6 @@ async function cerrarDrawer() {
 
 const NOMBRES_MOTOR = {
   barry: "Barry Search",
-  google: "Google",
-  bing: "Bing",
-  brave: "Brave Search",
-  duckduckgo: "DuckDuckGo",
 };
 
 function tarjetaSettings(titulo) {
@@ -388,6 +750,46 @@ function pintarSettings(data) {
   });
   fila.append(avatar, info, login);
   cuenta.appendChild(fila);
+
+  // Perfil — partición aislada real; cambiar reinicia la app.
+  const perfil = tarjetaSettings("Perfil");
+  const notaPerfil = document.createElement("p");
+  notaPerfil.className = "barry-setting-hint";
+  notaPerfil.textContent = "Cada perfil usa cookies, sesión, historial y favoritos separados.";
+  const selectPerfil = document.createElement("select");
+  selectPerfil.className = "barry-setting-select";
+  selectPerfil.id = "settings-perfil";
+  const crearPerfil = document.createElement("button");
+  crearPerfil.type = "button";
+  crearPerfil.className = "barry-secondary";
+  crearPerfil.textContent = "Crear perfil";
+  const estadoPerfil = document.createElement("span");
+  estadoPerfil.className = "barry-setting-status";
+  async function cargarPerfiles() {
+    const datos = await api.profiles?.list?.();
+    if (!datos) return;
+    selectPerfil.textContent = "";
+    for (const p of datos.profiles) {
+      const opcion = document.createElement("option");
+      opcion.value = p.id;
+      opcion.textContent = p.name;
+      if (p.id === datos.activeId) opcion.selected = true;
+      selectPerfil.appendChild(opcion);
+    }
+  }
+  selectPerfil.addEventListener("change", async () => {
+    const ok = await api.profiles?.set?.(selectPerfil.value);
+    estadoPerfil.textContent = ok ? "Cambiando de perfil y reiniciando…" : "No se pudo cambiar.";
+  });
+  crearPerfil.addEventListener("click", async () => {
+    const nombre = window.prompt("Nombre del perfil");
+    if (!nombre) return;
+    const creado = await api.profiles?.create?.(nombre);
+    estadoPerfil.textContent = creado ? "Perfil creado. Cambia a él cuando quieras." : "No se pudo crear.";
+    void cargarPerfiles();
+  });
+  void cargarPerfiles();
+  perfil.append(notaPerfil, selectPerfil, crearPerfil, estadoPerfil);
 
   // Apariencia — día/noche/sistema.
   const apariencia = tarjetaSettings("Apariencia");
@@ -462,6 +864,757 @@ function pintarSettings(data) {
   filaPrivacidad.append(borrar, estadoBorrar);
   privacidad.append(nota, filaPrivacidad);
 
+  // Contraseñas — bóveda local cifrada.
+  const passwords = tarjetaSettings("Contraseñas");
+  const notaPw = document.createElement("p");
+  notaPw.className = "barry-setting-hint";
+  const listaPw = document.createElement("div");
+  async function cargarPasswordsLive() {
+    const datos = await api.passwords?.list?.();
+    if (!datos) return;
+    notaPw.textContent = datos.disponible
+      ? "Bóveda local cifrada con el llavero del sistema. Sin sync."
+      : "El cifrado del sistema no está disponible; no se guardan contraseñas.";
+    listaPw.textContent = "";
+    for (const e of datos.entradas) {
+      const filaPw = document.createElement("div");
+      filaPw.className = "barry-setting-row";
+      filaPw.innerHTML = `<span>${e.origin} · ${e.username}</span>`;
+      const quitar = document.createElement("button");
+      quitar.type = "button";
+      quitar.className = "barry-secondary";
+      quitar.textContent = "Eliminar";
+      quitar.addEventListener("click", async () => { await api.passwords?.remove?.(e.id); void cargarPasswordsLive(); });
+      filaPw.appendChild(quitar);
+      listaPw.appendChild(filaPw);
+    }
+  }
+  const agregarPw = document.createElement("button");
+  agregarPw.type = "button";
+  agregarPw.className = "barry-secondary";
+  agregarPw.textContent = "Añadir contraseña";
+  agregarPw.addEventListener("click", async () => {
+    const origin = window.prompt("Sitio (https://…)");
+    if (!origin) return;
+    const username = window.prompt("Usuario");
+    if (!username) return;
+    const password = window.prompt("Contraseña");
+    if (!password) return;
+    const r = await api.passwords?.save?.({ origin, username, password });
+    if (!r?.ok) notaPw.textContent = "No se pudo guardar (cifrado o datos incompletos).";
+    void cargarPasswordsLive();
+  });
+  const generarPw = document.createElement("button");
+  generarPw.type = "button";
+  generarPw.className = "barry-secondary";
+  generarPw.textContent = "Generar contraseña";
+  generarPw.addEventListener("click", async () => {
+    const r = await api.passwords?.generate?.({ longitud: 20 });
+    if (!r?.ok || !r.password) {
+      notaPw.textContent = "No se pudo generar la contraseña.";
+      return;
+    }
+    try { await navigator.clipboard.writeText(r.password); } catch { /* sin portapapeles */ }
+    notaPw.textContent = `Contraseña copiada (${r.fuerza?.nivel || "fuerte"}, ${r.fuerza?.bits || "?"} bits). Pégala al añadir la entrada.`;
+  });
+  void cargarPasswordsLive();
+  passwords.append(notaPw, listaPw, agregarPw, generarPw);
+
+  const idioma = tarjetaSettings("Idioma");
+  const selectIdioma = document.createElement("select");
+  selectIdioma.className = "barry-setting-select";
+  for (const [id, nombre] of [["es", "Español"], ["en", "English"]]) {
+    const opcion = document.createElement("option");
+    opcion.value = id;
+    opcion.textContent = nombre;
+    try { if ((localStorage.getItem("barry-lang") || "es") === id) opcion.selected = true; } catch { /* sin storage */ }
+    selectIdioma.appendChild(opcion);
+  }
+  selectIdioma.addEventListener("change", () => {
+    try { localStorage.setItem("barry-lang", selectIdioma.value); } catch { /* sin storage */ }
+    document.documentElement.lang = selectIdioma.value;
+  });
+  idioma.appendChild(selectIdioma);
+
+  const accesibilidad = tarjetaSettings("Accesibilidad");
+  const filaMotion = document.createElement("label");
+  filaMotion.className = "barry-setting-row";
+  const checkMotion = document.createElement("input");
+  checkMotion.type = "checkbox";
+  try { checkMotion.checked = localStorage.getItem("barry-reduce-motion") === "yes"; } catch { /* sin storage */ }
+  checkMotion.addEventListener("change", () => {
+    try { localStorage.setItem("barry-reduce-motion", checkMotion.checked ? "yes" : "no"); } catch { /* sin storage */ }
+    document.documentElement.dataset.reduceMotion = checkMotion.checked ? "true" : "false";
+  });
+  const labelMotion = document.createElement("span");
+  labelMotion.textContent = "Reducir movimiento";
+  filaMotion.append(labelMotion, checkMotion);
+  accesibilidad.appendChild(filaMotion);
+
+  // Inicio — auto-arranque opcional, aplicado por el sistema operativo.
+  const inicio = tarjetaSettings("Inicio");
+  const filaAuto = document.createElement("label");
+  filaAuto.className = "barry-setting-row";
+  const textoAuto = document.createElement("span");
+  textoAuto.textContent = "Abrir Barry al iniciar sesión";
+  const checkAuto = document.createElement("input");
+  checkAuto.type = "checkbox";
+  checkAuto.id = "settings-autostart";
+  const estadoAuto = document.createElement("p");
+  estadoAuto.className = "barry-setting-hint";
+  estadoAuto.textContent = "Opcional. Barry no se registra solo.";
+  checkAuto.addEventListener("change", async () => {
+    const ok = await api.startup?.set?.(checkAuto.checked);
+    const activo = ok === true ? await api.startup?.get?.() : false;
+    checkAuto.checked = activo === true;
+    estadoAuto.textContent =
+      ok === true
+        ? activo
+          ? "Se abrirá al iniciar sesión."
+          : "Auto-arranque desactivado."
+        : "No disponible en este equipo.";
+  });
+  filaAuto.append(textoAuto, checkAuto);
+  inicio.append(filaAuto, estadoAuto);
+  void api.startup?.get?.().then((activo) => {
+    checkAuto.checked = activo === true;
+  });
+
+  // Enterprise — política de URLs por organización.
+  const politicaCard = tarjetaSettings("Política de URLs (enterprise)");
+  const notaPolitica = document.createElement("p");
+  notaPolitica.className = "barry-setting-hint";
+  notaPolitica.textContent = "Allowlist y blocklist por host (uno por línea, admite *.dominio). Con allowlist, el resto se bloquea.";
+  const allow = document.createElement("textarea");
+  allow.className = "barry-setting-textarea";
+  allow.placeholder = "juxa.io\n*.example.com";
+  allow.setAttribute("aria-label", "Dominios permitidos");
+  const block = document.createElement("textarea");
+  block.className = "barry-setting-textarea";
+  block.placeholder = "malware.example";
+  block.setAttribute("aria-label", "Dominios bloqueados");
+  const guardarPolitica = document.createElement("button");
+  guardarPolitica.type = "button";
+  guardarPolitica.className = "barry-secondary";
+  guardarPolitica.textContent = "Guardar política";
+  const estadoPolitica = document.createElement("span");
+  estadoPolitica.className = "barry-setting-status";
+  api.policy?.get?.().then((p) => {
+    if (!p) return;
+    allow.value = (p.allowlist || []).join("\n");
+    block.value = (p.blocklist || []).join("\n");
+  }).catch(() => {});
+  guardarPolitica.addEventListener("click", async () => {
+    const r = await api.policy?.set?.({
+      allowlist: allow.value.split(/[\n,]/).map((x) => x.trim()).filter(Boolean),
+      blocklist: block.value.split(/[\n,]/).map((x) => x.trim()).filter(Boolean),
+    });
+    estadoPolitica.textContent = r ? "Política aplicada." : "No se pudo guardar.";
+  });
+  politicaCard.append(notaPolitica, allow, block, guardarPolitica, estadoPolitica);
+
+  // Archivos locales — consentimiento por carpeta; solo lectura, sin subir.
+  const archivosCard = tarjetaSettings("Archivos locales");
+  const notaArchivos = document.createElement("p");
+  notaArchivos.className = "barry-setting-hint";
+  notaArchivos.textContent = "Barry solo ve las carpetas que conectes. Lee texto acotado y no sube nada a la nube.";
+  const filaArchivos = document.createElement("div");
+  filaArchivos.className = "barry-setting-inline";
+  const conectarCarpeta = document.createElement("button");
+  conectarCarpeta.type = "button";
+  conectarCarpeta.className = "barry-secondary";
+  conectarCarpeta.textContent = "Conectar carpeta…";
+  const estadoArchivos = document.createElement("span");
+  estadoArchivos.className = "barry-setting-status";
+  filaArchivos.append(conectarCarpeta, estadoArchivos);
+  const raicesArchivos = document.createElement("div");
+  raicesArchivos.className = "barry-local-roots";
+
+  async function cargarRaicesArchivos() {
+    const datos = await api.localFiles?.roots?.();
+    raicesArchivos.textContent = "";
+    const raices = datos?.roots || [];
+    if (raices.length === 0) {
+      const vacio = document.createElement("p");
+      vacio.className = "barry-setting-hint";
+      vacio.textContent = "Sin carpetas conectadas.";
+      raicesArchivos.appendChild(vacio);
+      return;
+    }
+    for (const raiz of raices) {
+      const fila = document.createElement("div");
+      fila.className = "barry-local-root";
+      const ruta = document.createElement("span");
+      ruta.textContent = `${raiz.label} · ${raiz.path}`;
+      const ver = document.createElement("button");
+      ver.type = "button";
+      ver.className = "barry-secondary";
+      ver.textContent = "Ver archivos";
+      const quitar = document.createElement("button");
+      quitar.type = "button";
+      quitar.className = "barry-secondary";
+      quitar.textContent = "Quitar";
+      const detalle = document.createElement("div");
+      detalle.className = "barry-local-detail";
+      detalle.hidden = true;
+      ver.addEventListener("click", async () => {
+        if (!detalle.hidden) {
+          detalle.hidden = true;
+          return;
+        }
+        detalle.textContent = "";
+        detalle.hidden = false;
+        const listado = await api.localFiles?.list?.({ rootId: raiz.id, limit: 60, maxDepth: 3 });
+        if (!listado?.ok) {
+          detalle.textContent = `No se pudo listar: ${listado?.error || "error"}`;
+          return;
+        }
+        if (listado.files.length === 0) {
+          detalle.textContent = "No hay archivos de texto en esta carpeta.";
+          return;
+        }
+        const listaArchivos = document.createElement("div");
+        listaArchivos.className = "barry-local-files";
+        const vista = document.createElement("pre");
+        vista.className = "barry-file-preview";
+        vista.hidden = true;
+        for (const archivo of listado.files.slice(0, 40)) {
+          const botonArchivo = document.createElement("button");
+          botonArchivo.type = "button";
+          botonArchivo.className = "barry-local-file";
+          botonArchivo.textContent = archivo.path;
+          botonArchivo.addEventListener("click", async () => {
+            const leido = await api.localFiles?.read?.({ rootId: raiz.id, path: archivo.path });
+            vista.hidden = false;
+            vista.textContent = leido?.ok
+              ? `${archivo.path}${leido.truncated ? " (lectura acotada)" : ""}\n\n${leido.content}`
+              : `No se pudo leer ${archivo.path}: ${leido?.error || "error"}`;
+          });
+          listaArchivos.appendChild(botonArchivo);
+        }
+        detalle.append(listaArchivos, vista);
+        if (listado.truncated) {
+          const aviso = document.createElement("p");
+          aviso.className = "barry-setting-hint";
+          aviso.textContent = "Listado acotado; conecta una carpeta más específica si hace falta.";
+          detalle.appendChild(aviso);
+        }
+      });
+      quitar.addEventListener("click", async () => {
+        const resultado = await api.localFiles?.revoke?.(raiz.id);
+        estadoArchivos.textContent = resultado?.ok ? "Carpeta desconectada." : "No se pudo quitar.";
+        await cargarRaicesArchivos();
+      });
+      fila.append(ruta, ver, quitar, detalle);
+      raicesArchivos.appendChild(fila);
+    }
+  }
+
+  conectarCarpeta.addEventListener("click", async () => {
+    estadoArchivos.textContent = "Esperando permiso…";
+    const resultado = await api.localFiles?.grant?.();
+    if (resultado?.ok) estadoArchivos.textContent = "Carpeta conectada. Solo lectura.";
+    else if (resultado?.error !== "cancelado") {
+      estadoArchivos.textContent = `No se pudo conectar: ${resultado?.error || "error"}`;
+    } else estadoArchivos.textContent = "Cancelado.";
+    await cargarRaicesArchivos();
+  });
+  void cargarRaicesArchivos();
+  archivosCard.append(notaArchivos, filaArchivos, raicesArchivos);
+
+  // Tareas programadas — solo acciones declarativas; sin código arbitrario.
+  const tareasCard = tarjetaSettings("Tareas programadas");
+  const notaTareas = document.createElement("p");
+  notaTareas.className = "barry-setting-hint";
+  notaTareas.textContent = "Abrir una URL, buscar o mostrar un recordatorio. La cola vive en este equipo.";
+  const tipoTarea = document.createElement("select");
+  tipoTarea.className = "barry-setting-select";
+  for (const [valor, etiqueta] of [
+    ["open_url", "Abrir URL"],
+    ["search", "Buscar en Barry"],
+    ["notify", "Recordatorio"],
+  ]) {
+    const opcion = document.createElement("option");
+    opcion.value = valor;
+    opcion.textContent = etiqueta;
+    tipoTarea.appendChild(opcion);
+  }
+  const detalleTarea = document.createElement("input");
+  detalleTarea.type = "text";
+  detalleTarea.className = "barry-setting-select";
+  detalleTarea.placeholder = "https://juxa.io";
+  detalleTarea.setAttribute("aria-label", "Detalle de la tarea");
+  const minutosTarea = document.createElement("input");
+  minutosTarea.type = "number";
+  minutosTarea.min = "1";
+  minutosTarea.max = String(7 * 24 * 60);
+  minutosTarea.value = "5";
+  minutosTarea.className = "barry-setting-select";
+  minutosTarea.setAttribute("aria-label", "Minutos hasta ejecutar");
+  const programarTarea = document.createElement("button");
+  programarTarea.type = "button";
+  programarTarea.className = "barry-secondary";
+  programarTarea.textContent = "Programar";
+  const estadoTareas = document.createElement("span");
+  estadoTareas.className = "barry-setting-status";
+  const listaTareas = document.createElement("div");
+  listaTareas.className = "barry-local-roots";
+  const ESTADOS_TAREA = {
+    pending: "Pendiente",
+    running: "Ejecutando",
+    done: "Hecha",
+    failed: "Fallida",
+    cancelled: "Cancelada",
+  };
+  tipoTarea.addEventListener("change", () => {
+    detalleTarea.placeholder =
+      tipoTarea.value === "open_url"
+        ? "https://juxa.io"
+        : tipoTarea.value === "search"
+          ? "pregunta para Barry Search"
+          : "mensaje del recordatorio";
+  });
+  async function cargarTareas() {
+    const datos = await api.scheduler?.list?.();
+    listaTareas.textContent = "";
+    const tareas = datos?.tasks || [];
+    if (tareas.length === 0) {
+      const vacio = document.createElement("p");
+      vacio.className = "barry-setting-hint";
+      vacio.textContent = "Sin tareas programadas.";
+      listaTareas.appendChild(vacio);
+      return;
+    }
+    for (const tarea of tareas) {
+      const fila = document.createElement("div");
+      fila.className = "barry-setting-row";
+      const texto = document.createElement("span");
+      const fecha = new Date(tarea.runAt).toLocaleString();
+      texto.textContent = `${tarea.label} · ${fecha} · ${ESTADOS_TAREA[tarea.status] || tarea.status}${tarea.lastError ? ` (${tarea.lastError})` : ""}`;
+      fila.appendChild(texto);
+      if (tarea.status === "pending") {
+        const cancelar = document.createElement("button");
+        cancelar.type = "button";
+        cancelar.className = "barry-secondary";
+        cancelar.textContent = "Cancelar";
+        cancelar.addEventListener("click", async () => {
+          await api.scheduler?.cancel?.(tarea.id);
+          await cargarTareas();
+        });
+        fila.appendChild(cancelar);
+      }
+      listaTareas.appendChild(fila);
+    }
+  }
+  programarTarea.addEventListener("click", async () => {
+    const detalle = detalleTarea.value.trim();
+    const payload =
+      tipoTarea.value === "open_url"
+        ? { url: detalle }
+        : tipoTarea.value === "search"
+          ? { query: detalle }
+          : { message: detalle };
+    const resultado = await api.scheduler?.add?.({
+      type: tipoTarea.value,
+      payload,
+      enMinutos: Number(minutosTarea.value),
+    });
+    estadoTareas.textContent = resultado?.ok
+      ? "Tarea programada."
+      : `No se pudo programar: ${resultado?.error || "error"}`;
+    if (resultado?.ok) detalleTarea.value = "";
+    await cargarTareas();
+  });
+  void cargarTareas();
+  tareasCard.append(
+    notaTareas,
+    tipoTarea,
+    detalleTarea,
+    minutosTarea,
+    programarTarea,
+    estadoTareas,
+    listaTareas,
+  );
+
+  // Dispositivo — id local visible y copiable; sin secreto ni red.
+  const dispositivoCard = tarjetaSettings("Dispositivo");
+  const notaDispositivo = document.createElement("p");
+  notaDispositivo.className = "barry-setting-hint";
+  notaDispositivo.textContent = "ID local para emparejar Barry con tu cuenta o panel. No contiene secretos.";
+  const filaDispositivo = document.createElement("div");
+  filaDispositivo.className = "barry-setting-inline";
+  const codigoDispositivo = document.createElement("code");
+  codigoDispositivo.className = "barry-device-id";
+  codigoDispositivo.textContent = "…";
+  const copiarDispositivo = document.createElement("button");
+  copiarDispositivo.type = "button";
+  copiarDispositivo.className = "barry-secondary";
+  copiarDispositivo.textContent = "Copiar ID";
+  const estadoDispositivo = document.createElement("span");
+  estadoDispositivo.className = "barry-setting-status";
+  api.pairing?.info?.().then((info) => {
+    if (info?.deviceId) codigoDispositivo.textContent = info.deviceId;
+  }).catch(() => {});
+  copiarDispositivo.addEventListener("click", async () => {
+    const ok = await api.pairing?.copy?.();
+    estadoDispositivo.textContent = ok ? "ID copiado." : "No se pudo copiar.";
+  });
+  filaDispositivo.append(codigoDispositivo, copiarDispositivo, estadoDispositivo);
+  dispositivoCard.append(notaDispositivo, filaDispositivo);
+
+  // Actualizaciones — feed propio por env; sin feed no hay red ni GitHub.
+  const actualizacionesCard = tarjetaSettings("Actualizaciones");
+  const notaActualizaciones = document.createElement("p");
+  notaActualizaciones.className = "barry-setting-hint";
+  const estadoActualizaciones = document.createElement("span");
+  estadoActualizaciones.className = "barry-setting-status";
+  const filaAccionesActualizacion = document.createElement("div");
+  filaAccionesActualizacion.className = "barry-setting-row";
+  const botonComprobar = document.createElement("button");
+  botonComprobar.type = "button";
+  botonComprobar.className = "barry-secondary";
+  botonComprobar.textContent = "Comprobar ahora";
+  const accionActualizacion = document.createElement("button");
+  accionActualizacion.type = "button";
+  accionActualizacion.className = "barry-primary";
+  accionActualizacion.textContent = "Descargar actualización";
+  accionActualizacion.hidden = true;
+  filaAccionesActualizacion.append(botonComprobar, accionActualizacion);
+
+  let estadoUpdater = { state: "disabled", enabled: false };
+  function pintarActualizacion(estado) {
+    estadoUpdater = estado || { state: "disabled", enabled: false };
+    const deshabilitado = estadoUpdater.state === "disabled" || estadoUpdater.enabled === false;
+    botonComprobar.disabled = deshabilitado
+      || estadoUpdater.state === "checking"
+      || estadoUpdater.state === "downloading";
+    accionActualizacion.disabled = false;
+    accionActualizacion.hidden = true;
+
+    if (deshabilitado) {
+      notaActualizaciones.textContent = "Actualizaciones deshabilitadas: no hay BARRY_UPDATE_FEED configurado. Barry no consulta GitHub ni descarga nada.";
+      botonComprobar.textContent = "Sin feed";
+      estadoActualizaciones.textContent = "";
+    } else if (estadoUpdater.state === "checking") {
+      notaActualizaciones.textContent = "Buscando actualizaciones en el feed de JUXA…";
+      botonComprobar.textContent = "Buscando…";
+      estadoActualizaciones.textContent = estadoUpdater.feed || "";
+    } else if (estadoUpdater.state === "available") {
+      notaActualizaciones.textContent = `Versión ${estadoUpdater.version || "nueva"} disponible. La descarga la decides tú.`;
+      botonComprobar.textContent = "Comprobar ahora";
+      accionActualizacion.hidden = false;
+      accionActualizacion.textContent = "Descargar actualización";
+      estadoActualizaciones.textContent = estadoUpdater.feed || "";
+    } else if (estadoUpdater.state === "downloading") {
+      notaActualizaciones.textContent = `Descargando${Number.isFinite(estadoUpdater.percent) ? ` ${Math.round(estadoUpdater.percent)}%` : "…"}`;
+      botonComprobar.textContent = "Comprobar ahora";
+      estadoActualizaciones.textContent = estadoUpdater.feed || "";
+    } else if (estadoUpdater.state === "downloaded") {
+      notaActualizaciones.textContent = "Actualización lista. Reinicia e instala cuando quieras.";
+      botonComprobar.textContent = "Comprobar ahora";
+      accionActualizacion.hidden = false;
+      accionActualizacion.textContent = "Reiniciar e instalar";
+      estadoActualizaciones.textContent = estadoUpdater.feed || "";
+    } else if (estadoUpdater.state === "not-available") {
+      notaActualizaciones.textContent = "Barry está al día.";
+      botonComprobar.textContent = "Comprobar ahora";
+      estadoActualizaciones.textContent = estadoUpdater.feed || "";
+    } else if (estadoUpdater.state === "error") {
+      notaActualizaciones.textContent = `No se pudo actualizar: ${estadoUpdater.error || "error"}`;
+      botonComprobar.textContent = "Comprobar ahora";
+      estadoActualizaciones.textContent = estadoUpdater.feed || "";
+    } else {
+      notaActualizaciones.textContent = "Listo para comprobar el feed de JUXA. Barry avisa cuando haya una actualización.";
+      botonComprobar.textContent = "Comprobar ahora";
+      estadoActualizaciones.textContent = estadoUpdater.feed || "";
+    }
+  }
+  botonComprobar.addEventListener("click", async () => {
+    botonComprobar.disabled = true;
+    pintarActualizacion(await api.updates?.check?.());
+  });
+  accionActualizacion.addEventListener("click", async () => {
+    if (estadoUpdater.state === "available") {
+      pintarActualizacion(await api.updates?.download?.());
+    } else if (estadoUpdater.state === "downloaded") {
+      const ok = await api.updates?.install?.();
+      if (!ok) pintarActualizacion({ ...estadoUpdater, state: "error", error: "instalación no disponible" });
+    }
+  });
+  pintarActualizacionActiva = pintarActualizacion;
+  void api.updates?.status?.().then(pintarActualizacion).catch(() => {});
+  actualizacionesCard.append(
+    notaActualizaciones,
+    filaAccionesActualizacion,
+    estadoActualizaciones,
+  );
+
+  // Extensiones — runtime local de content scripts aislados. La UI solo
+  // muestra el estado que reporta main; nunca inventa una extensión activa.
+  const extensionesCard = tarjetaSettings("Extensiones");
+  const notaExtensiones = document.createElement("p");
+  notaExtensiones.className = "barry-setting-hint";
+  notaExtensiones.textContent =
+    "Content scripts aislados por extensión. Solo se ejecutan en páginas HTTP(S) que coincidan con sus match patterns y la política de URL; no hay APIs privilegiadas ni código de extensión en el proceso main.";
+  const filaModoDev = document.createElement("label");
+  filaModoDev.className = "barry-setting-row";
+  const textoModoDev = document.createElement("span");
+  textoModoDev.textContent = "Modo desarrollador (instalar carpetas sin empaquetar)";
+  const checkModoDev = document.createElement("input");
+  checkModoDev.type = "checkbox";
+  checkModoDev.id = "settings-extension-developer";
+  checkModoDev.addEventListener("change", async () => {
+    const resultado = await api.extensions?.setDeveloperMode?.(checkModoDev.checked);
+    if (resultado?.ok !== true) {
+      estadoExtensiones.textContent = "No se pudo cambiar el modo desarrollador.";
+      checkModoDev.checked = !checkModoDev.checked;
+    }
+    await cargarExtensiones();
+  });
+  filaModoDev.append(textoModoDev, checkModoDev);
+  const filaExtensiones = document.createElement("div");
+  filaExtensiones.className = "barry-setting-inline";
+  const instalarCarpeta = document.createElement("button");
+  instalarCarpeta.type = "button";
+  instalarCarpeta.className = "barry-secondary";
+  instalarCarpeta.textContent = "Instalar carpeta…";
+  const instalarZip = document.createElement("button");
+  instalarZip.type = "button";
+  instalarZip.className = "barry-secondary";
+  instalarZip.textContent = "Instalar ZIP…";
+  const abrirCarpetaExtensiones = document.createElement("button");
+  abrirCarpetaExtensiones.type = "button";
+  abrirCarpetaExtensiones.className = "barry-secondary";
+  abrirCarpetaExtensiones.textContent = "Abrir carpeta";
+  const estadoExtensiones = document.createElement("span");
+  estadoExtensiones.className = "barry-setting-status";
+  filaExtensiones.append(
+    instalarCarpeta,
+    instalarZip,
+    abrirCarpetaExtensiones,
+    estadoExtensiones,
+  );
+  const listaExtensiones = document.createElement("div");
+  listaExtensiones.className = "barry-extensions";
+  const ETIQUETAS_EXTENSION = {
+    active: "Activa",
+    disabled: "Desactivada",
+    error: "Error",
+    external: "Activa · externa",
+  };
+
+  function detalleResultadoExtension(resultado) {
+    return [
+      resultado?.detail,
+      resultado?.mensaje,
+      ...(resultado?.errors || []),
+      ...(resultado?.errores || []).map((item) => item?.mensaje || item?.codigo || String(item)),
+      ...(resultado?.warnings || []).map((warning) => `Aviso: ${warning}`),
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  }
+
+  async function cargarExtensiones() {
+    listaExtensiones.textContent = "";
+    let datos = null;
+    try {
+      datos = await api.extensions?.list?.();
+    } catch {
+      datos = null;
+    }
+    if (!datos || datos.ok !== true) {
+      const error = document.createElement("p");
+      error.className = "barry-setting-hint";
+      error.textContent = "No se pudo consultar el runtime de extensiones.";
+      listaExtensiones.appendChild(error);
+      return;
+    }
+    const modoDesarrollador = datos.developerMode === true;
+    checkModoDev.checked = modoDesarrollador;
+    instalarCarpeta.disabled = !modoDesarrollador;
+    instalarCarpeta.title = modoDesarrollador
+      ? "Instalar una carpeta con manifest.json"
+      : "Activa el modo desarrollador para instalar carpetas.";
+    if (datos.ready === false) {
+      estadoExtensiones.textContent = "El runtime de extensiones no está disponible en este arranque.";
+    }
+    const extensiones = datos.extensions || [];
+    if (extensiones.length === 0) {
+      const vacio = document.createElement("div");
+      vacio.className = "barry-ext-empty";
+      const tituloVacio = document.createElement("strong");
+      tituloVacio.textContent = "No hay extensiones instaladas.";
+      const textoVacio = document.createElement("p");
+      textoVacio.className = "barry-setting-hint";
+      textoVacio.textContent =
+        "Instala una carpeta o un ZIP con manifest.json válido. Puedes activarlas, desactivarlas o eliminarlas desde aquí.";
+      vacio.append(tituloVacio, textoVacio);
+      listaExtensiones.appendChild(vacio);
+      return;
+    }
+    for (const extension of extensiones) {
+      const item = document.createElement("article");
+      item.className = "barry-ext-item";
+      item.dataset.status = extension.status;
+      const cabecera = document.createElement("div");
+      cabecera.className = "barry-ext-head";
+      const nombre = document.createElement("strong");
+      nombre.textContent = extension.name || "Extensión sin nombre";
+      const version = document.createElement("span");
+      version.className = "barry-ext-version";
+      version.textContent = `v${extension.version || "?"}`;
+      const estado = document.createElement("span");
+      estado.className = `barry-ext-badge is-${extension.status}`;
+      estado.textContent = ETIQUETAS_EXTENSION[extension.status] || extension.status;
+      cabecera.append(nombre, version, estado);
+      item.appendChild(cabecera);
+
+      if (extension.description) {
+        const descripcion = document.createElement("p");
+        descripcion.className = "barry-setting-hint";
+        descripcion.textContent = extension.description;
+        item.appendChild(descripcion);
+      }
+
+      const permisos = [
+        ...(extension.permissions || []),
+        ...(extension.hostPermissions || []).map((host) => `host: ${host}`),
+      ];
+      const detallePermisos = new Map(
+        (extension.permissionDetails || []).map((permiso) => [permiso.id, permiso]),
+      );
+      if (permisos.length > 0) {
+        const filaPermisos = document.createElement("div");
+        filaPermisos.className = "barry-ext-perms";
+        for (const permiso of permisos.slice(0, 24)) {
+          const chip = document.createElement("span");
+          chip.className = "barry-ext-chip";
+          const info = detallePermisos.get(permiso);
+          chip.textContent = info ? `${info.etiqueta} · ${info.riesgo}` : permiso;
+          chip.dataset.risk = info?.riesgo || "";
+          chip.title = info
+            ? `${info.descripcion} (declarado; este runtime no expone la API)`
+            : "Permiso o sitio declarado en el manifest.";
+          filaPermisos.appendChild(chip);
+        }
+        if (permisos.length > 24) {
+          const resto = document.createElement("span");
+          resto.className = "barry-ext-chip";
+          resto.textContent = `+${permisos.length - 24} más`;
+          filaPermisos.appendChild(resto);
+        }
+        item.appendChild(filaPermisos);
+      } else {
+        const sinPermisos = document.createElement("p");
+        sinPermisos.className = "barry-setting-hint";
+        sinPermisos.textContent = "Sin permisos declarados en el manifest.";
+        item.appendChild(sinPermisos);
+      }
+
+      if (extension.warnings?.length) {
+        const avisos = document.createElement("p");
+        avisos.className = "barry-ext-warning";
+        avisos.textContent = `Avisos: ${extension.warnings.join(", ")}`;
+        item.appendChild(avisos);
+      }
+      if (extension.actionTitle) {
+        const accion = document.createElement("p");
+        accion.className = "barry-setting-hint";
+        accion.textContent = `Acción declarada: ${extension.actionTitle} (sin popup en este runtime).`;
+        item.appendChild(accion);
+      }
+      if (extension.error) {
+        const error = document.createElement("p");
+        error.className = "barry-ext-error";
+        error.textContent = `Último error de inyección: ${extension.error}`;
+        item.appendChild(error);
+      }
+      if (extension.status === "external") {
+        const externa = document.createElement("p");
+        externa.className = "barry-setting-hint";
+        externa.textContent = "Cargada fuera de este panel; se gestiona en el runtime, no aquí.";
+        item.appendChild(externa);
+      }
+
+      const acciones = document.createElement("div");
+      acciones.className = "barry-ext-actions";
+      if (extension.managed !== false && extension.key) {
+        const alternar = document.createElement("button");
+        alternar.type = "button";
+        alternar.className = "barry-secondary";
+        if (extension.status === "active") {
+          alternar.textContent = "Desactivar";
+          alternar.addEventListener("click", async () => {
+            estadoExtensiones.textContent = "Desactivando…";
+            const resultado = await api.extensions?.setEnabled?.(extension.key, false);
+            estadoExtensiones.textContent = resultado?.ok
+              ? "Extensión desactivada."
+              : `No se pudo desactivar: ${detalleResultadoExtension(resultado) || resultado?.error || "error"}`;
+            await cargarExtensiones();
+          });
+        } else {
+          alternar.textContent = extension.status === "error" ? "Reintentar" : "Activar";
+          alternar.addEventListener("click", async () => {
+            estadoExtensiones.textContent = "Activando…";
+            const resultado = await api.extensions?.setEnabled?.(extension.key, true);
+            estadoExtensiones.textContent = resultado?.ok
+              ? "Extensión activada."
+              : `No se pudo activar: ${detalleResultadoExtension(resultado) || resultado?.error || "error"}`;
+            await cargarExtensiones();
+          });
+        }
+        const eliminar = document.createElement("button");
+        eliminar.type = "button";
+        eliminar.className = "barry-secondary";
+        eliminar.textContent = "Eliminar";
+        eliminar.addEventListener("click", async () => {
+          estadoExtensiones.textContent = "Eliminando…";
+          const resultado = await api.extensions?.remove?.(extension.key);
+          estadoExtensiones.textContent =
+            resultado?.error === "cancelado"
+              ? ""
+              : resultado?.ok
+                ? "Extensión eliminada."
+                : `No se pudo eliminar: ${detalleResultadoExtension(resultado) || resultado?.error || "error"}`;
+          await cargarExtensiones();
+        });
+        acciones.append(alternar, eliminar);
+      }
+      item.appendChild(acciones);
+      listaExtensiones.appendChild(item);
+    }
+  }
+
+  async function manejarInstalacionExtension(resultado) {
+    if (resultado?.ok) {
+      estadoExtensiones.textContent = `Instalada: ${resultado.extension?.name || "extensión"} v${resultado.extension?.version || "?"}.`;
+    } else if (resultado?.error === "cancelado") {
+      estadoExtensiones.textContent = "";
+    } else {
+      const detalle = detalleResultadoExtension(resultado);
+      estadoExtensiones.textContent = `No se pudo instalar: ${detalle || resultado?.error || "error"}`;
+    }
+    await cargarExtensiones();
+  }
+
+  instalarCarpeta.addEventListener("click", async () => {
+    estadoExtensiones.textContent = "Esperando carpeta…";
+    await manejarInstalacionExtension(await api.extensions?.installFolder?.());
+  });
+  instalarZip.addEventListener("click", async () => {
+    estadoExtensiones.textContent = "Esperando ZIP…";
+    await manejarInstalacionExtension(await api.extensions?.installZip?.());
+  });
+  abrirCarpetaExtensiones.addEventListener("click", async () => {
+    const resultado = await api.extensions?.openFolder?.();
+    estadoExtensiones.textContent = resultado?.ok
+      ? "Carpeta de extensiones abierta."
+      : `No se pudo abrir: ${resultado?.detail || resultado?.error || "error"}`;
+  });
+  void cargarExtensiones();
+  extensionesCard.append(notaExtensiones, filaModoDev, filaExtensiones, listaExtensiones);
+
   // Atajos.
   const atajos = tarjetaSettings("Atajos");
   for (const [tecla, accion] of [
@@ -471,6 +1624,7 @@ function pintarSettings(data) {
     ["⌘R", "Recargar"],
     ["⌘[ / ⌘]", "Atrás / adelante"],
     ["⌘⇧M", "Menú de Barry"],
+    ["⌘⇧J", "Mostrar u ocultar Barry"],
     ["⌘,", "Ajustes"],
   ]) {
     const filaAtajo = document.createElement("div");
@@ -486,10 +1640,29 @@ function pintarSettings(data) {
   version.textContent = "Barry by JUXA · navegador de trabajo · JX Labs.";
   acerca.appendChild(version);
 
-  body.append(cuenta, apariencia, busqueda, privacidad, atajos, acerca);
+  body.append(
+    cuenta,
+    perfil,
+    apariencia,
+    busqueda,
+    privacidad,
+    passwords,
+    archivosCard,
+    tareasCard,
+    dispositivoCard,
+    actualizacionesCard,
+    extensionesCard,
+    idioma,
+    accesibilidad,
+    inicio,
+    politicaCard,
+    atajos,
+    acerca,
+  );
 }
 
 async function abrirAjustesModal() {
+  cerrarSugerencias();
   if (!$("drawer").hidden) $("drawer").hidden = true;
   const data = await api.panel.open("settings");
   pintarSettings(data);
@@ -506,6 +1679,7 @@ async function abrirAjustesModal() {
 async function cerrarAjustes() {
   if ($("settings-modal").hidden) return;
   $("settings-modal").hidden = true;
+  pintarActualizacionActiva = null;
   await api.panel.close();
   $("settings").focus();
 }
@@ -533,10 +1707,61 @@ async function iniciar() {
   window.matchMedia?.("(prefers-color-scheme: dark)").addEventListener?.("change", actualizarBotonTema);
   aplicarEstado(await api.tabs.list());
   api.tabs.onUpdate(aplicarEstado);
+  // Estado del updater en vivo (chequeo periódico, descarga, listo para reiniciar).
+  api.updates?.onUpdate?.((estado) => pintarActualizacionActiva?.(estado));
 
   $("omnibox").addEventListener("submit", async (event) => {
     event.preventDefault();
-    await api.navigate($("url").value);
+    const opcion = opcionesSugeridas()[sugerenciaActiva] || null;
+    cerrarSugerencias();
+    // Devuelve el foco a la página para que el omnibox muestre la URL final.
+    $("url").blur();
+    await api.navigate(opcion?.url || opcion?.consulta || $("url").value);
+  });
+
+  const omniboxInput = $("url");
+  omniboxInput.addEventListener("focus", () => programarSugerencias(0));
+  omniboxInput.addEventListener("input", () => programarSugerencias(60));
+  omniboxInput.addEventListener("keydown", (event) => {
+    const opciones = opcionesSugeridas();
+    if (event.key === "ArrowDown") {
+      if (!sugerenciasAbiertas) {
+        if (omniboxInput.value.trim()) {
+          event.preventDefault();
+          void actualizarSugerencias().then(() => marcarSugerenciaActiva(0));
+        }
+        return;
+      }
+      event.preventDefault();
+      marcarSugerenciaActiva(sugerenciaActiva < opciones.length - 1 ? sugerenciaActiva + 1 : 0);
+      return;
+    }
+    if (event.key === "ArrowUp") {
+      if (!sugerenciasAbiertas) return;
+      event.preventDefault();
+      marcarSugerenciaActiva(sugerenciaActiva > 0 ? sugerenciaActiva - 1 : opciones.length - 1);
+      return;
+    }
+    if (event.key === "Enter" && sugerenciasAbiertas && sugerenciaActiva >= 0) {
+      event.preventDefault();
+      void activarSugerencia(opciones[sugerenciaActiva]);
+      return;
+    }
+    if (event.key === "Escape" && sugerenciasAbiertas) {
+      event.preventDefault();
+      event.stopPropagation();
+      cerrarSugerencias();
+      return;
+    }
+    if (event.key === "Tab" && sugerenciasAbiertas) cerrarSugerencias();
+  });
+  window.addEventListener("blur", cerrarSugerencias);
+  document.addEventListener("pointerdown", (event) => {
+    if (sugerenciasAbiertas && !event.target.closest(".barry-omnibox-wrap")) cerrarSugerencias();
+  });
+  // Al volver al campo o al botón, ninguna fila del listbox queda seleccionada.
+  $("omnibox").addEventListener("pointerenter", () => {
+    if (sugerenciasAbiertas) marcarSugerenciaActiva(-1);
   });
 
   $("back").addEventListener("click", () => api.back());
@@ -552,15 +1777,115 @@ async function iniciar() {
   $("history").addEventListener("click", () => void abrirDrawer("history"));
   $("downloads").addEventListener("click", () => void abrirDrawer("downloads"));
   $("settings").addEventListener("click", () => void abrirAjustesModal());
-  $("account").addEventListener("click", () => void api.tabs.new(JXMAIL_URL));
-  $("menu").addEventListener("click", () => void api.menu.open());
+  $("account").addEventListener("click", () =>
+    void (api.login ? api.login() : api.tabs.new(JXMAIL_URL)),
+  );
+  $("menu").addEventListener("click", () => {
+    cerrarSugerencias();
+    void api.menu.open();
+  });
   $("theme").addEventListener("click", () => {
     aplicarTema(temaEfectivo() === "dark" ? "light" : "dark");
+  });
+  const findBar = $("find");
+  const findInput = $("find-input");
+  const findCount = $("find-count");
+  const findPrev = $("find-prev");
+  const findNext = $("find-next");
+  const findClose = $("find-close");
+  function abrirFind() {
+    if (!findBar) return;
+    findBar.hidden = false;
+    findInput?.focus();
+    findInput?.select();
+  }
+  function cerrarFind() {
+    if (!findBar) return;
+    findBar.hidden = true;
+    void api.stopFind?.();
+  }
+  findInput?.addEventListener("input", () => {
+    const q = findInput.value.trim();
+    if (!q) { if (findCount) findCount.textContent = ""; void api.stopFind?.(); return; }
+    void api.find?.(q);
+  });
+  findPrev?.addEventListener("click", () => void api.find?.(findInput.value, false));
+  findNext?.addEventListener("click", () => void api.find?.(findInput.value, true));
+  findClose?.addEventListener("click", cerrarFind);
+  const autofillBar = $("autofill");
+  const autofillUsar = $("autofill-usar");
+  const autofillCerrar = $("autofill-cerrar");
+  let autofillEntrada = null;
+  async function refrescarAutofill() {
+    if (!autofillBar) return;
+    const entradas = await api.autofill?.list?.();
+    autofillEntrada = Array.isArray(entradas) && entradas.length ? entradas[0] : null;
+    autofillBar.hidden = !autofillEntrada;
+  }
+  autofillUsar?.addEventListener("click", async () => {
+    if (!autofillEntrada) return;
+    await api.autofill?.fill?.(autofillEntrada.id);
+    if (autofillBar) autofillBar.hidden = true;
+  });
+  autofillCerrar?.addEventListener("click", () => { if (autofillBar) autofillBar.hidden = true; });
+  api.tabs.onUpdate(() => void refrescarAutofill());
+  void refrescarAutofill();
+
+  const qrModal = $("qr-modal");
+  const qrImg = $("qr-img");
+  const qrUrl = $("qr-url");
+  const qrCopy = $("qr-copy");
+  const qrClose = $("qr-close");
+  async function abrirQr() {
+    if (!qrModal) return;
+    const url = activa()?.url || "";
+    const data = await api.qr?.();
+    if (!data) return;
+    if (qrImg) qrImg.src = data;
+    if (qrUrl) qrUrl.textContent = url;
+    qrModal.hidden = false;
+  }
+  function cerrarQr() { if (qrModal) qrModal.hidden = true; }
+  qrClose?.addEventListener("click", cerrarQr);
+  qrCopy?.addEventListener("click", () => { const t = activa(); if (t) void navigator.clipboard.writeText(t.url); });
+  qrModal?.addEventListener("click", (e) => { if (e.target === qrModal) cerrarQr(); });
+  api.onQrOpen?.(() => void abrirQr());
+  api.onPolicyBlocked?.((data) => {
+    const aviso = document.getElementById("policy-aviso");
+    if (!aviso) return;
+    aviso.textContent = `Bloqueado por la política de tu organización: ${data?.motivo || "restricción"}`;
+    aviso.hidden = false;
+    setTimeout(() => { aviso.hidden = true; }, 5000);
+  });
+  api.onFindOpen?.(() => abrirFind());
+  api.onFind?.((r) => {
+    if (!findCount) return;
+    findCount.textContent = r?.total ? `${r.activo}/${r.total}` : "0/0";
+  });
+  document.addEventListener("keydown", (event) => {
+    const mod = event.metaKey || event.ctrlKey;
+    if (mod && event.key.toLowerCase() === "f") { event.preventDefault(); abrirFind(); return; }
+    if (event.key === "Escape" && findBar && !findBar.hidden) { event.preventDefault(); cerrarFind(); return; }
+    if (mod && (event.key === "+" || event.key === "=")) { event.preventDefault(); void api.setZoom?.(0.5); return; }
+    if (mod && event.key === "-") { event.preventDefault(); void api.setZoom?.(-0.5); return; }
+    if (mod && event.key === "0") { event.preventDefault(); void api.setZoom?.("reset"); return; }
+    if (mod && event.key.toLowerCase() === "p") { event.preventDefault(); void api.print?.(); return; }
+    if (mod && event.key.toLowerCase() === "s") { event.preventDefault(); void api.savePage?.(); }
   });
   $("settings-close").addEventListener("click", () => void cerrarAjustes());
   document.querySelectorAll("[data-settings-close]").forEach((el) => {
     el.addEventListener("click", () => void cerrarAjustes());
   });
+  if (api.theme) {
+    void api.theme().then((t) => {
+      if (t?.dark !== undefined) document.documentElement.dataset.theme = t.dark ? "dark" : "light";
+    }).catch(() => {});
+    api.onTheme?.((t) => {
+      document.documentElement.dataset.theme = t?.dark ? "dark" : "light";
+    });
+  }
+  if (api.cuenta) void api.cuenta().then(pintarCuentaJxmail).catch(() => {});
+  api.onCuenta?.(pintarCuentaJxmail);
   api.panel.onOpenRequest((kind) => {
     if (kind === "settings") void abrirAjustesModal();
     else void abrirDrawer(kind);

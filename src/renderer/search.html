@@ -4,6 +4,9 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>JUXA Search — Barry</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="../../assets/identity/barry-favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="../../assets/identity/barry-favicon-16.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="../../assets/identity/barry-icon-180.png" />
     <script>
       (() => {
         try {
@@ -11,6 +14,14 @@
           if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
         } catch { /* sin storage */ }
       })();
+      window.addEventListener("DOMContentLoaded", () => {
+        if (!window.barryStart?.theme) return;
+        const aplicar = (t) => {
+          document.documentElement.dataset.theme = t?.dark ? "dark" : "light";
+        };
+        void window.barryStart.theme().then(aplicar).catch(() => {});
+        window.barryStart.onTheme?.(aplicar);
+      });
     </script>
     <style>
       :root, :root[data-theme="light"] {
@@ -76,26 +87,252 @@
         background:var(--accent); color:var(--accent-ink); font-weight:650; font-size:13px; cursor:pointer;
       }
       form button:hover { background:var(--accent-hover); }
+      form .icon-btn {
+        width:38px; min-width:38px; padding:0; display:inline-grid; place-items:center;
+        background:transparent; color:var(--muted);
+      }
+      form .icon-btn:hover { background:var(--elevated); color:var(--ink); }
+      form .icon-btn[aria-pressed="true"] { background:var(--accent-soft); color:var(--accent); }
+      form .icon-btn[aria-pressed="true"] svg { animation:mic-pulse 1.1s ease-in-out infinite; }
+      @keyframes mic-pulse { 50% { opacity:.4; } }
+      .aviso-busqueda {
+        margin:8px 2px 0; padding:8px 12px; border:1px dashed var(--line-strong);
+        border-radius:10px; background:var(--surface); color:var(--muted);
+        font-size:11.5px; line-height:1.5;
+      }
+      .aviso-busqueda[hidden] { display:none; }
+      .aviso-busqueda code {
+        background:var(--elevated); border-radius:4px; padding:0 4px;
+        font-size:10.5px; color:var(--ink);
+      }
       button:focus-visible, a:focus-visible { outline:2px solid var(--focus); outline-offset:2px; }
       .meta { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:16px 0 12px; color:var(--muted); font-size:11.5px; flex-wrap:wrap; }
       .meta strong { color:var(--ink); font-weight:600; }
+      .chip {
+        border:1px solid var(--line); border-radius:999px; padding:3px 10px;
+        background:var(--surface); color:var(--muted); font:inherit; font-size:10.5px; cursor:pointer;
+        transition:border-color var(--motion) ease, background var(--motion) ease, color var(--motion) ease;
+      }
+      .chip[aria-pressed="true"] {
+        color:var(--accent); border-color:color-mix(in srgb, var(--accent) 40%, var(--line));
+        background:var(--accent-soft);
+      }
+      .chip:disabled { opacity:.6; cursor:default; }
       .status { padding:14px 0; color:var(--muted); font-size:13px; }
       .status.loading { display:flex; align-items:center; gap:8px; }
       .status.loading::before { content:""; width:12px; height:12px; border-radius:50%; border:2px solid var(--line-strong); border-top-color:var(--accent); animation: spin 700ms linear infinite; }
       @keyframes spin { to { transform: rotate(360deg); } }
       .status.error { color:var(--ink); }
       .status.error code { background:var(--elevated); border-radius:5px; padding:1px 5px; font-size:11px; }
-      .result {
-        padding:14px 0; border-bottom:1px solid var(--line);
-        content-visibility: auto; contain-intrinsic-size: 110px;
+      .modos { display:flex; gap:4px; margin:10px 0 2px; padding:3px; background:var(--surface); border:1px solid var(--line); border-radius:999px; width:max-content; }
+      .modo {
+        border:0; background:transparent; color:var(--muted); font:inherit; font-size:11.5px; font-weight:600;
+        padding:4px 12px; border-radius:999px; cursor:pointer;
       }
-      .result:first-of-type { border-top:1px solid var(--line); }
+      .modo[aria-selected="true"] { background:var(--accent-soft); color:var(--accent); }
+      .ia-card {
+        margin:14px 0; padding:16px 18px; border:1px solid color-mix(in srgb, var(--accent) 30%, var(--line));
+        border-radius:16px; background:linear-gradient(135deg, color-mix(in srgb, var(--accent) 9%, var(--surface)), var(--surface) 70%);
+        box-shadow:var(--shadow);
+      }
+      .ia-head { display:flex; align-items:center; gap:8px; margin-bottom:8px; font-size:13px; }
+      .ia-head img { width:20px; height:20px; border-radius:6px; }
+      .ia-head strong { font-size:13px; }
+      .ia-badge { margin-left:auto; color:var(--accent); font-size:9.5px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; border:1px solid color-mix(in srgb, var(--accent) 30%, var(--line)); border-radius:999px; padding:1px 7px; }
+      .ia-answer { color:var(--ink); font-size:13.5px; line-height:1.65; white-space:pre-wrap; }
+      .ia-answer .cite { color:var(--accent); font-size:9px; font-weight:700; text-decoration:none; vertical-align:super; margin:0 1px; }
+      .ia-sources { display:flex; flex-wrap:wrap; gap:6px; margin-top:11px; font-size:10.5px; color:var(--muted); }
+      .ia-source { max-width:240px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--muted); text-decoration:none; border:1px solid var(--line); border-radius:999px; padding:2px 8px; background:var(--bg); }
+      .ia-source:hover { color:var(--ink); border-color:var(--line-strong); }
+      .ia-siguientes { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+      .ia-siguiente {
+        border:1px solid color-mix(in srgb, var(--accent) 30%, var(--line)); border-radius:999px;
+        padding:4px 10px; background:var(--surface); color:var(--accent); font:inherit; font-size:10.5px; cursor:pointer;
+      }
+      .ia-note { margin:10px 0 0; color:var(--muted); font-size:10.5px; }
+      .ia-layout { display:grid; grid-template-columns:220px minmax(0,1fr); gap:14px; align-items:start; margin:14px 0; }
+      .ia-sidebar {
+        border:1px solid var(--line); border-radius:16px; background:var(--surface);
+        padding:10px; display:flex; flex-direction:column; gap:8px; position:sticky; top:12px;
+      }
+      .ia-nueva {
+        width:100%; padding:8px 10px; border:1px solid color-mix(in srgb, var(--accent) 35%, var(--line));
+        border-radius:10px; background:var(--accent-soft); color:var(--accent); font:inherit; font-size:11.5px; font-weight:600; cursor:pointer;
+      }
+      .ia-buscar-conv {
+        width:100%; padding:6px 9px; border:1px solid var(--line); border-radius:9px;
+        background:var(--bg); color:var(--ink); font:inherit; font-size:11px;
+      }
+      .ia-side-title { font-size:9.5px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); margin-top:4px; }
+      .ia-recientes { display:flex; flex-direction:column; gap:4px; max-height:240px; overflow:auto; }
+      .ia-reciente {
+        text-align:left; border:0; background:transparent; color:var(--muted); font:inherit; font-size:11px;
+        padding:6px 8px; border-radius:8px; cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+      }
+      .ia-reciente:hover { background:var(--elevated); color:var(--ink); }
+      .ia-acciones { display:flex; gap:6px; margin-top:10px; }
+      .ia-accion {
+        border:1px solid var(--line); border-radius:999px; padding:3px 9px;
+        background:var(--surface); color:var(--muted); font:inherit; font-size:10.5px; cursor:pointer;
+      }
+      .ia-accion[aria-pressed="true"] { color:var(--accent); border-color:var(--accent); }
+      .ia-source {
+        display:flex; flex-direction:column; gap:1px; max-width:240px; min-width:160px;
+        padding:7px 9px; border:1px solid var(--line); border-radius:10px;
+        background:var(--bg); color:var(--muted); text-decoration:none; font-size:10.5px;
+      }
+      .ia-source:hover { border-color:var(--line-strong); color:var(--ink); }
+      .ia-source .ia-source-title { color:var(--ink); font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+      .ia-source .ia-source-host { font-size:9.5px; color:var(--muted); }
+      @media (max-width: 760px) { .ia-layout { grid-template-columns:1fr; } .ia-sidebar { position:static; } }
+      .tabs { display:flex; gap:4px; margin:10px 0 0; border-bottom:1px solid var(--line); }
+      .tab {
+        border:0; background:transparent; color:var(--muted); font:inherit; font-size:11.5px; font-weight:600;
+        padding:7px 10px; cursor:pointer; border-bottom:2px solid transparent; margin-bottom:-1px;
+      }
+      .tab[aria-selected="true"] { color:var(--accent); border-bottom-color:var(--accent); }
+      .tab:disabled { opacity:.45; cursor:not-allowed; }
+      .instant {
+        margin:12px 0; padding:14px 16px; border:1px solid var(--line); border-radius:14px;
+        background:var(--surface); display:flex; flex-direction:column; gap:3px;
+      }
+      .instant-label { font-size:9.5px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
+      .instant-expresion { color:var(--muted); font-size:12px; }
+      .instant-resultado { font-size:26px; font-weight:700; letter-spacing:-.02em; color:var(--ink); }
+      .relacionadas { margin:18px 0 4px; }
+      .relacionadas-title { font-size:10.5px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin-bottom:8px; }
+      .relacionadas-chips { display:flex; flex-wrap:wrap; gap:6px; }
+      .relacionada {
+        border:1px solid var(--line); border-radius:999px; padding:5px 10px;
+        background:var(--surface); color:var(--ink); font:inherit; font-size:11px; cursor:pointer;
+      }
+      .relacionada:hover { border-color:var(--line-strong); background:var(--elevated); }
+      .more {
+        display:block; width:100%; margin:14px 0 4px; padding:10px 14px;
+        border:1px solid var(--line); border-radius:12px; background:var(--surface);
+        color:var(--ink); font:inherit; font-size:12px; font-weight:600; cursor:pointer;
+      }
+      .more:hover { border-color:var(--line-strong); background:var(--elevated); }
+      .more:disabled { opacity:.6; cursor:default; }
+      .oficial-card {
+        display:flex; align-items:center; gap:10px; margin:0 0 12px; padding:12px 14px;
+        border:1px solid color-mix(in srgb, var(--accent) 30%, var(--line));
+        border-radius:14px; background:var(--accent-soft);
+      }
+      .oficial-label {
+        font-size:9.5px; font-weight:700; letter-spacing:.08em; text-transform:uppercase;
+        color:var(--accent); border:1px solid color-mix(in srgb, var(--accent) 40%, var(--line));
+        border-radius:999px; padding:1px 7px; white-space:nowrap;
+      }
+      .oficial-card a { color:var(--ink); text-decoration:none; min-width:0; }
+      .oficial-card strong { display:block; font-size:14px; }
+      .oficial-card .host { display:block; color:var(--muted); font-size:11px; }
+      .oficial-open { margin-left:auto; color:var(--accent) !important; font-size:11.5px; font-weight:600; white-space:nowrap; }
+      .oficial-open:hover { text-decoration:underline; }
+      [hidden] { display: none !important; }
+      .sponsor {
+        margin:0 0 14px; padding:14px 16px; border:1px dashed var(--line-strong);
+        border-radius:14px; background:var(--surface);
+      }
+      .sponsor-head { display:flex; align-items:center; gap:8px; margin-bottom:6px; }
+      .sponsor-label {
+        font-size:9.5px; font-weight:700; letter-spacing:.08em; text-transform:uppercase;
+        color:var(--muted); border:1px solid var(--line); border-radius:999px; padding:1px 7px;
+      }
+      .sponsor-advertiser { font-size:10.5px; color:var(--muted); }
+      .sponsor h3 { margin:0 0 3px; font-size:14px; letter-spacing:-.01em; }
+      .sponsor p { margin:0 0 8px; color:var(--muted); font-size:12px; line-height:1.5; }
+      .sponsor-link { color:var(--accent); font-size:11.5px; font-weight:600; text-decoration:none; }
+      .sponsor-link:hover { text-decoration:underline; }
+      .footer-actions { display:flex; align-items:center; gap:10px; }
+      .footer-btn {
+        border:1px solid var(--line); border-radius:999px; padding:2px 8px;
+        background:var(--surface); color:var(--muted); font:inherit; font-size:10px; cursor:pointer;
+      }
+      .footer-btn[aria-pressed="true"] { color:var(--accent); border-color:var(--accent); }
+      .result {
+        padding:14px 12px; border:1px solid transparent; border-bottom-color:var(--line);
+        border-radius:14px; content-visibility: auto; contain-intrinsic-size: 110px;
+        scroll-margin-top:100px; transition:background 160ms ease, border-color 160ms ease, transform 160ms ease;
+      }
+      .result:hover {
+        background:var(--surface); border-color:var(--line);
+        transform:translateY(-1px);
+      }
+      .result:first-of-type { border-top-color:var(--line); }
+      .result .favicon {
+        width:16px; height:16px; border-radius:5px; flex:0 0 auto;
+        display:inline-flex; align-items:center; justify-content:center;
+        background:var(--accent-soft); color:var(--accent);
+        font-size:9px; font-weight:800; text-transform:uppercase;
+      }
+      .result mark {
+        background:color-mix(in srgb, var(--accent) 18%, transparent);
+        color:var(--ink); border-radius:3px; padding:0 1px;
+      }
       .sources { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 10px; }
       .source-chip { font-size:10.5px; color:var(--muted); border:1px solid var(--line); border-radius:999px; padding:2px 8px; background:var(--surface); }
+      .otros {
+        margin:18px 0 0; padding:12px 0 2px; border-top:1px solid var(--line);
+        color:var(--muted); font-size:10px; font-weight:700;
+        letter-spacing:.1em; text-transform:uppercase;
+      }
+      .overview {
+        margin:0 0 16px; padding:18px 20px;
+        border:1px solid color-mix(in srgb, var(--accent) 28%, var(--line));
+        border-radius:16px;
+        background:linear-gradient(135deg, color-mix(in srgb, var(--accent) 8%, var(--surface)), var(--surface) 70%);
+        box-shadow:var(--shadow);
+      }
+      .overview-head { display:flex; align-items:center; gap:8px; margin-bottom:8px; font-size:13px; }
+      .overview-head img { width:20px; height:20px; border-radius:6px; }
+      .overview-head strong { font-size:13px; letter-spacing:-.01em; }
+      .overview-badge {
+        margin-left:auto; color:var(--accent); font-size:9.5px; font-weight:700;
+        letter-spacing:.08em; text-transform:uppercase;
+        border:1px solid color-mix(in srgb, var(--accent) 30%, var(--line));
+        border-radius:999px; padding:1px 7px;
+      }
+      .overview-body { color:var(--ink); font-size:13.5px; line-height:1.6; white-space:pre-wrap; }
+      .overview-body .cite {
+        color:var(--accent); font-size:9px; font-weight:700; text-decoration:none;
+        vertical-align:super; margin:0 1px;
+      }
+      .overview-body .cite:hover { text-decoration:underline; }
+      .overview-body .cite + .cite { margin-left:2px; }
+      .overview-pending {
+        font-family:ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size:11.5px; color:var(--muted);
+      }
+      .overview-sources {
+        display:flex; flex-wrap:wrap; align-items:center; gap:6px;
+        margin-top:11px; font-size:10.5px; color:var(--muted);
+      }
+      .overview-source {
+        max-width:260px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+        color:var(--muted); text-decoration:none; border:1px solid var(--line);
+        border-radius:999px; padding:2px 8px; background:var(--bg);
+      }
+      .overview-source:hover { color:var(--ink); border-color:var(--line-strong); }
+      .overview-note { margin:9px 0 0; color:var(--muted); font-size:10.5px; }
+      .overview-acciones { display:flex; gap:6px; margin-top:10px; }
+      .overview-acciones .ia-accion { border:1px solid var(--line); border-radius:999px; padding:3px 9px; background:var(--surface); color:var(--muted); font:inherit; font-size:10.5px; cursor:pointer; }
+      .overview-acciones .ia-accion[aria-pressed="true"] { color:var(--accent); border-color:var(--accent); }
+      .overview-loading { margin:0; color:var(--muted); font-size:12.5px; display:flex; align-items:center; gap:8px; }
+      .overview-loading::before {
+        content:""; width:10px; height:10px; border-radius:50%;
+        border:2px solid var(--line-strong); border-top-color:var(--accent);
+        animation:spin 700ms linear infinite;
+      }
       .result .site { display:flex; align-items:center; gap:6px; color:var(--muted); font-size:11px; margin-bottom:3px; flex-wrap:wrap; }
       .result .site .dot { width:5px; height:5px; border-radius:50%; background:var(--accent); opacity:.7; }
       .result .site .pos { color:var(--accent); font-weight:700; }
       .result .site .sep { opacity:.5; }
+      .result .site .oficial {
+        color:var(--accent); border:1px solid color-mix(in srgb, var(--accent) 35%, var(--line));
+        border-radius:999px; padding:1px 6px; font-size:9px; font-weight:700;
+        letter-spacing:.06em; text-transform:uppercase;
+      }
       .result h2 { margin:0 0 3px; font-size:16px; line-height:1.3; letter-spacing:-.02em; }
       .result h2 a { color:var(--ink); text-decoration:none; }
       .result h2 a:hover { text-decoration:underline; text-underline-offset:2px; }
@@ -123,33 +360,417 @@
     </header>
 
     <main>
+      <div class="modos" role="tablist" aria-label="Modo de búsqueda">
+        <button id="modo-buscar" class="modo" role="tab" aria-selected="true" type="button">Buscar</button>
+        <button id="modo-ia" class="modo" role="tab" aria-selected="false" type="button">IA</button>
+      </div>
+      <div class="tabs" role="tablist" aria-label="Tipo de resultados">
+        <button class="tab" role="tab" aria-selected="true" type="button">Todo</button>
+        <button class="tab" role="tab" aria-selected="false" type="button" data-vertical="images" title="Imágenes">Imágenes</button>
+        <button class="tab" role="tab" aria-selected="false" type="button" data-vertical="videos" title="Vídeos">Vídeos</button>
+        <button class="tab" role="tab" aria-selected="false" type="button" data-vertical="news" title="Noticias">Noticias</button>
+      </div>
       <form id="search" role="search">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
           <circle cx="11" cy="11" r="7" /><path d="m20 20-3.2-3.2" />
         </svg>
         <input id="q" type="search" placeholder="Busca en JUXA Search" aria-label="Busca en JUXA Search" autocomplete="off" spellcheck="false" autofocus />
+        <button id="voz" class="icon-btn" type="button" hidden aria-label="Buscar por voz" title="Buscar por voz" aria-pressed="false">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6" />
+          </svg>
+        </button>
+        <button id="lens" class="icon-btn" type="button" aria-label="Buscar con una imagen" title="Buscar con una imagen">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="5" width="18" height="14" rx="2" /><circle cx="9" cy="10" r="1.6" /><path d="m21 16-5-5-6 6" />
+          </svg>
+        </button>
+        <input id="lens-file" type="file" accept="image/*" hidden />
         <button type="submit">Buscar</button>
       </form>
+      <p id="aviso-busqueda" class="aviso-busqueda" hidden aria-live="polite"></p>
 
       <div class="meta">
         <span id="resumen">Resultados de JUXA Search</span>
         <span id="contador"></span>
+        <button id="ubicacion" class="chip" type="button" aria-pressed="false">Cerca de mí</button>
       </div>
+      <div id="ia-layout" class="ia-layout" hidden>
+        <aside class="ia-sidebar" aria-label="Conversaciones IA">
+          <button id="ia-nueva" class="ia-nueva" type="button">+ Nueva conversación</button>
+          <input id="ia-buscar-conv" class="ia-buscar-conv" type="search" placeholder="Buscar conversaciones" aria-label="Buscar conversaciones" />
+          <div class="ia-side-title">Reciente</div>
+          <div id="ia-recientes" class="ia-recientes"></div>
+        </aside>
+        <section id="ia" class="ia-card" hidden aria-live="polite">
+          <div class="ia-head">
+            <img src="../../assets/barry-mark.svg" alt="" />
+            <strong>Barry IA</strong>
+            <span class="ia-badge">Modo IA</span>
+          </div>
+          <div id="ia-answer" class="ia-answer"></div>
+          <div class="ia-acciones">
+            <button id="ia-copiar" class="ia-accion" type="button" aria-label="Copiar respuesta">Copiar</button>
+            <button id="ia-like" class="ia-accion" type="button" aria-label="Me gusta" aria-pressed="false">Útil</button>
+            <button id="ia-dislike" class="ia-accion" type="button" aria-label="No me gusta" aria-pressed="false">No útil</button>
+          </div>
+          <div id="ia-sources" class="ia-sources"></div>
+          <div id="ia-siguientes" class="ia-siguientes"></div>
+          <button id="ia-pagina" class="ia-accion" type="button" hidden>Usar esta página como contexto</button>
+          <p class="ia-note">Respuesta generada con IA a partir de las fuentes. Puede contener errores; verifica los enlaces.</p>
+        </section>
+      </div>
+      <section id="instant" class="instant" hidden aria-live="polite">
+        <span class="instant-label">Respuesta instantánea</span>
+        <span id="instant-expresion" class="instant-expresion"></span>
+        <span id="instant-resultado" class="instant-resultado"></span>
+      </section>
+      <section id="oficial" class="oficial-card" hidden aria-label="Sitio oficial">
+        <span class="oficial-label">Sitio oficial</span>
+        <a id="oficial-link" href="#">
+          <strong id="oficial-title"></strong>
+          <span class="host" id="oficial-host"></span>
+        </a>
+        <a id="oficial-open" class="oficial-open" href="#">Abrir en Barry</a>
+      </section>
+      <section id="sponsor" class="sponsor" hidden aria-label="Anuncio patrocinado">
+        <div class="sponsor-head">
+          <span class="sponsor-label">Patrocinado</span>
+          <span id="sponsor-advertiser" class="sponsor-advertiser"></span>
+        </div>
+        <h3 id="sponsor-title"></h3>
+        <p id="sponsor-desc"></p>
+        <a id="sponsor-link" class="sponsor-link" href="#" target="_self" rel="noopener">Abrir</a>
+      </section>
       <div id="resultados" aria-live="polite"></div>
+      <section id="relacionadas" class="relacionadas" hidden aria-label="Búsquedas relacionadas">
+        <div class="relacionadas-title">Búsquedas relacionadas</div>
+        <div id="relacionadas-chips" class="relacionadas-chips"></div>
+      </section>
+      <button id="more" class="more" type="button" hidden>Cargar más resultados</button>
     </main>
 
     <footer>
       <span>Barry by JUXA · búsqueda propia</span>
-      <a href="#" id="ajustes-footer">Ajustes</a>
+      <span class="footer-actions">
+        <button id="ads-consent" class="footer-btn" type="button" aria-pressed="false">Anuncios: no</button>
+        <a href="#" id="ajustes-footer">Ajustes</a>
+      </span>
     </footer>
 
     <script>
-      const q = new URLSearchParams(location.search).get("q") || "";
+      const parametros = new URLSearchParams(location.search);
+      const q = parametros.get("q") || "";
       const input = document.getElementById("q");
       const form = document.getElementById("search");
       const resultados = document.getElementById("resultados");
       const resumen = document.getElementById("resumen");
       const contador = document.getElementById("contador");
+      const ubicacion = document.getElementById("ubicacion");
+      const sponsor = document.getElementById("sponsor");
+      const oficialCard = document.getElementById("oficial");
+      const modoBuscar = document.getElementById("modo-buscar");
+      const modoIA = document.getElementById("modo-ia");
+      const iaCard = document.getElementById("ia");
+      const iaAnswer = document.getElementById("ia-answer");
+      const iaSources = document.getElementById("ia-sources");
+      const iaSiguientes = document.getElementById("ia-siguientes");
+      const iaPagina = document.getElementById("ia-pagina");
+      const overviewCopiar = document.getElementById("overview-copiar");
+      const overviewAudio = document.getElementById("overview-audio");
+      const overviewLike = document.getElementById("overview-like");
+      const overviewDislike = document.getElementById("overview-dislike");
+      let ultimoOverview = "";
+      let contextoPagina = null;
+      const iaLayout = document.getElementById("ia-layout");
+      const iaNueva = document.getElementById("ia-nueva");
+      const iaBuscarConv = document.getElementById("ia-buscar-conv");
+      const iaRecientes = document.getElementById("ia-recientes");
+      const iaCopiar = document.getElementById("ia-copiar");
+      const iaLike = document.getElementById("ia-like");
+      const iaDislike = document.getElementById("ia-dislike");
+      const mas = document.getElementById("more");
+      const instant = document.getElementById("instant");
+      const instantExpresion = document.getElementById("instant-expresion");
+      const instantResultado = document.getElementById("instant-resultado");
+      const relacionadas = document.getElementById("relacionadas");
+      const relacionadasChips = document.getElementById("relacionadas-chips");
+      let conversacionId = null;
+      let ultimaRespuestaIA = "";
+      let historialConversaciones = cargarHistorialIA();
+      let modo = "buscar";
+      let conversacion = [];
+      let ultimaConsulta = "";
+      let resultadosActuales = [];
+      let vertical = "web";
+      const adsConsent = document.getElementById("ads-consent");
+      let generacion = 0;
+      let cuenta = null;
+      let adActual = null;
+
+      /* ---------------------------------------------------------------------- */
+      /* Aviso honesto (voz/lens)                                                */
+      /* ---------------------------------------------------------------------- */
+      const avisoBusqueda = document.getElementById("aviso-busqueda");
+      function mostrarAviso(texto) {
+        if (!avisoBusqueda) return;
+        avisoBusqueda.textContent = texto || "";
+        avisoBusqueda.hidden = !texto;
+      }
+
+      /* ---------------------------------------------------------------------- */
+      /* Búsqueda por voz (Web Speech API; si no está, no hay botón)             */
+      /* ---------------------------------------------------------------------- */
+      const vozBtn = document.getElementById("voz");
+      const ReconocimientoVoz = window.SpeechRecognition || window.webkitSpeechRecognition;
+      let reconocimientoVoz = null;
+      let escuchando = false;
+
+      function vozNoDisponible(motivo) {
+        escuchando = false;
+        reconocimientoVoz = null;
+        vozBtn?.remove();
+        if (motivo) mostrarAviso(motivo);
+      }
+
+      function iniciarVoz() {
+        if (!vozBtn || typeof ReconocimientoVoz !== "function") return;
+        if (escuchando) {
+          try { reconocimientoVoz?.stop(); } catch { /* sin sesión activa */ }
+          return;
+        }
+        try {
+          reconocimientoVoz = new ReconocimientoVoz();
+        } catch {
+          vozNoDisponible("Búsqueda por voz no disponible en este equipo; se ocultó el botón.");
+          return;
+        }
+        reconocimientoVoz.lang = String(navigator.language || "es-MX").toLowerCase().startsWith("es")
+          ? navigator.language
+          : "es-MX";
+        reconocimientoVoz.interimResults = false;
+        reconocimientoVoz.maxAlternatives = 1;
+        reconocimientoVoz.continuous = false;
+        reconocimientoVoz.onstart = () => {
+          escuchando = true;
+          vozBtn.setAttribute("aria-pressed", "true");
+          vozBtn.setAttribute("aria-label", "Detener micrófono");
+          vozBtn.title = "Escuchando… pulsa para detener";
+          mostrarAviso("Escuchando… habla ahora.");
+        };
+        reconocimientoVoz.onresult = (event) => {
+          const texto = String(event.results?.[0]?.[0]?.transcript || "").trim();
+          if (!texto) return;
+          escuchando = false;
+          vozBtn.setAttribute("aria-pressed", "false");
+          input.value = texto;
+          mostrarAviso(`Búsqueda por voz: «${texto}».`);
+          try {
+            form.requestSubmit();
+          } catch {
+            location.href = `./search.html?q=${encodeURIComponent(texto)}`;
+          }
+        };
+        reconocimientoVoz.onerror = (event) => {
+          const codigo = event?.error || "error";
+          if (["not-allowed", "service-not-allowed", "audio-capture", "network"].includes(codigo)) {
+            vozNoDisponible("Micrófono no disponible en esta app; se ocultó la búsqueda por voz.");
+          } else if (codigo !== "aborted") {
+            mostrarAviso("No se pudo completar la búsqueda por voz. Intenta de nuevo.");
+          }
+        };
+        reconocimientoVoz.onend = () => {
+          escuchando = false;
+          if (!vozBtn.isConnected) return;
+          vozBtn.setAttribute("aria-pressed", "false");
+          vozBtn.setAttribute("aria-label", "Buscar por voz");
+          vozBtn.title = "Buscar por voz";
+        };
+        try {
+          reconocimientoVoz.start();
+        } catch {
+          vozNoDisponible("Búsqueda por voz no disponible en este equipo; se ocultó el botón.");
+        }
+      }
+
+      if (vozBtn) {
+        if (typeof ReconocimientoVoz === "function") {
+          vozBtn.hidden = false;
+          vozBtn.addEventListener("click", iniciarVoz);
+        } else {
+          vozBtn.remove();
+        }
+      }
+
+      /* ---------------------------------------------------------------------- */
+      /* Lens: nombre/tipo como consulta; análisis visual pendiente              */
+      /* ---------------------------------------------------------------------- */
+      const lensBtn = document.getElementById("lens");
+      const lensFile = document.getElementById("lens-file");
+      lensBtn?.addEventListener("click", () => lensFile?.click());
+      lensFile?.addEventListener("change", () => {
+        const archivo = lensFile.files?.[0] || null;
+        lensFile.value = "";
+        if (!archivo) return;
+        if (!String(archivo.type || "").startsWith("image/")) {
+          mostrarAviso("Lens: selecciona un archivo de imagen (JPG, PNG, WEBP…).");
+          return;
+        }
+        const nombre = String(archivo.name || "")
+          .replace(/\.[^.]+$/, "")
+          .replace(/[_-]+/g, " ")
+          .replace(/\s+/g, " ")
+          .trim();
+        const generico = !nombre || /^(img|image|imagen|photo|foto|screenshot|captura)[\s\d]*$/i.test(nombre);
+        const tipo = archivo.type || "imagen";
+        const consulta = generico ? `imagen ${tipo.replace("image/", "")}` : nombre;
+        mostrarAviso(
+          `Lens: ${archivo.name} (${tipo}). El análisis visual es [PENDIENTE: verificación]; ` +
+            "se busca por nombre y tipo, sin subir la imagen.",
+        );
+        input.value = consulta;
+        document.title = `${consulta} — JUXA Search`;
+        try {
+          history.replaceState(null, "", `./search.html?q=${encodeURIComponent(consulta)}&lens=1`);
+        } catch { /* file:// sin history */ }
+        void buscar(consulta);
+      });
+
+      async function cargarCuenta() {
+        try { cuenta = await window.barryStart?.cuenta?.(); } catch { cuenta = null; }
+      }
+      function consentimientoAds() {
+        try { return localStorage.getItem("barry-ads-consent") === "yes"; } catch { return false; }
+      }
+      function pintarConsentimiento() {
+        if (!adsConsent) return;
+        const activo = consentimientoAds();
+        adsConsent.setAttribute("aria-pressed", activo ? "true" : "false");
+        adsConsent.textContent = activo ? "Anuncios: sí" : "Anuncios: no";
+      }
+      function pintarOficial(o) {
+        if (!oficialCard) return;
+        if (!o?.url) { oficialCard.hidden = true; return; }
+        oficialCard.hidden = false;
+        document.getElementById("oficial-title").textContent = o.titulo || "Sitio oficial";
+        document.getElementById("oficial-host").textContent = o.host || o.url;
+        const url = urlSegura(o.url);
+        if (!url) { oficialCard.hidden = true; return; }
+        const enlace = document.getElementById("oficial-link");
+        enlace.href = url;
+        enlace.target = "_self";
+        enlace.rel = "noopener";
+        const abrir = document.getElementById("oficial-open");
+        abrir.href = url;
+        abrir.target = "_self";
+        abrir.rel = "noopener";
+      }
+      overviewAudio?.addEventListener("click", () => {
+        if (!("speechSynthesis" in window)) { overviewAudio.hidden = true; return; }
+        if (window.speechSynthesis.speaking) {
+          window.speechSynthesis.cancel();
+          overviewAudio.setAttribute("aria-pressed", "false");
+          overviewAudio.textContent = "Escuchar";
+          return;
+        }
+        if (!ultimoOverview) return;
+        const utter = new SpeechSynthesisUtterance(ultimoOverview);
+        utter.lang = "es-MX";
+        utter.onend = () => {
+          overviewAudio.setAttribute("aria-pressed", "false");
+          overviewAudio.textContent = "Escuchar";
+        };
+        window.speechSynthesis.speak(utter);
+        overviewAudio.setAttribute("aria-pressed", "true");
+        overviewAudio.textContent = "Detener";
+      });
+      overviewCopiar?.addEventListener("click", async () => {
+        try { await navigator.clipboard.writeText(ultimoOverview); overviewCopiar.textContent = "Copiado"; setTimeout(() => { overviewCopiar.textContent = "Copiar"; }, 1200); } catch { /* sin clipboard */ }
+      });
+      overviewLike?.addEventListener("click", () => {
+        const activo = overviewLike.getAttribute("aria-pressed") !== "true";
+        overviewLike.setAttribute("aria-pressed", activo ? "true" : "false");
+        overviewDislike?.setAttribute("aria-pressed", "false");
+      });
+      overviewDislike?.addEventListener("click", () => {
+        const activo = overviewDislike.getAttribute("aria-pressed") !== "true";
+        overviewDislike.setAttribute("aria-pressed", activo ? "true" : "false");
+        overviewLike?.setAttribute("aria-pressed", "false");
+      });
+      // Identificador estable de sesión para ADS (sin PII); el servidor lo
+      // hashea con HMAC. No se comparte entre perfiles.
+      function idSesionAds() {
+        try {
+          let id = localStorage.getItem("barry-session-id");
+          if (!id) {
+            id = (crypto.randomUUID?.() || `s_${Date.now()}_${Math.random().toString(16).slice(2)}`);
+            localStorage.setItem("barry-session-id", id);
+          }
+          return id;
+        } catch {
+          return undefined;
+        }
+      }
+      function eventoAd(tipo, ad) {
+        if (!ad) return;
+        void window.barryStart?.adEvent?.({
+          type: tipo,
+          adId: ad.adId,
+          campaignId: ad.campaignId,
+          trackingToken: ad.trackingToken,
+          sessionId: idSesionAds(),
+        });
+      }
+      let vistoAd = null;
+      function observarVisto(ad, nodo) {
+        if (!nodo || !("IntersectionObserver" in window)) return;
+        vistoAd = ad;
+        const obs = new IntersectionObserver(
+          (entradas) => {
+            const visible = entradas.some((e) => e.isIntersecting && e.intersectionRatio >= 0.5);
+            if (!visible || vistoAd !== ad) return;
+            obs.disconnect();
+            eventoAd("ad_viewable", ad);
+          },
+          { threshold: [0.5] },
+        );
+        obs.observe(nodo);
+      }
+      function ocultarAd() {
+        adActual = null;
+        vistoAd = null;
+        if (sponsor) sponsor.hidden = true;
+      }
+      async function cargarAd(consulta, miGeneracion) {
+        ocultarAd();
+        if (!window.barryStart?.webAds) return;
+        if ((cuenta?.plan || "free") !== "free") return;
+        if (!consentimientoAds()) return;
+        const ad = await window.barryStart.webAds({
+          query: consulta,
+          consent: true,
+          sessionId: idSesionAds(),
+        });
+        if (miGeneracion !== generacion || !ad?.ok) return;
+        adActual = ad;
+        sponsor.hidden = false;
+        document.getElementById("sponsor-advertiser").textContent = ad.advertiser || "";
+        document.getElementById("sponsor-title").textContent = ad.creative.title;
+        document.getElementById("sponsor-desc").textContent = ad.creative.description;
+        const enlace = document.getElementById("sponsor-link");
+        enlace.href = ad.creative.url;
+        enlace.onclick = () => eventoAd("ad_click", ad);
+        eventoAd("ad_impression", ad);
+        observarVisto(ad, sponsor);
+      }
+      adsConsent?.addEventListener("click", () => {
+        const nuevo = !consentimientoAds();
+        try { localStorage.setItem("barry-ads-consent", nuevo ? "yes" : "no"); } catch { /* sin storage */ }
+        pintarConsentimiento();
+        if (nuevo && q) void cargarAd(q, generacion);
+        else ocultarAd();
+      });
+      pintarConsentimiento();
 
       input.value = q;
       document.title = q ? `${q} — JUXA Search` : "JUXA Search — Barry";
@@ -191,6 +812,17 @@
         }
       }
 
+      function limpiarExtracto(valor) {
+        return String(valor || "")
+          .replace(/```[\s\S]*?```/g, " ")
+          .replace(/^#{1,6}\s+/gm, "")
+          .replace(/\*\*([^*]+)\*\*/g, "$1")
+          .replace(/[*_`>#]/g, "")
+          .replace(/\s+/g, " ")
+          .trim()
+          .slice(0, 320);
+      }
+
       function pintar(items, consulta, intencion) {
         resultados.textContent = "";
         if (!items.length) {
@@ -216,17 +848,31 @@
           }
           resultados.appendChild(fila);
         }
+        let validos = 0;
+        let otrosMarcado = false;
+        const hayOficial = items.some((item) => item.oficial === true);
         for (const item of items) {
           const url = urlSegura(item.url);
           if (!url) continue;
+          validos += 1;
+          if (hayOficial && !item.oficial && !otrosMarcado) {
+            const otros = document.createElement("div");
+            otros.className = "otros";
+            otros.textContent = "Otros resultados";
+            resultados.appendChild(otros);
+            otrosMarcado = true;
+          }
           const article = document.createElement("article");
           article.className = "result";
+          if (validos <= 6) article.id = `resultado-${validos}`;
 
           const site = document.createElement("div");
           site.className = "site";
-          const dot = document.createElement("span");
-          dot.className = "dot";
-          site.appendChild(dot);
+          const favicon = document.createElement("span");
+          favicon.className = "favicon";
+          favicon.setAttribute("aria-hidden", "true");
+          favicon.textContent = String(item.sitio || hostDe(url)).replace(/^www\./, "").charAt(0);
+          site.appendChild(favicon);
           const pos = document.createElement("span");
           pos.className = "pos";
           pos.textContent = `#${item.posicion || "—"}`;
@@ -246,15 +892,21 @@
             site.appendChild(sep);
             site.appendChild(document.createTextNode(`autoridad ${item.autoridad}`));
           }
+          if (item.oficial) {
+            const sello = document.createElement("span");
+            sello.className = "oficial";
+            sello.textContent = "Oficial";
+            site.appendChild(sello);
+          }
 
           const h2 = document.createElement("h2");
           const enlace = document.createElement("a");
           enlace.href = url;
-          enlace.textContent = item.titulo || url;
+          enlace.appendChild(resaltar(item.titulo || url, consulta));
           h2.appendChild(enlace);
 
           const p = document.createElement("p");
-          p.textContent = item.extracto || item.resumen || "";
+          p.appendChild(resaltar(limpiarExtracto(item.extracto || item.resumen || ""), consulta));
 
           const dir = document.createElement("span");
           dir.className = "url";
@@ -270,12 +922,546 @@
         }
       }
 
-      async function buscar(texto) {
+      function resaltar(texto, consulta) {
+        const limpio = String(texto || "");
+        const tokens = String(consulta || "").toLowerCase().split(/\s+/).filter((t) => t.length >= 3);
+        if (!tokens.length || !limpio) return document.createTextNode(limpio);
+        const fragmento = document.createDocumentFragment();
+        const patron = new RegExp(`(${tokens.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`, "gi");
+        let ultimo = 0;
+        let m;
+        while ((m = patron.exec(limpio)) !== null) {
+          if (m.index > ultimo) fragmento.appendChild(document.createTextNode(limpio.slice(ultimo, m.index)));
+          const marca = document.createElement("mark");
+          marca.textContent = m[0];
+          fragmento.appendChild(marca);
+          ultimo = m.index + m[0].length;
+          if (m[0].length === 0) patron.lastIndex += 1;
+        }
+        if (ultimo < limpio.length) fragmento.appendChild(document.createTextNode(limpio.slice(ultimo)));
+        return fragmento;
+      }
+
+      function hostDe(url) {
+        try {
+          return new URL(url).hostname.replace(/^www\./, "");
+        } catch {
+          return "fuente";
+        }
+      }
+
+      function fuentesParaTarjeta(items) {
+        const salida = [];
+        for (const item of items) {
+          const url = urlSegura(item.url);
+          if (!url) continue;
+          const host = item.sitio || hostDe(url);
+          salida.push({
+            titulo: item.titulo || url,
+            host: host || "fuente",
+            posicion: salida.length + 1,
+          });
+          if (salida.length >= 6) break;
+        }
+        return salida;
+      }
+
+      function pintarTextoConCitas(contenedor, texto, fuentes) {
+        const total = fuentes.length;
+        const regex = /\[(\d+)\]/g;
+        let ultimo = 0;
+        let match;
+        while ((match = regex.exec(texto)) !== null) {
+          if (match.index > ultimo) {
+            contenedor.appendChild(document.createTextNode(texto.slice(ultimo, match.index)));
+          }
+          const numero = Number(match[1]);
+          if (numero >= 1 && numero <= total) {
+            const posicion =
+              Number.isInteger(fuentes[numero - 1]?.posicion) &&
+              fuentes[numero - 1].posicion > 0
+                ? fuentes[numero - 1].posicion
+                : numero;
+            const enlace = document.createElement("a");
+            enlace.className = "cite";
+            enlace.href = `#resultado-${posicion}`;
+            enlace.textContent = String(numero);
+            enlace.setAttribute("aria-label", `Fuente ${numero}`);
+            contenedor.appendChild(enlace);
+          } else {
+            contenedor.appendChild(document.createTextNode(match[0]));
+          }
+          ultimo = match.index + match[0].length;
+        }
+        if (ultimo < texto.length) {
+          contenedor.appendChild(document.createTextNode(texto.slice(ultimo)));
+        }
+      }
+
+      function crearTarjetaOverview() {
+        const card = document.createElement("section");
+        card.className = "overview";
+        card.id = "overview";
+        card.setAttribute("aria-busy", "true");
+
+        const head = document.createElement("div");
+        head.className = "overview-head";
+        const marca = document.createElement("img");
+        marca.src = "../../assets/barry-mark.svg";
+        marca.alt = "";
+        const titulo = document.createElement("strong");
+        titulo.textContent = "Respuesta de Barry";
+        const badge = document.createElement("span");
+        badge.className = "overview-badge";
+        badge.textContent = "JUXA IA";
+        head.append(marca, titulo, badge);
+
+        const cargando = document.createElement("p");
+        cargando.className = "overview-loading";
+        cargando.textContent = "Barry está leyendo las fuentes…";
+        card.append(head, cargando);
+        return card;
+      }
+
+      async function cargarOverview(consulta, items, miGeneracion) {
+        if (!window.barryStart?.webOverview || !items.length) return;
+        if (miGeneracion !== generacion) return;
+        const fuentes = fuentesParaTarjeta(items);
+        if (!fuentes.length) return;
+
+        const card = crearTarjetaOverview();
+        resultados.prepend(card);
+        const respuesta = await window.barryStart.webOverview({
+          query: consulta,
+          resultados: items,
+        });
+        if (miGeneracion !== generacion || !card.isConnected) return;
+        if (
+          !respuesta?.ok ||
+          typeof respuesta.overview !== "string" ||
+          !respuesta.overview.trim()
+        ) {
+          card.remove();
+          return;
+        }
+
+        card.setAttribute("aria-busy", "false");
+        card.querySelector(".overview-loading")?.remove();
+        ultimoOverview = respuesta.overview;
+        const fuentesRespuesta =
+          Array.isArray(respuesta.fuentes) && respuesta.fuentes.length
+            ? respuesta.fuentes.map((fuente, indice) => ({
+                titulo: fuente?.titulo || fuente?.url || "Fuente",
+                url: fuente?.url || "",
+                host: hostDe(fuente?.url),
+                posicion:
+                  Number.isInteger(fuente?.posicion) && fuente.posicion > 0
+                    ? fuente.posicion
+                    : indice + 1,
+              }))
+            : fuentes;
+        const cuerpo = document.createElement("div");
+        cuerpo.className = "overview-body";
+        if (respuesta.pendiente === true) {
+          cuerpo.classList.add("overview-pending");
+          cuerpo.textContent = "[PENDIENTE: verificación]";
+        } else {
+          pintarTextoConCitas(cuerpo, respuesta.overview, fuentesRespuesta);
+        }
+
+        const fila = document.createElement("div");
+        fila.className = "overview-sources";
+        const etiqueta = document.createElement("span");
+        etiqueta.textContent = "Fuentes";
+        fila.appendChild(etiqueta);
+        fuentesRespuesta.forEach((fuente, indice) => {
+          const enlace = document.createElement("a");
+          enlace.className = "overview-source";
+          enlace.href = `#resultado-${fuente.posicion ?? indice + 1}`;
+          enlace.textContent = `${indice + 1} · ${fuente.host}`;
+          enlace.title = fuente.titulo;
+          fila.appendChild(enlace);
+        });
+
+        const nota = document.createElement("p");
+        nota.className = "overview-note";
+        nota.textContent =
+          respuesta.pendiente === true
+            ? "No hay una respuesta verificable con las fuentes disponibles."
+            : "Generado con IA a partir de las fuentes. Puede contener errores; verifica los enlaces.";
+
+        const acciones = document.createElement("div");
+        acciones.className = "overview-acciones";
+        const copiar = document.createElement("button");
+        copiar.type = "button";
+        copiar.className = "ia-accion";
+        copiar.textContent = "Copiar";
+        copiar.addEventListener("click", async () => {
+          try { await navigator.clipboard.writeText(respuesta.overview); copiar.textContent = "Copiado"; setTimeout(() => { copiar.textContent = "Copiar"; }, 1200); } catch { /* sin clipboard */ }
+        });
+        const util = document.createElement("button");
+        util.type = "button";
+        util.className = "ia-accion";
+        util.textContent = "Útil";
+        util.setAttribute("aria-pressed", "false");
+        const noUtil = document.createElement("button");
+        noUtil.type = "button";
+        noUtil.className = "ia-accion";
+        noUtil.textContent = "No útil";
+        noUtil.setAttribute("aria-pressed", "false");
+        util.addEventListener("click", () => {
+          const activo = util.getAttribute("aria-pressed") !== "true";
+          util.setAttribute("aria-pressed", activo ? "true" : "false");
+          noUtil.setAttribute("aria-pressed", "false");
+        });
+        noUtil.addEventListener("click", () => {
+          const activo = noUtil.getAttribute("aria-pressed") !== "true";
+          noUtil.setAttribute("aria-pressed", activo ? "true" : "false");
+          util.setAttribute("aria-pressed", "false");
+        });
+        const escuchar = document.createElement("button");
+        escuchar.type = "button";
+        escuchar.className = "ia-accion";
+        escuchar.textContent = "Escuchar";
+        if (!("speechSynthesis" in window)) escuchar.hidden = true;
+        escuchar.addEventListener("click", () => {
+          if (window.speechSynthesis.speaking) {
+            window.speechSynthesis.cancel();
+            escuchar.textContent = "Escuchar";
+            return;
+          }
+          const utter = new SpeechSynthesisUtterance(respuesta.overview);
+          utter.lang = "es-MX";
+          utter.onend = () => { escuchar.textContent = "Escuchar"; };
+          window.speechSynthesis.speak(utter);
+          escuchar.textContent = "Detener";
+        });
+        acciones.append(copiar, util, noUtil, escuchar);
+        card.append(cuerpo, acciones, fila, nota);
+      }
+
+      function esConsultaPregunta(consulta, intencion) {
+        const q = String(consulta || "").trim().toLowerCase();
+        if (!q) return false;
+        if (intencion === "navegacional") return false;
+        if (/\?/.test(q)) return true;
+        return /^(qu[eé]|c[oó]mo|cu[aá]l|cu[aá]ndo|d[oó]nde|qui[eé]n|por qu[eé]|para qu[eé]|sirve|significa|funciona|es |son |puedo |debo |cu[aá]nto)/.test(q);
+      }
+
+      function setModo(nuevo) {
+        modo = nuevo;
+        if (modoBuscar) modoBuscar.setAttribute("aria-selected", nuevo === "buscar" ? "true" : "false");
+        if (modoIA) modoIA.setAttribute("aria-selected", nuevo === "ia" ? "true" : "false");
+        if (iaLayout) iaLayout.hidden = nuevo !== "ia";
+        if (nuevo === "buscar" && iaCard) iaCard.hidden = true;
+      }
+      modoBuscar?.addEventListener("click", () => setModo("buscar"));
+      modoIA?.addEventListener("click", () => setModo("ia"));
+
+      function cargarHistorialIA() {
+        try {
+          const raw = JSON.parse(localStorage.getItem("barry-ia-conv") || "[]");
+          return Array.isArray(raw) ? raw : [];
+        } catch { return []; }
+      }
+      function guardarHistorialIA() {
+        try { localStorage.setItem("barry-ia-conv", JSON.stringify(historialConversaciones.slice(0, 20))); } catch { /* sin storage */ }
+      }
+      function pintarRecientes(filtro = "") {
+        if (!iaRecientes) return;
+        iaRecientes.textContent = "";
+        const f = filtro.toLowerCase();
+        for (const c of historialConversaciones) {
+          if (f && !String(c.title || "").toLowerCase().includes(f)) continue;
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "ia-reciente";
+          b.textContent = c.title || "Conversación";
+          b.title = c.title || "";
+          b.addEventListener("click", () => cargarConversacionIA(c.id));
+          iaRecientes.appendChild(b);
+        }
+      }
+      function nuevaConversacionIA() {
+        conversacionId = null;
+        conversacion = [];
+        ultimaRespuestaIA = "";
+        if (iaCard) iaCard.hidden = true;
+        if (iaAnswer) iaAnswer.textContent = "";
+        if (iaSources) iaSources.textContent = "";
+        if (iaSiguientes) iaSiguientes.textContent = "";
+        setModo("ia");
+        pintarOficial(null);
+        ocultarAd();
+      }
+      function guardarConversacionIA(consulta, answer) {
+        if (!conversacionId) conversacionId = (globalThis.crypto?.randomUUID?.() || `conv_${Date.now()}`);
+        const titulo = String(consulta || "Conversación").slice(0, 60);
+        const entrada = { id: conversacionId, title: titulo, updatedAt: Date.now(), messages: conversacion.slice(-8) };
+        const idx = historialConversaciones.findIndex((c) => c.id === conversacionId);
+        if (idx >= 0) historialConversaciones[idx] = entrada;
+        else historialConversaciones.unshift(entrada);
+        guardarHistorialIA();
+        pintarRecientes(iaBuscarConv?.value || "");
+      }
+      function cargarConversacionIA(id) {
+        const c = historialConversaciones.find((x) => x.id === id);
+        if (!c) return;
+        conversacionId = c.id;
+        conversacion = Array.isArray(c.messages) ? c.messages : [];
+        setModo("ia");
+        const ultima = [...conversacion].reverse().find((m) => m.role === "assistant");
+        if (ultima) {
+          const resultado = { answer: ultima.content, fuentes: [], siguientes: [], pendiente: false };
+          pintarIA(resultado);
+          ultimaRespuestaIA = ultima.content;
+        }
+      }
+      if (iaPagina) {
+        iaPagina.hidden = !window.barryStart?.pageContext;
+        iaPagina.addEventListener("click", async () => {
+          const ctx = await window.barryStart.pageContext();
+          if (!ctx?.text) { iaPagina.textContent = "No hay texto legible en esta página"; return; }
+          contextoPagina = ctx;
+          iaPagina.textContent = `Contexto: ${ctx.title || ctx.url}`;
+          iaPagina.setAttribute("aria-pressed", "true");
+        });
+      }
+      iaNueva?.addEventListener("click", nuevaConversacionIA);
+      iaBuscarConv?.addEventListener("input", () => pintarRecientes(iaBuscarConv.value));
+      iaCopiar?.addEventListener("click", async () => {
+        try { await navigator.clipboard.writeText(ultimaRespuestaIA); iaCopiar.textContent = "Copiado"; setTimeout(() => { iaCopiar.textContent = "Copiar"; }, 1200); } catch { /* sin clipboard */ }
+      });
+      iaLike?.addEventListener("click", () => {
+        const activo = iaLike.getAttribute("aria-pressed") !== "true";
+        iaLike.setAttribute("aria-pressed", activo ? "true" : "false");
+        iaDislike?.setAttribute("aria-pressed", "false");
+      });
+      iaDislike?.addEventListener("click", () => {
+        const activo = iaDislike.getAttribute("aria-pressed") !== "true";
+        iaDislike.setAttribute("aria-pressed", activo ? "true" : "false");
+        iaLike?.setAttribute("aria-pressed", "false");
+      });
+      pintarRecientes();
+
+      function pintarIA(resultado) {
+        if (!iaCard || !iaAnswer) return;
+        iaCard.hidden = false;
+        iaAnswer.textContent = "";
+        if (resultado.pendiente) {
+          iaAnswer.classList.add("overview-pending");
+          iaAnswer.textContent = "[PENDIENTE: verificación]";
+        } else {
+          iaAnswer.classList.remove("overview-pending");
+          const fuentesIA = Array.isArray(resultado.fuentes) && resultado.fuentes.length
+            ? resultado.fuentes
+            : fuentesParaTarjeta([]);
+          pintarTextoConCitas(iaAnswer, resultado.answer || "", fuentesIA);
+        }
+        if (iaSources) {
+          iaSources.textContent = "";
+          for (const [i, f] of (resultado.fuentes || []).entries()) {
+            const a = document.createElement("a");
+            a.className = "ia-source";
+            a.href = urlSegura(f.url) || "#";
+            a.target = "_self";
+            a.rel = "noopener";
+            const titulo = document.createElement("span");
+            titulo.className = "ia-source-title";
+            titulo.textContent = `${i + 1} · ${f.titulo || f.url}`;
+            const host = document.createElement("span");
+            host.className = "ia-source-host";
+            try { host.textContent = new URL(f.url).hostname.replace(/^www\./, ""); } catch { host.textContent = f.url; }
+            a.append(titulo, host);
+            iaSources.appendChild(a);
+          }
+        }
+        if (iaSiguientes) {
+          iaSiguientes.textContent = "";
+          for (const pregunta of resultado.siguientes || []) {
+            const b = document.createElement("button");
+            b.type = "button";
+            b.className = "ia-siguiente";
+            b.textContent = pregunta;
+            b.addEventListener("click", () => {
+              const q2 = document.getElementById("q");
+              if (q2) q2.value = pregunta;
+              void buscarIA(pregunta);
+            });
+            iaSiguientes.appendChild(b);
+          }
+        }
+      }
+
+      mas?.addEventListener("click", () => {
+        if (!ultimaConsulta || mas.disabled) return;
+        mas.disabled = true;
+        mas.textContent = "Cargando…";
+        void buscar(ultimaConsulta, 20).finally(() => {
+          mas.disabled = false;
+          mas.textContent = "Cargar más resultados";
+        });
+      });
+      if (mas && "IntersectionObserver" in window) {
+        const observador = new IntersectionObserver((entradas) => {
+          if (entradas.some((e) => e.isIntersecting) && !mas.hidden && !mas.disabled) {
+            mas.click();
+          }
+        }, { rootMargin: "240px" });
+        observador.observe(mas);
+      }
+
+      function calcularExpresion(texto) {
+        const limpio = String(texto || "")
+          .toLowerCase()
+          .replace(/calculadora|cu[aá]nto es|resultado de/g, "")
+          .replace(/[×x]/g, "*")
+          .replace(/÷/g, "/")
+          .replace(/[,\s]/g, "");
+        if (!/^[-+*/().0-9]+$/.test(limpio) || !/[0-9]/.test(limpio) || !/[-+*/]/.test(limpio)) return null;
+        try {
+          const valor = Function(`"use strict";return (${limpio});`)();
+          return Number.isFinite(valor) ? valor : null;
+        } catch { return null; }
+      }
+
+      const UNIDADES = {
+        km: { grupo: "longitud", factor: 1000 }, m: { grupo: "longitud", factor: 1 },
+        cm: { grupo: "longitud", factor: 0.01 }, mi: { grupo: "longitud", factor: 1609.344 },
+        milla: { grupo: "longitud", factor: 1609.344 }, millas: { grupo: "longitud", factor: 1609.344 },
+        ft: { grupo: "longitud", factor: 0.3048 }, pie: { grupo: "longitud", factor: 0.3048 },
+        pies: { grupo: "longitud", factor: 0.3048 }, in: { grupo: "longitud", factor: 0.0254 },
+        pulgada: { grupo: "longitud", factor: 0.0254 }, pulgadas: { grupo: "longitud", factor: 0.0254 },
+        kg: { grupo: "masa", factor: 1000 }, g: { grupo: "masa", factor: 1 },
+        lb: { grupo: "masa", factor: 453.59237 }, libra: { grupo: "masa", factor: 453.59237 },
+        libras: { grupo: "masa", factor: 453.59237 }, oz: { grupo: "masa", factor: 28.3495 },
+        onza: { grupo: "masa", factor: 28.3495 }, onzas: { grupo: "masa", factor: 28.3495 },
+        l: { grupo: "volumen", factor: 1 }, litro: { grupo: "volumen", factor: 1 },
+        litros: { grupo: "volumen", factor: 1 }, ml: { grupo: "volumen", factor: 0.001 },
+        gal: { grupo: "volumen", factor: 3.78541 }, galon: { grupo: "volumen", factor: 3.78541 },
+      };
+
+      function convertirUnidades(texto) {
+        const m = String(texto || "").toLowerCase().match(/(-?\d+(?:[.,]\d+)?)\s*([a-záéíóúñ]+)\s*(?:a|en|to)\s*([a-záéíóúñ]+)/);
+        if (!m) return null;
+        const cantidad = Number(m[1].replace(",", "."));
+        const origen = UNIDADES[m[2]];
+        const destino = UNIDADES[m[3]];
+        if (!origen || !destino || origen.grupo !== destino.grupo) return null;
+        const valor = (cantidad * origen.factor) / destino.factor;
+        return { expresion: `${cantidad} ${m[2]}`, resultado: `${Number(valor.toFixed(4))} ${m[3]}` };
+      }
+
+      function pintarInstant(consulta) {
+        if (!instant) return;
+        const conversion = convertirUnidades(consulta);
+        if (conversion) {
+          instant.hidden = false;
+          instantExpresion.textContent = conversion.expresion;
+          instantResultado.textContent = conversion.resultado;
+          return;
+        }
+        const calculo = calcularExpresion(consulta);
+        if (calculo !== null) {
+          instant.hidden = false;
+          instantExpresion.textContent = consulta.trim();
+          instantResultado.textContent = String(calculo);
+          return;
+        }
+        instant.hidden = true;
+      }
+
+      function pintarRelacionadas(consulta, delMotor) {
+        if (!relacionadas || !relacionadasChips) return;
+        const q = String(consulta || "").trim();
+        if (q.length < 3) { relacionadas.hidden = true; return; }
+        const delBackend = Array.isArray(delMotor)
+          ? delMotor.map((x) => (typeof x === "string" ? x : x?.titulo || x?.query || "")).filter(Boolean)
+          : [];
+        const variantes = delBackend.length
+          ? delBackend
+          : [`qué es ${q}`, `${q} precio`, `${q} vs alternativas`, `cómo funciona ${q}`, `${q} 2026`];
+        relacionadasChips.textContent = "";
+        for (const v of variantes) {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "relacionada";
+          b.textContent = v;
+          b.addEventListener("click", () => {
+            const input = document.getElementById("q");
+            if (input) input.value = v;
+            void buscar(v);
+          });
+          relacionadasChips.appendChild(b);
+        }
+        relacionadas.hidden = false;
+      }
+
+      window.barryStart?.onAIToken?.((delta) => {
+        if (!iaCard || iaCard.hidden || typeof delta !== "string") return;
+        iaAnswer.classList.remove("overview-pending");
+        iaAnswer.textContent += delta;
+      });
+
+      async function buscarIA(texto) {
+        const consulta = String(texto || "").trim();
+        if (!consulta) { estado("Escribe una consulta para IA."); return; }
+        if (!window.barryStart?.webAI) {
+          estado("Modo IA no está conectado a la app. Reinicia Barry.", true);
+          return;
+        }
+        const miGeneracion = ++generacion;
+        setModo("ia");
+        estado("Barry IA está investigando…");
+        iaCard.hidden = false;
+        iaAnswer.textContent = "";
+        iaSources.textContent = "";
+        iaSiguientes.textContent = "";
+        resumen.textContent = `Modo IA · ${consulta}`;
+        contador.textContent = "";
+        const respuesta = await window.barryStart.webAI({
+          query: consulta,
+          history: conversacion,
+          pageContext: contextoPagina,
+        });
+        if (miGeneracion !== generacion) return;
+        if (!respuesta?.ok) { estado(mensaje(respuesta?.error), true); iaCard.hidden = true; return; }
+        conversacion.push({ role: "user", content: consulta });
+        conversacion.push({ role: "assistant", content: respuesta.answer });
+        conversacion = conversacion.slice(-8);
+        ultimaRespuestaIA = respuesta.answer;
+        guardarConversacionIA(consulta, respuesta.answer);
+        estado("");
+        iaCard.hidden = false;
+        pintarIA(respuesta);
+        pintarOficial(respuesta.oficial);
+        ocultarAd();
+      }
+
+      const tabsVertical = [...document.querySelectorAll(".tabs .tab")];
+      function setVertical(nuevo) {
+        vertical = ["web", "images", "news", "videos"].includes(nuevo) ? nuevo : "web";
+        for (const t of tabsVertical) {
+          const v = t.dataset.vertical || "web";
+          t.setAttribute("aria-selected", v === vertical ? "true" : "false");
+        }
+      }
+      for (const t of tabsVertical) {
+        t.addEventListener("click", () => {
+          setVertical(t.dataset.vertical || "web");
+          if (ultimaConsulta) void buscar(ultimaConsulta, 10);
+        });
+      }
+
+      async function buscar(texto, count = 10) {
         const consulta = String(texto || "").trim();
         if (!consulta) {
           estado("Escribe una búsqueda.");
           return;
         }
+        ultimaConsulta = consulta;
+        pintarInstant(consulta);
+        const miGeneracion = ++generacion;
         estado("Buscando en JUXA Search…");
         resultados.firstElementChild?.classList.add("loading");
         resumen.textContent = "Buscando en JUXA Search";
@@ -284,19 +1470,97 @@
           estado("JUXA Search no está conectado a la app. Reinicia Barry.", true);
           return;
         }
-        const respuesta = await window.barryStart.webSearch(consulta);
+        const respuesta = await window.barryStart.webSearch({ query: consulta, count, vertical });
+        if (respuesta?.ok) {
+          const tiposOfrecidos = Array.isArray(respuesta.tipos) && respuesta.tipos.length
+            ? new Set(respuesta.tipos.map((x) => String(x).toLowerCase()))
+            : null;
+          for (const t of tabsVertical) {
+            const v = t.dataset.vertical || "web";
+            const soportada = !tiposOfrecidos || v === "web" || tiposOfrecidos.has(v);
+            t.disabled = !soportada;
+            t.title = soportada ? t.title : "El motor no declara este tipo";
+          }
+        }
+        if (miGeneracion !== generacion) return;
         if (!respuesta?.ok) {
           estado(mensaje(respuesta?.error), true);
           return;
         }
-        pintar(respuesta.resultados || [], consulta, respuesta.intencion || "informacional");
+        pintar(
+          respuesta.resultados || [],
+          consulta,
+          respuesta.intencion || "informacional",
+        );
+        pintarOficial(respuesta.oficial);
+        if (esConsultaPregunta(consulta, respuesta.intencion)) {
+          void cargarOverview(consulta, respuesta.resultados || [], miGeneracion);
+        }
+        void cargarAd(consulta, miGeneracion);
+        resultadosActuales = respuesta.resultados || [];
+        pintarRelacionadas(consulta, respuesta.relacionadas);
+        if (mas) {
+          mas.hidden = resultadosActuales.length < count;
+          mas.disabled = false;
+          mas.textContent = "Cargar más resultados";
+        }
       }
+
+      function ubicacionGuardada() {
+        try {
+          const raw = localStorage.getItem("barry-ubicacion");
+          const u = raw ? JSON.parse(raw) : null;
+          return u && Number.isFinite(u.lat) && Number.isFinite(u.lng) ? u : null;
+        } catch {
+          return null;
+        }
+      }
+
+      function pintarUbicacion(activa, texto) {
+        if (!ubicacion) return;
+        ubicacion.setAttribute("aria-pressed", activa ? "true" : "false");
+        ubicacion.textContent = texto;
+      }
+
+      const guardada = ubicacionGuardada();
+      if (guardada) pintarUbicacion(true, "Cerca de mí · activo");
+      ubicacion?.addEventListener("click", () => {
+        if (!navigator.geolocation) {
+          pintarUbicacion(false, "Ubicación no disponible");
+          return;
+        }
+        ubicacion.disabled = true;
+        pintarUbicacion(false, "Ubicando…");
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            try {
+              localStorage.setItem(
+                "barry-ubicacion",
+                JSON.stringify({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+              );
+            } catch { /* sin storage */ }
+            ubicacion.disabled = false;
+            pintarUbicacion(true, "Cerca de mí · activo");
+          },
+          () => {
+            ubicacion.disabled = false;
+            pintarUbicacion(false, "Ubicación no disponible");
+          },
+          { timeout: 8000, maximumAge: 300000 },
+        );
+      });
 
       form.addEventListener("submit", (event) => {
         event.preventDefault();
         const texto = input.value.trim();
         if (!texto) return;
-        location.href = `./search.html?q=${encodeURIComponent(texto)}`;
+        if (modo === "ia") {
+          setModo("ia");
+          void buscarIA(texto);
+          return;
+        }
+        try { history.replaceState(null, "", `?q=${encodeURIComponent(texto)}`); } catch { /* file:// */ }
+        void buscar(texto);
       });
 
       document.getElementById("ajustes")?.addEventListener("click", (event) => {
@@ -308,6 +1572,13 @@
         window.barryStart?.settings?.();
       });
 
+      if (parametros.get("lens") === "1") {
+        mostrarAviso(
+          "Lens: el análisis visual automático es [PENDIENTE: verificación]. " +
+            "Se usó el nombre y el tipo del archivo como consulta; la imagen no se subió.",
+        );
+      }
+      void cargarCuenta();
       if (q) void buscar(q);
       else estado("Escribe una búsqueda para consultar JUXA Search.");
     </script>

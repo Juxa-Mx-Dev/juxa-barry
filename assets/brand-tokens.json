@@ -1,37 +1,20 @@
 {
-  "name": "Barry by JUXA",
-  "concept": "B geométrica + rayo: identidad Barry, velocidad y criterio humano. El logo oficial de JUXA acompaña el lockup, no va dentro del isotipo.",
-  "colors": {
-    "cobalt": "#0B57D0",
-    "cobaltDeep": "#062B6F",
+  "color": {
+    "cobalt": "#2A5FD9",
     "electricCyan": "#19D3FF",
-    "flashAmber": "#FFC857",
-    "ink": "#0B1220",
-    "paper": "#F8FAFD",
-    "line": "#DADCE0",
-    "darkAccent": "#A8C7FA"
+    "ink": "#17181C",
+    "paper": "#FFFFFF"
   },
   "typography": {
-    "family": "Inter, 'Google Sans', system-ui, -apple-system, 'Segoe UI', sans-serif",
-    "wordmarkWeight": 700,
-    "labelTracking": "3px"
-  },
-  "radii": {
-    "control": 8,
-    "mark": 16,
-    "pill": 999
-  },
-  "motion": {
-    "fast": 120,
-    "base": 180,
-    "slow": 240
+    "display": "Inter Tight",
+    "body": "Inter",
+    "wordmarkWeight": 800,
+    "tracking": "-0.03em"
   },
   "usage": {
-    "mark": "sidebar, panel, favicon, avatar",
-    "logo": "landing, app nativa, docs, presentaciones",
-    "mono": "fondos claros/oscuros y una tinta",
-    "minSizeMark": "20px",
-    "clearSpace": "altura de la B del isotipo"
-  },
-  "legal": "Inspiración conceptual en velocidad; NO usar The Flash, Barry Allen ni marcas DC. 'Barry' es un nombre común: búsqueda de marca y dominio pendiente de dictamen legal."
+    "mark": "assets/barry-mark.svg",
+    "lockupLight": "assets/barry-logo.svg",
+    "lockupDark": "assets/barry-logo-dark.svg",
+    "favicon": "assets/barry-favicon.svg"
+  }
 }

@@ -4,6 +4,9 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Nueva pestaña — Barry</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="../../assets/identity/barry-favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="../../assets/identity/barry-favicon-16.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="../../assets/identity/barry-icon-180.png" />
     <script>
       (() => {
         try {
@@ -102,7 +105,7 @@
         mask-image: linear-gradient(to bottom, #000 0%, transparent 62%);
         pointer-events: none;
       }
-      main { position: relative; width: min(680px, calc(100% - 48px)); margin: auto; padding: 46px 0 28px; }
+      main { position: relative; width: min(680px, calc(100% - 48px)); margin: 0 auto; padding: 18px 0 20px; }
 
       .signin {
         position: fixed; top: 16px; right: 18px; z-index: 2;
@@ -227,6 +230,8 @@
       .link span { display: block; color: var(--muted); font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
       .recent { margin-top: 24px; color: var(--muted); font-size: 10.5px; text-align: center; line-height: 1.5; }
+      .recent a { color: var(--muted); text-decoration: none; border-bottom: 1px dotted var(--line-strong); }
+      .recent a:hover { color: var(--ink); border-color: var(--ink); }
       footer {
         position: relative;
         display: flex; align-items: center; justify-content: space-between; gap: 12px;
@@ -250,13 +255,15 @@
     </style>
   </head>
   <body>
-    <a class="signin" href="https://jxmail-web-staging-an44q7h2fq-uc.a.run.app" data-open aria-label="Iniciar sesión en JXMail">
-      <span class="avatar" aria-hidden="true">JX</span><span>Iniciar sesión</span>
-    </a>
+    <header class="start-top">
+      <a class="signin" href="https://jxmail-web-staging-an44q7h2fq-uc.a.run.app" data-open id="signin" aria-label="Iniciar sesión en JXMail">
+        <span class="avatar" id="signin-avatar" aria-hidden="true">JX</span><span id="signin-label">Iniciar sesión</span>
+      </a>
+    </header>
 
     <main>
       <div class="brand">
-        <img class="mark" src="../../assets/barry-mark.svg" alt="" width="64" height="64" />
+        <img class="mark" src="../../assets/identity/barry-icon.svg" alt="" width="64" height="64" />
         <div class="brand-word">Barry</div>
         <div class="brand-sub">
           <span>by</span>
@@ -273,11 +280,19 @@
           <circle cx="11" cy="11" r="7" /><path d="m20 20-3.2-3.2" />
         </svg>
         <input id="q" type="text" placeholder="Busca o escribe una dirección" aria-label="Busca o escribe una dirección" autocomplete="off" spellcheck="false" autofocus />
-        <button type="submit" aria-label="Buscar">→</button>
+        <button type="submit" aria-label="Buscar →"><span aria-hidden="true">→</span></button>
       </form>
 
       <div class="after">
         <span class="hint"><kbd>Enter</kbd> buscar · <kbd>⌘L</kbd> enfocar</span>
+      </div>
+
+      <div class="chips" aria-label="Búsquedas rápidas">
+        <button class="chip" type="button" data-q="youtube">YouTube</button>
+        <button class="chip" type="button" data-q="whatsapp web">WhatsApp Web</button>
+        <button class="chip" type="button" data-q="gmail">Gmail</button>
+        <button class="chip" type="button" data-q="clima hoy">Clima</button>
+        <button class="chip" type="button" data-q="tipo de cambio">Tipo de cambio</button>
       </div>
 
       <div class="links">
@@ -287,8 +302,8 @@
         <a class="link" href="https://juxa.io" data-open>
           <span class="dot">JX</span><span class="txt"><strong>JUXA</strong><span>La suite</span></span>
         </a>
-        <a class="link" href="https://juxa-harness-staging-571188952452.us-central1.run.app" data-open>
-          <span class="dot">H</span><span class="txt"><strong>Harness</strong><span>Espacio de trabajo</span></span>
+        <a class="link" href="https://docs.juxa.io" data-open>
+          <span class="dot">D</span><span class="txt"><strong>Docs</strong><span>Guías y ayuda</span></span>
         </a>
       </div>
 
@@ -320,7 +335,7 @@
           window.barryStart.search(texto);
           return;
         }
-        location.href = `https://barry.juxa.io/search?q=${encodeURIComponent(texto)}`;
+        location.href = `./search.html?q=${encodeURIComponent(texto)}`;
       });
 
       document.querySelectorAll("[data-q]").forEach((chip) => {
@@ -331,6 +346,39 @@
         });
       });
 
+      function pintarCuentaStart(cuenta) {
+        const signin = document.getElementById("signin");
+        const avatar = document.getElementById("signin-avatar");
+        const label = document.getElementById("signin-label");
+        if (!signin || !avatar || !label) return;
+        if (cuenta?.email) {
+          const inicial = (cuenta.nombre || cuenta.email).trim().charAt(0).toUpperCase() || "J";
+          avatar.textContent = inicial;
+          label.textContent = cuenta.plan
+            ? `${cuenta.email} · ${cuenta.plan}`
+            : cuenta.email;
+          signin.title = "Cuenta JXMail";
+          signin.setAttribute("aria-label", `Cuenta JXMail ${cuenta.email}`);
+        } else {
+          avatar.textContent = "JX";
+          label.textContent = "Iniciar sesión";
+          signin.title = "Iniciar sesión en JXMail";
+          signin.setAttribute("aria-label", "Iniciar sesión en JXMail");
+        }
+      }
+      if (window.barryStart?.theme) {
+        void window.barryStart.theme().then((t) => {
+          document.documentElement.dataset.theme = t?.dark ? "dark" : "light";
+        }).catch(() => {});
+        window.barryStart.onTheme?.((t) => {
+          document.documentElement.dataset.theme = t?.dark ? "dark" : "light";
+        });
+      }
+      if (window.barryStart?.cuenta) {
+        void window.barryStart.cuenta().then(pintarCuentaStart).catch(() => {});
+        window.barryStart.onCuenta?.(pintarCuentaStart);
+      }
+
       document.querySelectorAll("[data-open]").forEach((link) => {
         link.addEventListener("click", (event) => {
           const href = link.getAttribute("href");
@@ -340,6 +388,33 @@
           }
         });
       });
+
+      async function pintarRecientes() {
+        const contenedor = document.querySelector(".recent");
+        if (!contenedor || !window.barryStart?.recent) return;
+        const recientes = (await window.barryStart.recent().catch(() => [])) || [];
+        if (!recientes.length) {
+          contenedor.textContent = "";
+          return;
+        }
+        contenedor.textContent = "";
+        const etiqueta = document.createElement("span");
+        etiqueta.textContent = "Recientes: ";
+        contenedor.appendChild(etiqueta);
+        for (const [i, r] of recientes.slice(0, 4).entries()) {
+          if (i > 0) contenedor.appendChild(document.createTextNode(" · "));
+          const enlace = document.createElement("a");
+          enlace.href = r.url;
+          enlace.textContent = r.title || r.url;
+          enlace.title = r.url;
+          enlace.addEventListener("click", (event) => {
+            event.preventDefault();
+            window.barryStart.open(r.url);
+          });
+          contenedor.appendChild(enlace);
+        }
+      }
+      void pintarRecientes();
 
       document.getElementById("ajustes")?.addEventListener("click", (event) => {
         event.preventDefault();
