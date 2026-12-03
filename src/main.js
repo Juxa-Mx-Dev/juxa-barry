@@ -78,6 +78,7 @@ let searchTemplate = "";
 
 /** @type {BaseWindow | null} */
 let win = null;
+const vistasPrivadas = new Set();
 /** @type {WebContentsView | null} */
 let shellView = null;
 /** @type {Map<string, {id:string,url:string,title:string,view:WebContentsView}>} */
@@ -841,6 +842,8 @@ function crearVentanaPrivada() {
     },
   });
   privada.contentView.addChildView(view);
+  vistasPrivadas.add(view.webContents.id);
+  view.webContents.on("destroyed", () => vistasPrivadas.delete(view.webContents.id));
   view.webContents.loadURL(START_URL);
   const ajustar = () => {
     const [width, height] = privada.getContentSize();
@@ -1512,7 +1515,8 @@ ipcMain.handle("start:web-overview", async (_e, payload) => {
   return resultado;
 });
 
-ipcMain.handle("start:cuenta", async () => {
+ipcMain.handle("start:cuenta", async (evento) => {
+  if (evento?.sender && vistasPrivadas.has(evento.sender.id)) return null;
   if (cuentaJxmail === null) await actualizarCuentaJxmail();
   return cuentaJxmail;
 });
