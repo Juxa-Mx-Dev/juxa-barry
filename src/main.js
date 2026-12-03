@@ -1186,8 +1186,26 @@ async function modoIA(q, historial, pageContext) {
     const viaHarness = await iaDesdeBff(q, historial, pageContext);
     if (viaHarness.ok) return viaHarness;
   }
-  const busqueda = await buscarWeb(q);
-  if (!busqueda.ok) return busqueda;
+  // Fan-out acotado: consulta principal + 2 variantes; se fusionan fuentes.
+  const variantes = [...new Set([
+    q,
+    `qué es ${q}`,
+    `cómo funciona ${q}`,
+  ])].slice(0, 3);
+  const busquedas = await Promise.all(variantes.map((v) => buscarWeb(v, 8).catch(() => null)));
+  const combinados = [];
+  const vistos = new Set();
+  for (const b of busquedas) {
+    if (!b?.ok) continue;
+    for (const r of b.resultados || []) {
+      const key = String(r.url || "").toLowerCase();
+      if (!key || vistos.has(key)) continue;
+      vistos.add(key);
+      combinados.push(r);
+    }
+  }
+  const busqueda = { ok: combinados.length > 0, resultados: combinados, intencion: busquedas[0]?.intencion || "informacional" };
+  if (!busqueda.ok) return { ok: false, error: "sin_resultados" };
   const fuentes = fuentesParaOverview(busqueda.resultados);
   if (!fuentes.length) return { ok: false, error: "sin_fuentes" };
   if (!DEEPSEEK_API_KEY) return { ok: false, error: "no_key" };
