@@ -884,9 +884,16 @@ function activarTab(id) {
   enviarTabs();
 }
 
+const closedTabs = [];
+const MAX_CLOSED = 20;
+
 function cerrarTab(id) {
   const tab = tabs.get(id);
   if (!tab) return;
+  if (/^https?:\/\//i.test(tab.url || "")) {
+    closedTabs.push({ url: tab.url, title: tab.title || tab.url, privada: Boolean(tab.privada) });
+    if (closedTabs.length > MAX_CLOSED) closedTabs.shift();
+  }
   if (activeId === id) win?.contentView.removeChildView(tab.view);
   tab.view.webContents.close();
   tabs.delete(id);
@@ -897,6 +904,17 @@ function cerrarTab(id) {
     activarTab([...tabs.keys()][0]);
   }
   enviarTabs();
+}
+
+function reabrirTabCerrada() {
+  while (closedTabs.length) {
+    const ultima = closedTabs.pop();
+    if (!ultima || !/^https?:\/\//i.test(ultima.url)) continue;
+    const tab = crearTab(ultima.url, ultima.privada);
+    activarTab(tab.id);
+    return tab.id;
+  }
+  return null;
 }
 
 function tabActiva() {
@@ -1388,6 +1406,11 @@ function construirMenu() {
           },
         },
         {
+          label: "Reabrir pestaña cerrada",
+          accelerator: "CmdOrCtrl+Shift+T",
+          click: reabrirTabCerrada,
+        },
+        {
           label: "Cerrar pestaña",
           accelerator: "CmdOrCtrl+W",
           click: () => {
@@ -1588,6 +1611,8 @@ ipcMain.handle("tabs:new", (_e, url = START_URL) => {
   activarTab(tab.id);
   return tab.id;
 });
+
+ipcMain.handle("tabs:reopen", () => reabrirTabCerrada());
 
 ipcMain.handle("tabs:close", (_e, id) => {
   cerrarTab(id);
