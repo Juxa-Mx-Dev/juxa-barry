@@ -1570,6 +1570,12 @@ function crearVentana() {
 
   // Ctrl/Cmd+Tab cambia de pestaña; Ctrl/Cmd+Shift+Tab va atrás.
   shellView.webContents.on("before-input-event", (evento, input) => {
+    // Buscar en pestañas (Cmd/Ctrl+Shift+A), como Chrome.
+    if (input.type === "keyDown" && (input.control || input.meta) && input.shift && String(input.key).toLowerCase() === "a") {
+      evento.preventDefault();
+      shellView.webContents.send("tabs:search");
+      return;
+    }
     if (input.type !== "keyDown" || input.key !== "Tab") return;
     if (!(input.control || input.meta)) return;
     evento.preventDefault();

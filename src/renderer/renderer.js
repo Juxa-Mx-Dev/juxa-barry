@@ -1851,6 +1851,45 @@ async function iniciar() {
   });
   $("history").addEventListener("click", () => void abrirDrawer("history"));
   $("downloads").addEventListener("click", () => void abrirDrawer("downloads"));
+
+  // Buscar en pestañas (Cmd/Ctrl+Shift+A): overlay con filtro y Enter.
+  window.barry?.tabs?.onSearch?.(() => {
+    const overlay = document.createElement("div");
+    overlay.className = "tab-search";
+    overlay.setAttribute("role", "dialog");
+    overlay.setAttribute("aria-label", "Buscar en pestañas");
+    const input = document.createElement("input");
+    input.type = "search";
+    input.placeholder = "Buscar en pestañas…";
+    input.setAttribute("aria-label", "Buscar en pestañas");
+    const lista = document.createElement("div");
+    lista.className = "tab-search-list";
+    overlay.append(input, lista);
+    document.body.appendChild(overlay);
+    const todas = () => [...document.querySelectorAll(".barry-tab")];
+    const pintar = (filtro) => {
+      lista.textContent = "";
+      for (const tab of todas()) {
+        const texto = tab.textContent || "";
+        if (filtro && !texto.toLowerCase().includes(filtro.toLowerCase())) continue;
+        const b = document.createElement("button");
+        b.type = "button";
+        b.role = "option";
+        b.textContent = texto;
+        b.addEventListener("click", () => { tab.querySelector(".tab-label")?.click(); overlay.remove(); });
+        lista.appendChild(b);
+      }
+    };
+    input.addEventListener("input", () => pintar(input.value));
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        const primero = lista.querySelector("button");
+        if (primero) primero.click();
+      } else if (e.key === "Escape") overlay.remove();
+    });
+    pintar("");
+    input.focus();
+  });
   $("settings").addEventListener("click", () => void abrirAjustesModal());
   $("account").addEventListener("click", () =>
     void (api.login ? api.login() : api.tabs.new(JXMAIL_URL)),

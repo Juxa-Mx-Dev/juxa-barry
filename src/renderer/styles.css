@@ -746,3 +746,8 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 .barry-pw-form label { display:grid; gap:4px; font-size:11px; color:var(--muted, #55514a); }
 .barry-pw-form input { height:30px; border:1px solid var(--line, #d9d5cd); border-radius:7px; padding:0 8px; background:var(--bg, #fff); color:inherit; font:inherit; font-size:12px; }
 .barry-pw-actions { display:flex; gap:8px; justify-content:flex-end; }
+.tab-search { position: fixed; inset: 0; z-index: 1200; display: grid; align-content: start; gap: 10px; padding: 80px 20px 20px; background: rgb(0 0 0 / 35%); }
+.tab-search input { width: min(560px, 100%); margin: 0 auto; height: 44px; border-radius: 12px; border: 1px solid var(--line, #d9d5cd); padding: 0 14px; font: inherit; font-size: 14px; }
+.tab-search-list { width: min(560px, 100%); margin: 0 auto; display: grid; gap: 4px; }
+.tab-search-list button { text-align: left; padding: 10px 12px; border-radius: 8px; border: 1px solid transparent; background: var(--surface, #fff); color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
+.tab-search-list button:hover, .tab-search-list button:focus-visible { border-color: var(--accent, #2A5FD9); }
