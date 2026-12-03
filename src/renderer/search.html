@@ -167,6 +167,28 @@
       .ia-source .ia-source-title { color:var(--ink); font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
       .ia-source .ia-source-host { font-size:9.5px; color:var(--muted); }
       @media (max-width: 760px) { .ia-layout { grid-template-columns:1fr; } .ia-sidebar { position:static; } }
+      .tabs { display:flex; gap:4px; margin:10px 0 0; border-bottom:1px solid var(--line); }
+      .tab {
+        border:0; background:transparent; color:var(--muted); font:inherit; font-size:11.5px; font-weight:600;
+        padding:7px 10px; cursor:pointer; border-bottom:2px solid transparent; margin-bottom:-1px;
+      }
+      .tab[aria-selected="true"] { color:var(--accent); border-bottom-color:var(--accent); }
+      .tab:disabled { opacity:.45; cursor:not-allowed; }
+      .instant {
+        margin:12px 0; padding:14px 16px; border:1px solid var(--line); border-radius:14px;
+        background:var(--surface); display:flex; flex-direction:column; gap:3px;
+      }
+      .instant-label { font-size:9.5px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
+      .instant-expresion { color:var(--muted); font-size:12px; }
+      .instant-resultado { font-size:26px; font-weight:700; letter-spacing:-.02em; color:var(--ink); }
+      .relacionadas { margin:18px 0 4px; }
+      .relacionadas-title { font-size:10.5px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin-bottom:8px; }
+      .relacionadas-chips { display:flex; flex-wrap:wrap; gap:6px; }
+      .relacionada {
+        border:1px solid var(--line); border-radius:999px; padding:5px 10px;
+        background:var(--surface); color:var(--ink); font:inherit; font-size:11px; cursor:pointer;
+      }
+      .relacionada:hover { border-color:var(--line-strong); background:var(--elevated); }
       .more {
         display:block; width:100%; margin:14px 0 4px; padding:10px 14px;
         border:1px solid var(--line); border-radius:12px; background:var(--surface);
@@ -306,6 +328,12 @@
         <button id="modo-buscar" class="modo" role="tab" aria-selected="true" type="button">Buscar</button>
         <button id="modo-ia" class="modo" role="tab" aria-selected="false" type="button">IA</button>
       </div>
+      <div class="tabs" role="tablist" aria-label="Tipo de resultados">
+        <button class="tab" role="tab" aria-selected="true" type="button">Todo</button>
+        <button class="tab" role="tab" aria-selected="false" type="button" disabled title="No disponible en esta versión">Imágenes</button>
+        <button class="tab" role="tab" aria-selected="false" type="button" disabled title="No disponible en esta versión">Vídeos</button>
+        <button class="tab" role="tab" aria-selected="false" type="button" disabled title="No disponible en esta versión">Noticias</button>
+      </div>
       <form id="search" role="search">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
           <circle cx="11" cy="11" r="7" /><path d="m20 20-3.2-3.2" />
@@ -343,6 +371,11 @@
           <p class="ia-note">Respuesta generada con IA a partir de las fuentes. Puede contener errores; verifica los enlaces.</p>
         </section>
       </div>
+      <section id="instant" class="instant" hidden aria-live="polite">
+        <span class="instant-label">Respuesta instantánea</span>
+        <span id="instant-expresion" class="instant-expresion"></span>
+        <span id="instant-resultado" class="instant-resultado"></span>
+      </section>
       <section id="oficial" class="oficial-card" hidden aria-label="Sitio oficial">
         <span class="oficial-label">Sitio oficial</span>
         <a id="oficial-link" href="#">
@@ -361,6 +394,10 @@
         <a id="sponsor-link" class="sponsor-link" href="#" target="_blank" rel="noopener noreferrer">Abrir</a>
       </section>
       <div id="resultados" aria-live="polite"></div>
+      <section id="relacionadas" class="relacionadas" hidden aria-label="Búsquedas relacionadas">
+        <div class="relacionadas-title">Búsquedas relacionadas</div>
+        <div id="relacionadas-chips" class="relacionadas-chips"></div>
+      </section>
       <button id="more" class="more" type="button" hidden>Cargar más resultados</button>
     </main>
 
@@ -396,6 +433,11 @@
       const iaLike = document.getElementById("ia-like");
       const iaDislike = document.getElementById("ia-dislike");
       const mas = document.getElementById("more");
+      const instant = document.getElementById("instant");
+      const instantExpresion = document.getElementById("instant-expresion");
+      const instantResultado = document.getElementById("instant-resultado");
+      const relacionadas = document.getElementById("relacionadas");
+      const relacionadasChips = document.getElementById("relacionadas-chips");
       let conversacionId = null;
       let ultimaRespuestaIA = "";
       let historialConversaciones = cargarHistorialIA();
@@ -927,6 +969,93 @@
         observador.observe(mas);
       }
 
+      function calcularExpresion(texto) {
+        const limpio = String(texto || "")
+          .toLowerCase()
+          .replace(/calculadora|cu[aá]nto es|resultado de/g, "")
+          .replace(/[×x]/g, "*")
+          .replace(/÷/g, "/")
+          .replace(/[,\s]/g, "");
+        if (!/^[-+*/().0-9]+$/.test(limpio) || !/[0-9]/.test(limpio) || !/[-+*/]/.test(limpio)) return null;
+        try {
+          const valor = Function(`"use strict";return (${limpio});`)();
+          return Number.isFinite(valor) ? valor : null;
+        } catch { return null; }
+      }
+
+      const UNIDADES = {
+        km: { grupo: "longitud", factor: 1000 }, m: { grupo: "longitud", factor: 1 },
+        cm: { grupo: "longitud", factor: 0.01 }, mi: { grupo: "longitud", factor: 1609.344 },
+        milla: { grupo: "longitud", factor: 1609.344 }, millas: { grupo: "longitud", factor: 1609.344 },
+        ft: { grupo: "longitud", factor: 0.3048 }, pie: { grupo: "longitud", factor: 0.3048 },
+        pies: { grupo: "longitud", factor: 0.3048 }, in: { grupo: "longitud", factor: 0.0254 },
+        pulgada: { grupo: "longitud", factor: 0.0254 }, pulgadas: { grupo: "longitud", factor: 0.0254 },
+        kg: { grupo: "masa", factor: 1000 }, g: { grupo: "masa", factor: 1 },
+        lb: { grupo: "masa", factor: 453.59237 }, libra: { grupo: "masa", factor: 453.59237 },
+        libras: { grupo: "masa", factor: 453.59237 }, oz: { grupo: "masa", factor: 28.3495 },
+        onza: { grupo: "masa", factor: 28.3495 }, onzas: { grupo: "masa", factor: 28.3495 },
+        l: { grupo: "volumen", factor: 1 }, litro: { grupo: "volumen", factor: 1 },
+        litros: { grupo: "volumen", factor: 1 }, ml: { grupo: "volumen", factor: 0.001 },
+        gal: { grupo: "volumen", factor: 3.78541 }, galon: { grupo: "volumen", factor: 3.78541 },
+      };
+
+      function convertirUnidades(texto) {
+        const m = String(texto || "").toLowerCase().match(/(-?\d+(?:[.,]\d+)?)\s*([a-záéíóúñ]+)\s*(?:a|en|to)\s*([a-záéíóúñ]+)/);
+        if (!m) return null;
+        const cantidad = Number(m[1].replace(",", "."));
+        const origen = UNIDADES[m[2]];
+        const destino = UNIDADES[m[3]];
+        if (!origen || !destino || origen.grupo !== destino.grupo) return null;
+        const valor = (cantidad * origen.factor) / destino.factor;
+        return { expresion: `${cantidad} ${m[2]}`, resultado: `${Number(valor.toFixed(4))} ${m[3]}` };
+      }
+
+      function pintarInstant(consulta) {
+        if (!instant) return;
+        const conversion = convertirUnidades(consulta);
+        if (conversion) {
+          instant.hidden = false;
+          instantExpresion.textContent = conversion.expresion;
+          instantResultado.textContent = conversion.resultado;
+          return;
+        }
+        const calculo = calcularExpresion(consulta);
+        if (calculo !== null) {
+          instant.hidden = false;
+          instantExpresion.textContent = consulta.trim();
+          instantResultado.textContent = String(calculo);
+          return;
+        }
+        instant.hidden = true;
+      }
+
+      function pintarRelacionadas(consulta) {
+        if (!relacionadas || !relacionadasChips) return;
+        const q = String(consulta || "").trim();
+        if (q.length < 3) { relacionadas.hidden = true; return; }
+        const variantes = [
+          `qué es ${q}`,
+          `${q} precio`,
+          `${q} vs alternativas`,
+          `cómo funciona ${q}`,
+          `${q} 2026`,
+        ];
+        relacionadasChips.textContent = "";
+        for (const v of variantes) {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "relacionada";
+          b.textContent = v;
+          b.addEventListener("click", () => {
+            const input = document.getElementById("q");
+            if (input) input.value = v;
+            void buscar(v);
+          });
+          relacionadasChips.appendChild(b);
+        }
+        relacionadas.hidden = false;
+      }
+
       async function buscarIA(texto) {
         const consulta = String(texto || "").trim();
         if (!consulta) { estado("Escribe una consulta para IA."); return; }
@@ -965,6 +1094,7 @@
           return;
         }
         ultimaConsulta = consulta;
+        pintarInstant(consulta);
         const miGeneracion = ++generacion;
         estado("Buscando en JUXA Search…");
         resultados.firstElementChild?.classList.add("loading");
@@ -989,6 +1119,7 @@
         void cargarOverview(consulta, respuesta.resultados || [], miGeneracion);
         void cargarAd(consulta, miGeneracion);
         resultadosActuales = respuesta.resultados || [];
+        pintarRelacionadas(consulta);
         if (mas) {
           mas.hidden = resultadosActuales.length < count;
           mas.disabled = false;
