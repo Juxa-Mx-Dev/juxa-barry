@@ -457,12 +457,20 @@ function registrarDescargas() {
     } catch {
       /* el diálogo nativo decide si no se puede fijar */
     }
+    let ultimoEnvio = 0;
     item.on("updated", (_e, state) => {
       entrada.receivedBytes = item.getReceivedBytes();
       entrada.totalBytes = item.getTotalBytes() || null;
       if (state === "interrupted") {
         entrada.status = "failed";
         entrada.error = "Descarga interrumpida";
+      }
+      // Progreso en vivo, limitado a ~4/s para no saturar el shell.
+      const ahora = Date.now();
+      if (ahora - ultimoEnvio > 250 && shellView && !shellView.webContents.isDestroyed()) {
+        ultimoEnvio = ahora;
+        shellView.webContents.send("downloads:update", downloads);
+        enviarPanel();
       }
     });
     item.once("done", (_e, state) => {

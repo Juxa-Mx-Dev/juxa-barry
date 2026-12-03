@@ -596,7 +596,12 @@ function pintarDrawer(kind, data) {
   }
 
   if (kind === "downloads") {
-    const items = data.downloads || [];
+    const items = (data.downloads || []).map((d) => {
+      const total = Number(d.totalBytes || 0);
+      const recibido = Number(d.receivedBytes || 0);
+      const pct = total > 0 ? Math.min(100, Math.round((recibido / total) * 100)) : null;
+      return { ...d, progreso: pct };
+    });
     if (items.length === 0) {
       const vacio = document.createElement("p");
       vacio.className = "barry-drawer-empty";
