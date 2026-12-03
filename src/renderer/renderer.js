@@ -5,6 +5,9 @@
 const api = window.barry;
 const $ = (id) => document.getElementById(id);
 const JXMAIL_URL = "https://jxmail-web-staging-an44q7h2fq-uc.a.run.app";
+// La tarjeta de Ajustes se repinta; guardamos el pintor activo para que el
+// evento `updates:update` del proceso main llegue a la vista correcta.
+let pintarActualizacionActiva = null;
 
 function pintarCuentaJxmail(cuenta) {
   const boton = $("account");
@@ -1252,56 +1255,86 @@ function pintarSettings(data) {
   notaActualizaciones.className = "barry-setting-hint";
   const estadoActualizaciones = document.createElement("span");
   estadoActualizaciones.className = "barry-setting-status";
+  const filaAccionesActualizacion = document.createElement("div");
+  filaAccionesActualizacion.className = "barry-setting-row";
+  const botonComprobar = document.createElement("button");
+  botonComprobar.type = "button";
+  botonComprobar.className = "barry-secondary";
+  botonComprobar.textContent = "Comprobar ahora";
   const accionActualizacion = document.createElement("button");
   accionActualizacion.type = "button";
-  accionActualizacion.className = "barry-secondary";
-  accionActualizacion.textContent = "Buscar actualización";
-  let estadoUpdater = { state: "disabled" };
+  accionActualizacion.className = "barry-primary";
+  accionActualizacion.textContent = "Descargar actualización";
+  accionActualizacion.hidden = true;
+  filaAccionesActualizacion.append(botonComprobar, accionActualizacion);
+
+  let estadoUpdater = { state: "disabled", enabled: false };
   function pintarActualizacion(estado) {
-    estadoUpdater = estado || { state: "disabled" };
+    estadoUpdater = estado || { state: "disabled", enabled: false };
+    const deshabilitado = estadoUpdater.state === "disabled" || estadoUpdater.enabled === false;
+    botonComprobar.disabled = deshabilitado
+      || estadoUpdater.state === "checking"
+      || estadoUpdater.state === "downloading";
     accionActualizacion.disabled = false;
-    if (estadoUpdater.state === "disabled") {
-      notaActualizaciones.textContent = "Feed de actualizaciones no configurado (BARRY_UPDATE_FEED). Barry no busca en GitHub ni descarga nada.";
-      accionActualizacion.textContent = "Sin feed";
-      accionActualizacion.disabled = true;
+    accionActualizacion.hidden = true;
+
+    if (deshabilitado) {
+      notaActualizaciones.textContent = "Actualizaciones deshabilitadas: no hay BARRY_UPDATE_FEED configurado. Barry no consulta GitHub ni descarga nada.";
+      botonComprobar.textContent = "Sin feed";
+      estadoActualizaciones.textContent = "";
     } else if (estadoUpdater.state === "checking") {
       notaActualizaciones.textContent = "Buscando actualizaciones en el feed de JUXA…";
-      accionActualizacion.textContent = "Buscando…";
-      accionActualizacion.disabled = true;
+      botonComprobar.textContent = "Buscando…";
+      estadoActualizaciones.textContent = estadoUpdater.feed || "";
     } else if (estadoUpdater.state === "available") {
       notaActualizaciones.textContent = `Versión ${estadoUpdater.version || "nueva"} disponible. La descarga la decides tú.`;
-      accionActualizacion.textContent = "Descargar";
+      botonComprobar.textContent = "Comprobar ahora";
+      accionActualizacion.hidden = false;
+      accionActualizacion.textContent = "Descargar actualización";
+      estadoActualizaciones.textContent = estadoUpdater.feed || "";
     } else if (estadoUpdater.state === "downloading") {
       notaActualizaciones.textContent = `Descargando${Number.isFinite(estadoUpdater.percent) ? ` ${Math.round(estadoUpdater.percent)}%` : "…"}`;
-      accionActualizacion.textContent = "Descargando…";
-      accionActualizacion.disabled = true;
+      botonComprobar.textContent = "Comprobar ahora";
+      estadoActualizaciones.textContent = estadoUpdater.feed || "";
     } else if (estadoUpdater.state === "downloaded") {
-      notaActualizaciones.textContent = "Actualización lista para instalarse al reiniciar.";
+      notaActualizaciones.textContent = "Actualización lista. Reinicia e instala cuando quieras.";
+      botonComprobar.textContent = "Comprobar ahora";
+      accionActualizacion.hidden = false;
       accionActualizacion.textContent = "Reiniciar e instalar";
+      estadoActualizaciones.textContent = estadoUpdater.feed || "";
     } else if (estadoUpdater.state === "not-available") {
       notaActualizaciones.textContent = "Barry está al día.";
-      accionActualizacion.textContent = "Buscar de nuevo";
+      botonComprobar.textContent = "Comprobar ahora";
+      estadoActualizaciones.textContent = estadoUpdater.feed || "";
     } else if (estadoUpdater.state === "error") {
       notaActualizaciones.textContent = `No se pudo actualizar: ${estadoUpdater.error || "error"}`;
-      accionActualizacion.textContent = "Reintentar";
+      botonComprobar.textContent = "Comprobar ahora";
+      estadoActualizaciones.textContent = estadoUpdater.feed || "";
     } else {
-      notaActualizaciones.textContent = "Listo para buscar actualizaciones en el feed de JUXA.";
-      accionActualizacion.textContent = "Buscar actualización";
+      notaActualizaciones.textContent = "Listo para comprobar el feed de JUXA. Barry avisa cuando haya una actualización.";
+      botonComprobar.textContent = "Comprobar ahora";
+      estadoActualizaciones.textContent = estadoUpdater.feed || "";
     }
-    estadoActualizaciones.textContent = estadoUpdater.feed || "";
   }
+  botonComprobar.addEventListener("click", async () => {
+    botonComprobar.disabled = true;
+    pintarActualizacion(await api.updates?.check?.());
+  });
   accionActualizacion.addEventListener("click", async () => {
     if (estadoUpdater.state === "available") {
       pintarActualizacion(await api.updates?.download?.());
     } else if (estadoUpdater.state === "downloaded") {
       const ok = await api.updates?.install?.();
       if (!ok) pintarActualizacion({ ...estadoUpdater, state: "error", error: "instalación no disponible" });
-    } else {
-      pintarActualizacion(await api.updates?.check?.());
     }
   });
+  pintarActualizacionActiva = pintarActualizacion;
   void api.updates?.status?.().then(pintarActualizacion).catch(() => {});
-  actualizacionesCard.append(notaActualizaciones, accionActualizacion, estadoActualizaciones);
+  actualizacionesCard.append(
+    notaActualizaciones,
+    filaAccionesActualizacion,
+    estadoActualizaciones,
+  );
 
   // Atajos.
   const atajos = tarjetaSettings("Atajos");
@@ -1366,6 +1399,7 @@ async function abrirAjustesModal() {
 async function cerrarAjustes() {
   if ($("settings-modal").hidden) return;
   $("settings-modal").hidden = true;
+  pintarActualizacionActiva = null;
   await api.panel.close();
   $("settings").focus();
 }
@@ -1393,6 +1427,8 @@ async function iniciar() {
   window.matchMedia?.("(prefers-color-scheme: dark)").addEventListener?.("change", actualizarBotonTema);
   aplicarEstado(await api.tabs.list());
   api.tabs.onUpdate(aplicarEstado);
+  // Estado del updater en vivo (chequeo periódico, descarga, listo para reiniciar).
+  api.updates?.onUpdate?.((estado) => pintarActualizacionActiva?.(estado));
 
   $("omnibox").addEventListener("submit", async (event) => {
     event.preventDefault();

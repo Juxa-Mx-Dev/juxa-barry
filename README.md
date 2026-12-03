@@ -43,9 +43,10 @@ las fuentes no alcanzan. Sin BFF se puede usar el fallback directo con
   (Windows, con instancia única).
 - **Actualizaciones:** `electron-updater` con feed propio por
   `BARRY_UPDATE_FEED` (provider `generic`). Sin feed queda deshabilitado: no
-  hay fallback a GitHub, no se consulta la red y no se descarga nada. La
-  comprobación automática solo corre en la app empaquetada; la descarga y la
-  instalación las decide el usuario en Ajustes.
+  hay fallback a GitHub, no se consulta la red y no se descarga nada. En la app
+  empaquetada se comprueba al arrancar y cada 4 h; si hay versión nueva se
+  notifica de forma nativa y la descarga/instalación las decide el usuario en
+  Ajustes (botón «Reiniciar e instalar» cuando está lista).
 - **Archivos locales:** conector de solo lectura con consentimiento por carpeta
   (diálogo nativo + confirmación). La raíz se persiste en
   `userData/local-files.json`; listar/leer está acotado a texto, profundidad y

@@ -181,7 +181,11 @@ open "juxa://search?q=prueba"
 
 Solo se aceptan `https://` y `http://` en loopback (`localhost`, `127.0.0.1`,
 `::1`), sin credenciales embebidas. La comprobación automática solo ocurre en
-la app empaquetada; descargar e instalar siempre lo decide el usuario.
+la app empaquetada: al arrancar (con retardo) y cada 4 horas. Una versión nueva
+genera una notificación nativa «Actualización disponible»; cuando la descarga
+termina, «Actualización lista; reiniciar» con acción para reiniciar e instalar.
+Descargar e instalar siempre lo decide el usuario: el updater no descarga ni
+instala en el arranque.
 
 ### Generar la metadata
 

@@ -7,6 +7,9 @@ const {
   UpdateManager,
   normalizarFeed,
   feedDesdeEnv,
+  notificacionParaTransicion,
+  claveNotificacion,
+  INTERVALO_CHEQUEO_MS,
 } = require("./update-manager");
 
 class FakeUpdater extends EventEmitter {
@@ -121,4 +124,115 @@ test("la comprobación automática solo aplica a la app empaquetada", () => {
   });
   assert.equal(manager.scheduleAutoCheck(), false);
   manager.stop();
+});
+
+test("decide notificación nativa solo para disponible y lista; sin feed nunca", () => {
+  const base = { enabled: true, state: "checking", version: null };
+  assert.equal(notificacionParaTransicion(base, { ...base, state: "idle" }), null);
+  assert.equal(notificacionParaTransicion(base, { ...base, state: "not-available" }), null);
+  assert.equal(notificacionParaTransicion(base, { ...base, state: "error", error: "x" }), null);
+
+  const disponible = notificacionParaTransicion(base, {
+    ...base,
+    state: "available",
+    version: "1.2.3",
+  });
+  assert.equal(disponible.kind, "available");
+  assert.equal(disponible.title, "Actualización disponible");
+  assert.match(disponible.body, /1\.2\.3/);
+  assert.equal(claveNotificacion(disponible), "available:1.2.3");
+
+  // Volver a ver la misma versión no vuelve a notificar.
+  assert.equal(
+    notificacionParaTransicion(
+      { ...base, state: "available", version: "1.2.3" },
+      { ...base, state: "available", version: "1.2.3" },
+    ),
+    null,
+  );
+
+  const lista = notificacionParaTransicion(
+    { ...base, state: "downloading", version: "1.2.3" },
+    { ...base, state: "downloaded", version: "1.2.3" },
+  );
+  assert.equal(lista.kind, "ready");
+  assert.equal(lista.title, "Actualización lista; reiniciar");
+  assert.match(lista.body, /reiniciar e instalar/);
+  assert.equal(claveNotificacion(lista), "ready:1.2.3");
+
+  // Sin feed habilitado no hay aviso aunque el estado diga "available".
+  assert.equal(
+    notificacionParaTransicion(
+      { ...base, enabled: false, state: "disabled" },
+      { ...base, enabled: false, state: "available", version: "2.0.0" },
+    ),
+    null,
+  );
+});
+
+test("sin feed no notifica aunque el updater emita eventos", async () => {
+  const actualizador = new FakeUpdater();
+  const avisos = [];
+  const manager = new UpdateManager({
+    autoUpdater: actualizador,
+    appIsPackaged: true,
+    onNotify: (aviso) => avisos.push(aviso),
+  });
+  actualizador.emit("update-available", { version: "9.9.9" });
+  actualizador.emit("update-downloaded", { version: "9.9.9" });
+  await manager.check();
+  assert.equal(avisos.length, 0);
+  assert.equal(manager.status().state, "disabled");
+});
+
+test("no repite la notificación de la misma versión entre chequeos", async () => {
+  const actualizador = new FakeUpdater();
+  const avisos = [];
+  const manager = new UpdateManager({
+    feed: "https://updates.juxa.io/barry",
+    autoUpdater: actualizador,
+    onNotify: (aviso) => avisos.push(aviso),
+  });
+  await manager.check();
+  await manager.check();
+  assert.equal(avisos.length, 1);
+  assert.equal(avisos[0].kind, "available");
+
+  actualizador.emit("update-downloaded", { version: "1.2.3" });
+  assert.equal(avisos.length, 2);
+  assert.equal(avisos[1].kind, "ready");
+
+  // Otro chequeo vuelve a ver la misma versión: no repite ni "available" ni "ready".
+  await manager.check();
+  assert.equal(manager.status().state, "downloaded");
+  assert.equal(avisos.length, 2);
+});
+
+test("chequeo al arrancar y cada intervalo, sin descargar ni instalar", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const actualizador = new FakeUpdater();
+  const manager = new UpdateManager({
+    feed: "https://updates.juxa.io/barry",
+    autoUpdater: actualizador,
+    appIsPackaged: true,
+    delayMs: 10,
+    intervalMs: INTERVALO_CHEQUEO_MS,
+  });
+  assert.equal(manager.scheduleAutoCheck(), true);
+
+  t.mock.timers.tick(10);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(actualizador.checks, 1);
+
+  t.mock.timers.tick(INTERVALO_CHEQUEO_MS);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(actualizador.checks, 2);
+
+  assert.equal(actualizador.downloads, 0);
+  assert.equal(actualizador.installs, 0);
+
+  manager.stop();
+  t.mock.timers.tick(INTERVALO_CHEQUEO_MS * 3);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(actualizador.checks, 2);
 });

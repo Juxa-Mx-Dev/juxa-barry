@@ -155,12 +155,15 @@ function recorte(texto, max = 160) {
 }
 
 /** Una sola notificación por evento completado, nunca por token. */
-function notificar(titulo, cuerpo, alHacerClic) {
+function notificar(titulo, cuerpo, alHacerClic, extra = null) {
   try {
     if (!Notification.isSupported()) return null;
     const opciones = { title: String(titulo || "Barry by JUXA"), body: recorte(cuerpo, 180) };
     const icono = iconoBarry(256);
     if (!icono.isEmpty()) opciones.icon = icono;
+    // Acciones nativas solo existen en macOS; en el resto el clic es la acción.
+    const acciones = Array.isArray(extra?.actions) ? extra.actions : [];
+    if (ES_MAC && acciones.length > 0) opciones.actions = acciones;
     const aviso = new Notification(opciones);
     notificacionesActivas.add(aviso);
     const limpiar = () => notificacionesActivas.delete(aviso);
@@ -169,6 +172,14 @@ function notificar(titulo, cuerpo, alHacerClic) {
       limpiar();
       try {
         alHacerClic?.();
+      } catch {
+        /* notificación best-effort */
+      }
+    });
+    aviso.on("action", () => {
+      limpiar();
+      try {
+        extra?.onAction?.();
       } catch {
         /* notificación best-effort */
       }
@@ -926,14 +937,22 @@ function crearActualizador() {
     feed,
     autoUpdater,
     appIsPackaged: app.isPackaged,
-    onStatus: (estado) => {
-      if (estado.state === "available" && estado.version) {
-        notificar(
-          "Actualización disponible",
-          `Barry ${estado.version} está lista para descargar desde el feed de JUXA.`,
-          () => abrirAjustes(),
-        );
+    onNotify: (aviso) => {
+      if (aviso?.kind === "available") {
+        notificar(aviso.title, aviso.body, () => abrirAjustes());
+        return;
       }
+      if (aviso?.kind === "ready") {
+        const reiniciarEInstalar = () => {
+          if (updateManager?.install() !== true) abrirAjustes();
+        };
+        notificar(aviso.title, aviso.body, reiniciarEInstalar, {
+          actions: [{ type: "button", text: "Reiniciar e instalar" }],
+          onAction: reiniciarEInstalar,
+        });
+      }
+    },
+    onStatus: (estado) => {
       if (shellView && !shellView.webContents.isDestroyed()) {
         shellView.webContents.send("updates:update", estado);
       }

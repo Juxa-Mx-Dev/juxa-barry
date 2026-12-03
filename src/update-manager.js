@@ -23,6 +23,50 @@ const ESTADOS = new Set([
   "error",
 ]);
 
+// Chequeo periódico tipo Chrome: al arrancar y cada 4 horas. Solo consulta el
+// feed; nunca descarga ni instala sin una acción explícita del usuario.
+const INTERVALO_CHEQUEO_MS = 4 * 60 * 60 * 1000;
+
+/**
+ * Decide si una transición de estado merece una notificación nativa. Es una
+ * función pura para poder probarla sin Electron ni red.
+ *
+ * - `available`: una versión nueva apareció en el feed.
+ * - `ready`: la actualización ya se descargó y toca reiniciar.
+ * - Sin feed (`enabled: false`) nunca hay notificación.
+ */
+function notificacionParaTransicion(anterior, siguiente) {
+  if (!siguiente?.enabled) return null;
+  const previo = anterior?.state;
+  const version = siguiente.version ? String(siguiente.version) : null;
+  if (siguiente.state === "available" && previo !== "available") {
+    return {
+      kind: "available",
+      version,
+      title: "Actualización disponible",
+      body: version
+        ? `Barry ${version} está disponible. Haz clic para abrir Ajustes y descargarla.`
+        : "Hay una nueva versión de Barry. Haz clic para abrir Ajustes y descargarla.",
+    };
+  }
+  if (siguiente.state === "downloaded" && previo !== "downloaded") {
+    return {
+      kind: "ready",
+      version,
+      title: "Actualización lista; reiniciar",
+      body: version
+        ? `Barry ${version} ya se descargó. Haz clic para reiniciar e instalar.`
+        : "La actualización ya se descargó. Haz clic para reiniciar e instalar.",
+    };
+  }
+  return null;
+}
+
+/** Evita repetir la misma notificación cada 4 h para la misma versión. */
+function claveNotificacion(aviso) {
+  return aviso ? `${aviso.kind}:${aviso.version || "sin-version"}` : null;
+}
+
 function normalizarFeed(valor) {
   const crudo = typeof valor === "string" ? valor.trim() : "";
   if (!crudo) return null;
@@ -73,19 +117,28 @@ class UpdateManager {
    *   feed?: string | null,
    *   autoUpdater?: object | null,
    *   onStatus?: ((estado: object) => void) | null,
+   *   onNotify?: ((aviso: object) => void) | null,
    *   appIsPackaged?: boolean,
    *   autoCheck?: boolean,
    *   delayMs?: number,
+   *   intervalMs?: number,
    * }} [opciones]
    */
   constructor(opciones = {}) {
     this.feed = normalizarFeed(opciones.feed);
     this.autoUpdater = opciones.autoUpdater || null;
     this.onStatus = typeof opciones.onStatus === "function" ? opciones.onStatus : null;
+    this.onNotify = typeof opciones.onNotify === "function" ? opciones.onNotify : null;
     this.appIsPackaged = opciones.appIsPackaged === true;
     this.autoCheck = opciones.autoCheck !== false;
     this.delayMs = Number.isFinite(opciones.delayMs) ? Math.max(0, opciones.delayMs) : 15_000;
+    this.intervalMs = Number.isFinite(opciones.intervalMs)
+      ? Math.max(1_000, opciones.intervalMs)
+      : INTERVALO_CHEQUEO_MS;
     this.timer = null;
+    this.periodicoActivo = false;
+    this.notificados = new Set();
+    this.descargado = false;
     this.estado = estadoInicial(this.feed);
     if (this.feed) this.configurar();
   }
@@ -113,14 +166,26 @@ class UpdateManager {
       this.actualizar({ state: "checking", error: null });
     });
     actualizador.on?.("update-available", (info) => {
+      const version = info?.version ? String(info.version) : null;
+      // Si ya se descargó esta versión, no se pierde el botón "Reiniciar e
+      // instalar": un chequeo posterior no debe degradar el estado.
+      if (this.descargado && (!version || this.estado.version === version)) {
+        this.actualizar({ state: "downloaded", checkedAt: new Date().toISOString() });
+        return;
+      }
+      this.descargado = false;
       this.actualizar({
         state: "available",
-        version: info?.version ? String(info.version) : null,
+        version,
         error: null,
         checkedAt: new Date().toISOString(),
       });
     });
     actualizador.on?.("update-not-available", (info) => {
+      if (this.descargado) {
+        this.actualizar({ state: "downloaded", checkedAt: new Date().toISOString() });
+        return;
+      }
       this.actualizar({
         state: "not-available",
         version: info?.version ? String(info.version) : null,
@@ -139,6 +204,7 @@ class UpdateManager {
       });
     });
     actualizador.on?.("update-downloaded", (info) => {
+      this.descargado = true;
       this.actualizar({
         state: "downloaded",
         version: info?.version ? String(info.version) : this.estado.version,
@@ -147,6 +213,8 @@ class UpdateManager {
       });
     });
     actualizador.on?.("error", (error) => {
+      // Un fallo de chequeo no invalida una actualización ya descargada.
+      if (this.descargado) return;
       this.actualizar({
         state: "error",
         error: mensajeError(error),
@@ -156,6 +224,7 @@ class UpdateManager {
   }
 
   actualizar(cambios) {
+    const anterior = this.estado;
     const siguiente = { ...this.estado, ...cambios };
     if (!ESTADOS.has(siguiente.state)) siguiente.state = "error";
     this.estado = siguiente;
@@ -163,6 +232,16 @@ class UpdateManager {
       this.onStatus?.(this.status());
     } catch {
       /* la UI no debe romper el updater */
+    }
+    const aviso = notificacionParaTransicion(anterior, siguiente);
+    const clave = claveNotificacion(aviso);
+    if (aviso && clave && !this.notificados.has(clave)) {
+      this.notificados.add(clave);
+      try {
+        this.onNotify?.(aviso);
+      } catch {
+        /* la notificación es best-effort */
+      }
     }
   }
 
@@ -176,10 +255,15 @@ class UpdateManager {
       this.actualizar({ state: "error", error: "electron-updater no está disponible" });
       return this.status();
     }
+    // Evita chequeos concurrentes (manual + periódico o descarga en curso).
+    if (this.estado.state === "checking" || this.estado.state === "downloading") {
+      return this.status();
+    }
     this.actualizar({ state: "checking", error: null });
     try {
       await this.autoUpdater.checkForUpdates();
     } catch (error) {
+      if (this.descargado) return this.status();
       this.actualizar({
         state: "error",
         error: mensajeError(error),
@@ -214,19 +298,32 @@ class UpdateManager {
     }
   }
 
-  /** Comprobación diferida solo en app empaquetada y con feed configurado. */
+  /**
+   * Chequeo tipo Chrome: uno al arrancar (tras `delayMs`) y luego uno cada
+   * `intervalMs` (4 h por defecto). Solo en app empaquetada y con feed.
+   * No descarga ni instala: eso siempre lo decide el usuario.
+   */
   scheduleAutoCheck() {
     if (!this.feed || !this.autoCheck || !this.appIsPackaged) return false;
-    if (this.timer) clearTimeout(this.timer);
-    this.timer = setTimeout(() => {
-      this.timer = null;
-      void this.check();
-    }, this.delayMs);
-    this.timer.unref?.();
+    this.periodicoActivo = true;
+    this.programarChequeo(this.delayMs);
     return true;
   }
 
+  programarChequeo(esperaMs) {
+    if (!this.periodicoActivo) return;
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = setTimeout(async () => {
+      this.timer = null;
+      if (!this.periodicoActivo) return;
+      await this.check();
+      if (this.periodicoActivo) this.programarChequeo(this.intervalMs);
+    }, Math.max(0, esperaMs));
+    this.timer.unref?.();
+  }
+
   stop() {
+    this.periodicoActivo = false;
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
   }
@@ -237,4 +334,7 @@ module.exports = {
   normalizarFeed,
   feedDesdeEnv,
   estadoInicial,
+  notificacionParaTransicion,
+  claveNotificacion,
+  INTERVALO_CHEQUEO_MS,
 };
