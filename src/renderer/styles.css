@@ -640,3 +640,7 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 }
 .barry-autofill[hidden] { display: none; }
 .barry-autofill button { border: 1px solid var(--line); border-radius: 7px; background: var(--surface); color: var(--ink); font: inherit; font-size: 10.5px; padding: 3px 8px; cursor: pointer; }
+
+.overview-acciones { display:flex; gap:6px; margin-top:10px; }
+.overview-acciones .ia-accion { border:1px solid var(--line); border-radius:999px; padding:3px 9px; background:var(--surface); color:var(--muted); font:inherit; font-size:10.5px; cursor:pointer; }
+.overview-acciones .ia-accion[aria-pressed="true"] { color:var(--accent); border-color:var(--accent); }

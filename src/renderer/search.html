@@ -458,6 +458,10 @@
       const iaSources = document.getElementById("ia-sources");
       const iaSiguientes = document.getElementById("ia-siguientes");
       const iaPagina = document.getElementById("ia-pagina");
+      const overviewCopiar = document.getElementById("overview-copiar");
+      const overviewLike = document.getElementById("overview-like");
+      const overviewDislike = document.getElementById("overview-dislike");
+      let ultimoOverview = "";
       let contextoPagina = null;
       const iaLayout = document.getElementById("ia-layout");
       const iaNueva = document.getElementById("ia-nueva");
@@ -642,6 +646,19 @@
         abrir.target = "_blank";
         abrir.rel = "noopener noreferrer";
       }
+      overviewCopiar?.addEventListener("click", async () => {
+        try { await navigator.clipboard.writeText(ultimoOverview); overviewCopiar.textContent = "Copiado"; setTimeout(() => { overviewCopiar.textContent = "Copiar"; }, 1200); } catch { /* sin clipboard */ }
+      });
+      overviewLike?.addEventListener("click", () => {
+        const activo = overviewLike.getAttribute("aria-pressed") !== "true";
+        overviewLike.setAttribute("aria-pressed", activo ? "true" : "false");
+        overviewDislike?.setAttribute("aria-pressed", "false");
+      });
+      overviewDislike?.addEventListener("click", () => {
+        const activo = overviewDislike.getAttribute("aria-pressed") !== "true";
+        overviewDislike.setAttribute("aria-pressed", activo ? "true" : "false");
+        overviewLike?.setAttribute("aria-pressed", "false");
+      });
       function ocultarAd() {
         adActual = null;
         if (sponsor) sponsor.hidden = true;
@@ -935,6 +952,7 @@
 
         card.setAttribute("aria-busy", "false");
         card.querySelector(".overview-loading")?.remove();
+        ultimoOverview = respuesta.overview;
         const fuentesRespuesta =
           Array.isArray(respuesta.fuentes) && respuesta.fuentes.length
             ? respuesta.fuentes.map((fuente, indice) => ({
