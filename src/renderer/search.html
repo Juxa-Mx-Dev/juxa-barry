@@ -786,7 +786,7 @@
       function mensaje(error) {
         switch (error) {
           case "no_key":
-            return "JUXA Search no está conectado en este equipo. Configura BARRY_SEARCH_URL y BARRY_SEARCH_KEY al arrancar Barry.";
+            return "Barry Search no está disponible en este momento. Reintenta en unos minutos.";
           case "unauthorized":
             return "La búsqueda requiere autorización. Inicia sesión en JUXA/JXMail.";
           case "disabled":
@@ -1407,7 +1407,7 @@
         const consulta = String(texto || "").trim();
         if (!consulta) { estado("Escribe una consulta para IA."); return; }
         if (!window.barryStart?.webAI) {
-          estado("Modo IA no está conectado a la app. Reinicia Barry.", true);
+          estado("El modo IA no está disponible en este momento. Reintenta en unos minutos.", true);
           return;
         }
         const miGeneracion = ++generacion;
@@ -1467,7 +1467,7 @@
         resumen.textContent = "Buscando en JUXA Search";
         contador.textContent = "";
         if (!window.barryStart?.webSearch) {
-          estado("JUXA Search no está conectado a la app. Reinicia Barry.", true);
+          estado("Barry Search no está disponible en este momento. Reintenta en unos minutos.", true);
           return;
         }
         const respuesta = await window.barryStart.webSearch({ query: consulta, count, vertical });
