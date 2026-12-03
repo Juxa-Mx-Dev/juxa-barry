@@ -266,6 +266,14 @@ function pintarTabs() {
     wrapper.className = "barry-tab";
     wrapper.dataset.active = String(tab.id === activeId);
     if (tab.grupo) wrapper.dataset.grupo = tab.grupo;
+    if (tab.privada) {
+      wrapper.dataset.privada = "true";
+      const badge = document.createElement("span");
+      badge.className = "tab-privada";
+      badge.textContent = "◐";
+      badge.setAttribute("aria-label", "Pestaña de incógnito");
+      wrapper.appendChild(badge);
+    }
 
     const label = document.createElement("button");
     label.type = "button";

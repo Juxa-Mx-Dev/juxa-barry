@@ -166,6 +166,7 @@ function enviarTabs() {
       url: t.url,
       title: t.title,
       grupo: t.grupo || null,
+      privada: Boolean(t.privada),
     })),
   });
 }
@@ -366,11 +367,11 @@ async function actualizarCuentaJxmail() {
   return cuentaJxmail;
 }
 
-function crearTab(url = START_URL) {
+function crearTab(url = START_URL, privada = false) {
   const id = `tab_${++seq}`;
   const view = new WebContentsView({
     webPreferences: {
-      partition: PARTITION,
+      partition: privada ? "incognito" : PARTITION,
       preload: path.join(__dirname, "renderer", "start-preload.js"),
       contextIsolation: true,
       sandbox: true,
@@ -378,8 +379,10 @@ function crearTab(url = START_URL) {
     },
   });
 
+  const tab = { id, url: START_URL, title: "Nueva pestaña", view, privada: Boolean(privada) };
+  tabs.set(id, tab);
   view.webContents.setWindowOpenHandler(({ url: destino }) => {
-    if (esUrlSegura(destino)) crearTab(destino);
+    if (esUrlSegura(destino)) crearTab(destino, tab.privada);
     return { action: "deny" };
   });
 
@@ -389,7 +392,7 @@ function crearTab(url = START_URL) {
     // La página de error es local: el omnibox conserva la URL que falló.
     if (destino.startsWith(ERROR_URL)) return;
     t.url = destino;
-    if (historyStore && /^https?:\/\//i.test(destino)) historyStore.add({ url: destino, title: t.title });
+    if (historyStore && !t.privada && /^https?:\/\//i.test(destino)) historyStore.add({ url: destino, title: t.title });
     enviarTabs();
     enviarPanel();
   });
@@ -426,8 +429,6 @@ function crearTab(url = START_URL) {
     void view.webContents.loadURL(errorUrl);
   });
 
-  const tab = { id, url, title: "Nueva pestaña", view };
-  tabs.set(id, tab);
   if (esUrlSegura(url) || String(url).startsWith("file:")) view.webContents.loadURL(url);
   else view.webContents.loadURL("about:blank");
   return tab;
@@ -493,8 +494,8 @@ function mostrarAcercaDe() {
   });
 }
 
-function abrirEnTab(url) {
-  const tab = crearTab(url);
+function abrirEnTab(url, privada = false) {
+  const tab = crearTab(url, privada);
   activarTab(tab.id);
   return tab.id;
 }
@@ -511,6 +512,7 @@ function abrirMenuBarry() {
     { label: "Cuenta y sesiones…", click: abrirAjustes },
     { type: "separator" },
     { label: "Nueva pestaña", accelerator: "CmdOrCtrl+T", click: () => abrirEnTab(START_URL) },
+    { label: "Nueva pestaña de incógnito", accelerator: "CmdOrCtrl+Shift+N", click: () => abrirEnTab(START_URL, true) },
     {
       label: "Agrupar pestaña",
       submenu: [

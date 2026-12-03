@@ -622,3 +622,6 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 .barry-tab[data-grupo="rojo"] { box-shadow: inset 0 2px 0 #ff3b30; }
 .barry-tab[data-grupo="morado"] { box-shadow: inset 0 2px 0 #af52de; }
 .barry-tab[data-grupo="gris"] { box-shadow: inset 0 2px 0 #8e8e93; }
+
+.barry-tab[data-privada="true"] { background: color-mix(in srgb, var(--b-elevated) 88%, #6b5bd2 12%); }
+.tab-privada { font-size: 10px; color: #8f86ff; margin-left: 2px; }
