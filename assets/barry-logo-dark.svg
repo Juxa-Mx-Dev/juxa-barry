@@ -8,10 +8,9 @@
   <g transform="translate(8 8) scale(0.75)">
     <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#barry-logo-dark-cobalt)"/>
     <ellipse cx="32" cy="32" rx="24" ry="10" fill="none" stroke="#FFFFFF" stroke-opacity="0.28" stroke-width="1.5" transform="rotate(-24 32 32)"/>
-    <path d="M8 46h12M6 52h8" stroke="#19D3FF" stroke-opacity="0.65" stroke-width="2" stroke-linecap="round"/>
-    <path d="M37 6 L17 36 H30 L24 58 L48 27 H35 L37 6 Z" fill="#FFFFFF"/>
-    <path d="M46 20 L56 32 L46 44" fill="none" stroke="#19D3FF" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-    <circle cx="52" cy="14" r="3" fill="#FFC857"/>
+    <path fill-rule="evenodd" d="M20 12H34C43 12 49 18 49 26C49 31 46 35 41 37C47 39 50 44 50 49C50 56 43 60 34 60H20V12ZM29 21V31H34C38 31 40 29 40 26C40 23 38 21 34 21H29ZM29 39V51H34C39 51 41 49 41 45C41 42 39 39 34 39H29Z" fill="#FFFFFF"/>
+    <path d="M37 17L30 27H35L32 36L40 25H35L37 17Z" fill="#19D3FF"/>
+    <circle cx="51" cy="14" r="2.5" fill="#FFC857"/>
   </g>
   <text x="72" y="38" font-family="Inter, 'Google Sans', Arial, sans-serif" font-size="30" font-weight="700" fill="#F8FAFD">Barry</text>
   <path d="M72 47h98" stroke="#19D3FF" stroke-width="2" stroke-linecap="round" opacity="0.85"/>

@@ -8,12 +8,15 @@
 ## Idea
 
 Barry se inspira en la velocidad y la dirección de un rayo, no en copiar una
-marca existente. El isotipo combina:
+marca existente. El isotipo final (ronda L5) combina:
 
-- **Rayo blanco:** velocidad y arranque.
-- **Chevron cian:** dirección hacia adelante, “siguiente”.
+- **B geométrica:** identidad Barry, legible a 16 px.
+- **Rayo cian dentro del contador:** velocidad y arranque.
 - **Órbita fina:** contexto JUXA, navegación y sesión.
 - **Chispa ámbar:** criterio humano; la IA acelera, la persona decide.
+
+Los 5 conceptos de la exploración viven en `assets/concepts/`
+(`barry-01-bolt.svg` … `barry-05-b-orbit.svg`); se eligió `barry-02-b-bolt`.
 
 La referencia cultural es “el velocista”, pero el diseño es propio: **no** se
 usa el traje rojo, el óvalo amarillo ni el logo de The Flash/DC. “Barry” es un

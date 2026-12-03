@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Barry by JUXA">
-  <path d="M37 6 L17 36 H30 L24 58 L48 27 H35 L37 6 Z" fill="#FFFFFF"/>
-  <path d="M46 20 L56 32 L46 44" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path fill-rule="evenodd" d="M20 12H34C43 12 49 18 49 26C49 31 46 35 41 37C47 39 50 44 50 49C50 56 43 60 34 60H20V12ZM29 21V31H34C38 31 40 29 40 26C40 23 38 21 34 21H29ZM29 39V51H34C39 51 41 49 41 45C41 42 39 39 34 39H29Z" fill="#FFFFFF"/>
+  <path d="M37 17L30 27H35L32 36L40 25H35L37 17Z" fill="#FFFFFF" opacity="0.65"/>
   <ellipse cx="32" cy="32" rx="24" ry="10" fill="none" stroke="#FFFFFF" stroke-opacity="0.35" stroke-width="1.5" transform="rotate(-24 32 32)"/>
 </svg>
