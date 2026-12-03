@@ -103,6 +103,8 @@ contextBridge.exposeInMainWorld("barry", {
     installZip: () => ipcRenderer.invoke("extensions:install-zip"),
     setEnabled: (key, enabled) =>
       ipcRenderer.invoke("extensions:set-enabled", String(key || ""), enabled === true),
+    setDeveloperMode: (enabled) =>
+      ipcRenderer.invoke("extensions:set-developer-mode", enabled === true),
     remove: (key) => ipcRenderer.invoke("extensions:remove", String(key || "")),
     openFolder: () => ipcRenderer.invoke("extensions:open-folder"),
   },

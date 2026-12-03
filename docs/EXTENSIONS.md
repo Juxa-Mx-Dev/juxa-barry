@@ -1,20 +1,9 @@
 # Extensiones locales de Barry
 
 Barry instala extensiones locales desde una carpeta o un ZIP, valida su
-`manifest.json` y las carga con **`session.loadExtension` de Electron/Chromium**.
-El usuario las ve en Ajustes → Extensiones, con sus permisos declarados y su
-estado real. No hay tienda, descargas remotas ni auto-actualización.
-
-## Qué hace el manager
-
-- Instala una **carpeta** o un **ZIP** y valida el manifest antes de copiar nada.
-- Lista las extensiones activas, desactivadas y con error, más las cargadas
-  fuera del manager.
-- Activa/desactiva con `session.loadExtension` / `session.removeExtension`.
-- Elimina la carpeta local y el registro.
-- Muestra los permisos de API y de host tal como los declara el manifest.
-- Si Chromium rechaza la carga, conserva el error y permite reintentar. Nunca
-  simula que una extensión está activa.
+`manifest.json`, guarda el estado en `userData/extensions.json` y ejecuta
+**solo content scripts** en un mundo aislado de Chromium. No hay tienda, no hay
+descargas remotas y no hay auto-actualización.
 
 ## Manifest mínimo
 
@@ -24,102 +13,179 @@ estado real. No hay tienda, descargas remotas ni auto-actualización.
   "name": "Resaltador JUXA",
   "version": "1.0.0",
   "description": "Resalta citas en páginas permitidas.",
-  "permissions": ["storage"],
-  "host_permissions": ["https://*.example.com/*"],
-  "action": { "default_title": "Resaltador" },
+  "permissions": ["storage", "notifications"],
   "content_scripts": [
     {
       "matches": ["https://*.example.com/*"],
       "js": ["content.js"],
-      "css": ["content.css"]
+      "css": ["content.css"],
+      "run_at": "document_idle"
     }
-  ]
+  ],
+  "action": { "default_title": "Resaltador" }
 }
 ```
 
-Carpeta resultante:
+Ejemplo instalable: [examples/extension-demo](examples/extension-demo). Activa el
+modo desarrollador y elige esa carpeta; el script agrega un marcador en
+`example.com` y `*.example.org`.
 
-```text
-mi-extension/
-├── manifest.json
-├── content.js
-└── content.css
-```
+`name` es la identidad local: reinstalar una extensión con el mismo `name`
+actualiza su carpeta y conserva el estado activa/desactivada. El id interno es
+`ext_<slug>-<hash8(name)>`.
 
-El nombre se recorta a 75 caracteres y la descripción a 132. La versión usa 1 a
-4 enteros separados por punto. El manifest debe ser JSON válido.
+## Flujo de instalación
 
-## Validación antes de cargar
+1. Se lee `manifest.json` con un límite de 64 KiB. JSON inválido, campos
+   obligatorios ausentes o versiones mal formadas se rechazan con motivo.
+2. Se validan permisos contra un registro conocido. Un permiso desconocido
+   rechaza la instalación; no se aceptan strings arbitrarios.
+3. Se validan los `content_scripts`: al menos uno, `matches` HTTP(S), rutas
+   relativas sin `..`, `run_at` en `document_end`/`document_idle`,
+   `all_frames: false`, `world: ISOLATED`, sin `document_start`.
+4. Se inventaría la carpeta o el ZIP con límites. Se rechazan symlinks,
+   archivos especiales, `.git`/`.svn`/`.hg`/`.ssh`, `.env*` (excepto
+   `.env.example`), claves privadas y paquetes que superen los topes.
+5. Se copia/extrae a `userData/extensions/.staging-*`, se verifica que todos
+   los archivos declarados existan y se reemplaza la carpeta final de forma
+   atómica (con rollback si falla el guardado del estado).
+6. Se persiste el registro en `userData/extensions.json`.
 
-1. `manifest_version` 2 o 3 (MV3 recomendado; MV2 genera aviso).
-2. `name`, `version` y `description` con formato válido.
-3. `permissions`, `optional_permissions`, `host_permissions` y
-   `optional_host_permissions` como listas de strings.
-4. Patrones de host solo HTTP(S) o `<all_urls>`; otros esquemas se rechazan.
-5. `content_scripts` y `background` con rutas **locales**, nunca URLs remotas.
-6. CSP: `unsafe-eval` genera aviso; orígenes remotos de script son error.
-7. ZIP clásico: sin cifrado, sin ZIP64, sin symlinks, sin rutas `..`, CRC
-   válido y dentro de límites.
-8. Nada de `.env` (salvo `.env.example`), claves privadas, `.npmrc`, `.netrc`
-   ni carpetas `.git`/`.ssh` dentro del paquete.
-
-### Límites del manager
+### Límites
 
 | Límite | Valor |
 |---|---|
-| `manifest.json` | 1 MiB |
-| ZIP comprimido | 64 MiB |
-| Archivos descomprimidos | 5,000 |
-| Peso total descomprimido | 100 MiB |
-| Peso por archivo | 16 MiB |
-| Entradas del ZIP | 2,000 |
-| Permisos / hosts | 64 entradas |
-| Extensiones registradas | 200 |
+| `manifest.json` | 64 KiB |
+| Archivos por extensión | 500 |
+| Peso total descomprimido | 10 MiB |
+| Peso por archivo | 2 MiB |
+| Profundidad de carpetas | 8 |
+| ZIP comprimido | 20 MiB |
+| Entradas del ZIP | 500 |
+| Permisos declarados | 20 |
+| Content scripts | 20 |
+| Matches por content script | 30 |
 
-## Dónde vive
+El lector ZIP solo admite ZIP clásico, sin cifrado, métodos 0 (almacenado) y 8
+(deflate). Rechaza ZIP64, symlinks, entradas duplicadas, rutas absolutas,
+traversal, CRC inválido y nombres incoherentes entre header local y central.
 
-- Estado: `userData/extensions-<perfil>.json`.
-- Archivos: `userData/extensions/<perfil>/<clave>/`.
-- Runtime: la partición del perfil activo
-  (`persist:barry` o la del perfil), con `allowFileAccess: true`.
-- Al arrancar se cargan las marcadas como activas antes de crear pestañas.
-- El ID real (`extensión de Chromium`) se guarda tras la carga; la clave local
-  es la carpeta gestionada.
+## Modelo de ejecución
+
+- **Persistencia:** `userData/extensions.json` (metadatos y `developerMode`).
+  Archivos: `userData/extensions/<id>/`.
+- **Inyección:** `webContents.executeJavaScriptInIsolatedWorld(worldId,
+  [{ code }])`, con un `worldId` estable por extensión y pestaña (≥ 1000). El
+  script ve el DOM, pero no las variables JavaScript de la página ni Node.
+- **CSS:** `webContents.insertCSS`; las claves se guardan por pestaña y
+  extensión para retirarlas al desactivar.
+- **Momentos:** `document_end` se inyecta en `dom-ready`; `document_idle` en
+  `did-finish-load`. Solo frame principal.
+- **Páginas permitidas:** la URL debe ser `http:`/`https:`, pasar la política
+  de Barry (`url-policy`: allowlist/blocklist, loopback y metadata bloqueados) y
+  coincidir con un `matches` del content script.
+- **Exclusiones:** pestañas privadas, páginas `file://` (inicio, búsqueda,
+  error), el shell de Ajustes y cualquier frame hijo.
+- **Ciclo de vida:** al activar o instalar se intenta inyectar en las pestañas
+  abiertas que coincidan. Al desactivar se retira el CSS; el JavaScript ya
+  ejecutado permanece hasta recargar la pestaña.
+- **Acción:** `action.default_title` y `default_icon` se validan y se muestran
+  como metadatos. No se abren popups ni páginas de extensión con privilegios.
+- **Modo desarrollador:** habilita instalar carpetas sin empaquetar. Los ZIP se
+  pueden instalar siempre. El botón de carpeta queda deshabilitado si el modo
+  está apagado.
+- **Sin código en main:** el proceso principal solo lee JSON, copia archivos y
+  ejecuta content scripts por la API aislada de `webContents`. Nunca hace
+  `require()`, `eval()` ni `session.loadExtension` del paquete instalado.
+- **IPC:** los handlers `extensions:*` solo aceptan al `webContents` del shell
+  de Barry; un renderer de página no puede instalar, borrar ni activar nada.
 
 ## Modelo de amenaza
 
+### Activos
+
+- Contenido y sesión de las páginas que el usuario visita (DOM, cookies de la
+  partición, formularios, tokens en memoria).
+- `userData` de Barry (historial, ajustes, archivos locales, estado de
+  extensiones).
+- Integridad del proceso principal y de la UI de Ajustes.
+
+### Adversarios
+
+- **Extensión maliciosa:** un paquete local que el usuario instala. Es el
+  adversario principal. Tiene código arbitrario en el renderer por diseño.
+- **Página maliciosa:** intenta escapar del mundo aislado, confundir a la UI o
+  inducir a instalar algo.
+- **Atacante local:** modifica archivos en `userData` o el paquete antes de
+  instalarlo.
+- **Paquete corrupto o zip bomb:** busca agotar disco/memoria o escapar del
+  destino.
+
+### Límites de confianza y mitigaciones
+
 | Amenaza | Mitigación |
 |---|---|
-| Traversal / escritura fuera del destino | Validación de cada ruta y comprobación de prefijo antes de copiar/extraer. |
-| Zip bomb / agotamiento | Límites de entradas, bytes y `maxOutputLength` en inflate. |
-| Symlinks | Se omiten en la copia; el lector ZIP los rechaza. |
-| Secretos del desarrollador | Se rechazan `.env*` (excepto `.env.example`), claves y `.npmrc`/`.netrc`. |
-| Código de extensión en main | El manager no importa ni evalúa el paquete; lo carga Chromium. |
-| Permisos falsos | Se muestran los declarados; las APIs reales las aplica Chromium según el manifest. |
-| IPC desde una página | Los handlers `extensions:*` solo aceptan al `webContents` del shell de Ajustes. |
-| Estado mentiroso | La lista compara el store con `session.getAllExtensions()`; un fallo de carga se muestra como error. |
+| Traversal / escritura fuera del destino | Validación de cada ruta, `path.resolve` + comprobación de prefijo, rechazo de `..`, rutas absolutas y backslashes. |
+| Zip bomb / agotamiento | Límites de entradas, bytes comprimidos/descomprimidos, bytes por archivo y `maxOutputLength` en inflate. |
+| Symlinks y archivos especiales | `lstat`, rechazo de symlinks en origen, ZIP, copia y lectura; realpath acotado a la carpeta gestionada. |
+| Secretos dentro del paquete | Rechazo de `.env*` (excepto `.env.example`), claves privadas, `.npmrc`, `.netrc` y `.git`. |
+| Código de extensión en main | El instalador no importa ni evalúa el paquete; el runtime usa `executeJavaScriptInIsolatedWorld`. |
+| Colisión entre extensiones | Un `worldId` distinto por extensión y pestaña; no comparten globals. |
+| Inyección en páginas no permitidas | `matches` + `url-policy` + solo HTTP(S) + exclusión de privadas/shell. |
+| Permisos falsos | Registro cerrado de permisos conocidos; los desconocidos rechazan el manifest. |
+| IPC desde una página | Comprobación de `event.sender.id === shellView.webContents.id`. |
+| Manifest que promete de más | Se rechazan background, service workers, popups, `host_permissions`, `optional_*`, `content_security_policy`, `web_accessible_resources`, `commands`, etc. |
+| Zip con nombre mentiroso | Se compara el nombre del header local con el central y se verifica CRC. |
 
 ### Riesgos residuales (honestos)
 
-1. **Instalar una extensión es ejecutar código en el navegador.** Chromium
-   aplica los permisos declarados, pero una extensión maliciosa puede leer o
-   modificar lo que el usuario ve. La instalación es una decisión de confianza.
-2. **No hay firma ni identidad de editor.** Se confía en el paquete local.
-3. **No hay auto-actualización.** Actualizar exige reinstalar.
-4. **Electron soporta un subconjunto de las APIs de Chrome.** Una extensión que
-   funciona en Chrome puede fallar en Barry; el error se muestra tal cual.
-5. **Sin tienda ni revisión automática.** El portal `/developers` es un envío
-   manual para el programa en borrador; no publica nada.
-6. **Sin pagos.** El revenue share 70/30 y el umbral USD 50 del portal son un
-   borrador no vinculante; no hay pasarela ni payout.
+1. **Instalar una extensión es ejecutar código en el renderer.** Un content
+   script tiene acceso completo al DOM de la página y puede leer o modificar
+   formularios, texto y credenciales visibles. El aislamiento impide tocar las
+   variables JS de la página y Node, pero **no** impide exfiltrar lo que el DOM
+   expone. La instalación es una decisión de confianza del usuario.
+2. **Los permisos son declarativos, no concesiones.** Barry no implementa
+   `chrome.cookies`, `chrome.history`, `chrome.tabs` ni APIs equivalentes. Un
+   manifest que declare `cookies` no obtiene cookies; el permiso solo se muestra
+   con su riesgo. Los permisos desconocidos se rechazan.
+3. **No hay firma ni identidad de editor.** Se confía en el paquete local que el
+   usuario elige. No hay verificación criptográfica, reputación ni tienda.
+4. **No hay auto-actualización.** Actualizar exige reinstalar el paquete.
+5. **`executeJavaScriptInIsolatedWorld` es una API privilegiada** que no está
+   sujeta a la CSP de la página. Es intencional para content scripts, pero
+   significa que la CSP del sitio no limita al código de la extensión.
+6. **Ataque local / TOCTOU.** Un atacante con escritura en `userData` puede
+   alterar archivos después de la instalación. El runtime vuelve a comprobar
+   que el archivo resuelva dentro de la carpeta gestionada, pero no puede
+   defender un equipo ya comprometido.
+7. **Sin limpieza de JS al desactivar.** El JavaScript ya ejecutado sigue vivo
+   hasta recargar. Solo el CSS insertado se retira.
+8. **Sin `document_start`, `all_frames` ni navegación SPA.** Los scripts se
+   inyectan en carga completa del frame principal; un `pushState` no dispara una
+   nueva inyección.
+9. **Extensiones globales, no por perfil.** El archivo exigido es
+   `userData/extensions.json`; el estado se comparte entre perfiles de Barry.
+10. **Acción sin popup.** `action` se valida y se muestra, pero no hay UI de
+    acción en la barra ni popup.
 
 ## Verificación
 
 ```bash
-npm test        # manager, manifest, ZIP, store, permisos y resto del navegador
-npm run check   # sintaxis de main/preload/renderer y módulos
+npm test        # incluye manifest, store, permisos, ZIP, instalador y runtime
+npm run check   # sintaxis de main/preload/renderer y módulos nuevos
 ```
 
-Los tests puros usan un adapter falso para el manager y un ZIP generado en el
-test. La carga real con Chromium se verifica con la app en vivo; no se simula
-una extensión activa.
+Los tests puros cubren validación/rechazo de manifest, persistencia, permisos,
+match patterns, ZIP (traversal, symlink, CRC, límites), instalación desde
+carpeta/ZIP y selección por URL/política. La inyección real se verificó con
+Electron y CDP el 2026-12-03:
+
+- `userData` temporal con la extensión demo instalada por el instalador real.
+- `http://example.com:8099/` servida en local con `--host-resolver-rules` y
+  abierta con el deep link `juxa://open`.
+- Resultado: `#barry-demo-badge` presente en el DOM y
+  `typeof globalThis.__barryDemoIsolated === "undefined"` en el mundo principal
+  de la página. El content script corrió, pero su global solo existe en el
+  mundo aislado.
+
+No se simula una extensión activa en los tests.

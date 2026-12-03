@@ -1336,13 +1336,29 @@ function pintarSettings(data) {
     estadoActualizaciones,
   );
 
-  // Extensiones — runtime real de Chromium vía session.loadExtension. La UI
-  // solo muestra el estado que reporta main; nunca inventa una extensión activa.
+  // Extensiones — runtime local de content scripts aislados. La UI solo
+  // muestra el estado que reporta main; nunca inventa una extensión activa.
   const extensionesCard = tarjetaSettings("Extensiones");
   const notaExtensiones = document.createElement("p");
   notaExtensiones.className = "barry-setting-hint";
   notaExtensiones.textContent =
-    "Extensiones locales cargadas con el runtime de Chromium (session.loadExtension). Barry no incluye tienda, no descarga código remoto y no las actualiza solo. Los permisos se muestran tal como los declara el manifest.";
+    "Content scripts aislados por extensión. Solo se ejecutan en páginas HTTP(S) que coincidan con sus match patterns y la política de URL; no hay APIs privilegiadas ni código de extensión en el proceso main.";
+  const filaModoDev = document.createElement("label");
+  filaModoDev.className = "barry-setting-row";
+  const textoModoDev = document.createElement("span");
+  textoModoDev.textContent = "Modo desarrollador (instalar carpetas sin empaquetar)";
+  const checkModoDev = document.createElement("input");
+  checkModoDev.type = "checkbox";
+  checkModoDev.id = "settings-extension-developer";
+  checkModoDev.addEventListener("change", async () => {
+    const resultado = await api.extensions?.setDeveloperMode?.(checkModoDev.checked);
+    if (resultado?.ok !== true) {
+      estadoExtensiones.textContent = "No se pudo cambiar el modo desarrollador.";
+      checkModoDev.checked = !checkModoDev.checked;
+    }
+    await cargarExtensiones();
+  });
+  filaModoDev.append(textoModoDev, checkModoDev);
   const filaExtensiones = document.createElement("div");
   filaExtensiones.className = "barry-setting-inline";
   const instalarCarpeta = document.createElement("button");
@@ -1401,6 +1417,12 @@ function pintarSettings(data) {
       listaExtensiones.appendChild(error);
       return;
     }
+    const modoDesarrollador = datos.developerMode === true;
+    checkModoDev.checked = modoDesarrollador;
+    instalarCarpeta.disabled = !modoDesarrollador;
+    instalarCarpeta.title = modoDesarrollador
+      ? "Instalar una carpeta con manifest.json"
+      : "Activa el modo desarrollador para instalar carpetas.";
     if (datos.ready === false) {
       estadoExtensiones.textContent = "El runtime de extensiones no está disponible en este arranque.";
     }
@@ -1459,7 +1481,7 @@ function pintarSettings(data) {
           chip.textContent = info ? `${info.etiqueta} · ${info.riesgo}` : permiso;
           chip.dataset.risk = info?.riesgo || "";
           chip.title = info
-            ? `${info.descripcion} (declarado en el manifest; lo aplica Chromium)`
+            ? `${info.descripcion} (declarado; este runtime no expone la API)`
             : "Permiso o sitio declarado en el manifest.";
           filaPermisos.appendChild(chip);
         }
@@ -1483,10 +1505,16 @@ function pintarSettings(data) {
         avisos.textContent = `Avisos: ${extension.warnings.join(", ")}`;
         item.appendChild(avisos);
       }
+      if (extension.actionTitle) {
+        const accion = document.createElement("p");
+        accion.className = "barry-setting-hint";
+        accion.textContent = `Acción declarada: ${extension.actionTitle} (sin popup en este runtime).`;
+        item.appendChild(accion);
+      }
       if (extension.error) {
         const error = document.createElement("p");
         error.className = "barry-ext-error";
-        error.textContent = `Error de carga: ${extension.error}`;
+        error.textContent = `Último error de inyección: ${extension.error}`;
         item.appendChild(error);
       }
       if (extension.status === "external") {
@@ -1572,7 +1600,7 @@ function pintarSettings(data) {
       : `No se pudo abrir: ${resultado?.detail || resultado?.error || "error"}`;
   });
   void cargarExtensiones();
-  extensionesCard.append(notaExtensiones, filaExtensiones, listaExtensiones);
+  extensionesCard.append(notaExtensiones, filaModoDev, filaExtensiones, listaExtensiones);
 
   // Atajos.
   const atajos = tarjetaSettings("Atajos");

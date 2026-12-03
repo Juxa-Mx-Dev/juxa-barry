@@ -57,14 +57,14 @@ las fuentes no alcanzan. Sin BFF se puede usar el fallback directo con
 - **Emparejamiento:** `device_id` persistente en
   `userData/device-pairing.json` (sin secretos). Se muestra/copia desde
   Ajustes, el menú y `--show-device-id` / `--copy-device-id`.
-- **Extensiones:** manager local real sobre `session.loadExtension` de
-  Electron/Chromium. Instala carpetas o ZIP con `manifest.json` validado
-  (nombre, versión, permisos de API/host, rutas locales, CSP), lista el estado
-  real (activa/desactivada/error de Chromium), activa/desactiva, elimina y
-  muestra los permisos declarados. Estado y archivos se separan por perfil en
-  `userData/extensions-<perfil>.json` y `userData/extensions/<perfil>/`. Sin
-  tienda, sin código remoto, sin auto-actualización y sin simular una extensión
-  activa; si Chromium la rechaza se muestra el error y se puede reintentar.
+- **Extensiones:** runtime local de content scripts aislados. Instala carpetas
+  o ZIP con `manifest.json` validado (nombre, versión, permisos, content
+  scripts, action), persiste en `userData/extensions.json` + archivos en
+  `userData/extensions/<id>/`, lista, activa/desactiva y desinstala. Los
+  content scripts se inyectan solo en páginas HTTP(S) que cumplan sus `matches`
+  y la política de URLs, con `executeJavaScriptInIsolatedWorld`; nunca se
+  ejecuta código de la extensión en main ni se usa `session.loadExtension`.
+  Modelo de amenaza, límites y gaps en [docs/EXTENSIONS.md](docs/EXTENSIONS.md).
 
 ## Release, firma y feed
 

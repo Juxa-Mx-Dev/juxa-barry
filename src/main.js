@@ -61,7 +61,9 @@ const { UpdateManager, feedDesdeEnv } = require("./update-manager");
 const { LocalFilesStore } = require("./local-files");
 const { SchedulerStore } = require("./scheduler");
 const { DevicePairingStore } = require("./device-pairing");
-const { ExtensionManager, ExtensionStore } = require("./extension-manager");
+const { ExtensionStore } = require("./extensions/store");
+const { ExtensionInstaller, ExtensionError } = require("./extensions/installer");
+const { seleccionarParaUrl } = require("./extensions/runtime");
 const { describirPermiso } = require("./extensions/permisos");
 
 const TOOLBAR_HEIGHT = 88;
@@ -123,7 +125,10 @@ let localFilesStore = null;
 let schedulerStore = null;
 let schedulerTimer = null;
 let devicePairingStore = null;
-let extensionManager = null;
+let extensionStore = null;
+let extensionInstaller = null;
+let extensionWorldSeq = 0;
+const extensionErrors = new Map();
 let updateManager = null;
 const downloads = [];
 
@@ -722,6 +727,8 @@ function crearTab(url = START_URL, privada = false) {
     title: "Nueva pestaña",
     view,
     privada: Boolean(privada),
+    extensionCss: new Map(),
+    extensionWorlds: new Map(),
   };
   tabs.set(id, tab);
   view.webContents.setWindowOpenHandler(({ url: destino }) => {
@@ -747,6 +754,8 @@ function crearTab(url = START_URL, privada = false) {
   view.webContents.on("did-navigate", (_e, destino) => {
     const t = tabs.get(id);
     if (!t) return;
+    // Las hojas insertadas por insertCSS mueren con la navegación.
+    t.extensionCss = new Map();
     // La página de error es local: el omnibox conserva la URL que falló.
     if (destino.startsWith(ERROR_URL)) return;
     t.url = destino;
@@ -755,7 +764,12 @@ function crearTab(url = START_URL, privada = false) {
     enviarPanel();
   });
 
+  view.webContents.on("dom-ready", () => {
+    void inyectarContentScriptsEnTab(tab, "document_end");
+  });
+
   view.webContents.on("did-finish-load", () => {
+    void inyectarContentScriptsEnTab(tab, "document_idle");
     if (!view.webContents.getURL().startsWith(JXMAIL_URL)) return;
     void actualizarCuentaJxmail();
   });
@@ -860,101 +874,215 @@ function esContextoShell(evento) {
   );
 }
 
-function crearExtensionManager(perfilId) {
-  const perfil = String(perfilId || "principal");
-  const rootDir = path.join(app.getPath("userData"), "extensions", perfil);
-  const store = new ExtensionStore(
-    path.join(app.getPath("userData"), `extensions-${perfil}.json`),
-  );
-  return new ExtensionManager({
-    rootDir,
-    store,
-    adapter: {
-      loadExtension: (directorio) =>
-        session.fromPartition(PARTITION).loadExtension(directorio, { allowFileAccess: true }),
-      removeExtension: (id) => session.fromPartition(PARTITION).removeExtension(id),
-      getAllExtensions: () => session.fromPartition(PARTITION).getAllExtensions(),
-    },
-  });
-}
-
-/**
- * Estado público para Ajustes. Los permisos se muestran tal como los declara
- * el manifest; el runtime real es Chromium vía session.loadExtension.
- */
-function estadoExtensiones() {
-  if (!extensionManager) {
-    return { ok: true, ready: false, empty: true, active: 0, extensions: [] };
-  }
-  const listado = extensionManager.list();
+function extensionPublica(registro) {
+  const matches = [...new Set(registro.contentScripts.flatMap((script) => script.matches))];
   return {
-    ...listado,
-    ready: true,
-    extensions: listado.extensions.map((extension) => ({
-      ...extension,
-      permissionDetails: (extension.permissions || [])
-        .map((id) => describirPermiso(id))
-        .filter(Boolean),
-    })),
+    key: registro.id,
+    id: registro.id,
+    name: registro.name,
+    version: registro.version,
+    description: registro.description,
+    manifestVersion: 3,
+    permissions: [...registro.permissions],
+    permissionDetails: registro.permissions.map((id) => describirPermiso(id)).filter(Boolean),
+    hostPermissions: matches,
+    matches,
+    warnings: [],
+    enabled: registro.enabled,
+    loaded: registro.enabled,
+    managed: true,
+    status: registro.enabled ? "active" : "disabled",
+    error: extensionErrors.get(registro.id) || null,
+    actionTitle: registro.action?.defaultTitle || null,
+    installedAt: registro.installedAt,
+    updatedAt: registro.updatedAt,
+    source: registro.source,
   };
 }
 
-function detalleErrorExtension(resultado) {
-  return [
-    resultado?.detail,
-    ...(resultado?.errors || []),
-    ...(resultado?.warnings || []).map((warning) => `Aviso: ${warning}`),
-  ]
-    .filter(Boolean)
-    .join("\n");
+function estadoExtensiones() {
+  if (!extensionStore) {
+    return { ok: true, ready: false, empty: true, active: 0, developerMode: false, extensions: [] };
+  }
+  const extensiones = extensionStore.list().map(extensionPublica);
+  return {
+    ok: true,
+    ready: true,
+    empty: extensiones.length === 0,
+    active: extensiones.filter((extension) => extension.enabled).length,
+    developerMode: extensionStore.developerMode(),
+    extensions: extensiones,
+  };
 }
 
-async function avisarResultadoExtension(resultado, origen) {
-  if (resultado?.ok) {
-    notificar(
-      "Extensión instalada",
-      `${resultado.extension?.name || "Extensión"} · v${resultado.extension?.version || "?"}`,
-      () => abrirAjustes(),
-    );
+function registrarErrorExtension(id, error) {
+  const mensaje = recorte(String(error?.message || error || "error_desconocido"), 400);
+  extensionErrors.set(id, mensaje);
+}
+
+function limpiarErrorExtension(id) {
+  extensionErrors.delete(id);
+}
+
+function mundoExtension(tab, id) {
+  if (!tab.extensionWorlds) tab.extensionWorlds = new Map();
+  if (!tab.extensionWorlds.has(id)) {
+    extensionWorldSeq += 1;
+    tab.extensionWorlds.set(id, 1000 + (extensionWorldSeq % 100000000));
+  }
+  return tab.extensionWorlds.get(id);
+}
+
+async function insertarCssExtension(tab, extension, ruta) {
+  const wc = tab.view.webContents;
+  if (!wc || wc.isDestroyed()) return;
+  if (!tab.extensionCss) tab.extensionCss = new Map();
+  const porExtension = tab.extensionCss.get(extension.id) || new Map();
+  if (porExtension.has(ruta)) return;
+  const css = extensionInstaller.leerArchivo(extension.id, ruta);
+  const key = await wc.insertCSS(css, { cssOrigin: "author" });
+  porExtension.set(ruta, key);
+  tab.extensionCss.set(extension.id, porExtension);
+}
+
+async function inyectarContentScriptsEnTab(tab, runAt) {
+  if (!extensionStore || !extensionInstaller || !tab || tab.privada) return;
+  const wc = tab.view.webContents;
+  if (!wc || wc.isDestroyed()) return;
+  const url = wc.getURL();
+  const seleccion = seleccionarParaUrl(extensionStore.list(), url, {
+    privada: tab.privada,
+    politica: politicaUrlActiva(),
+    runAt,
+  });
+  for (const { extension, contentScripts } of seleccion) {
+    for (const script of contentScripts) {
+      for (const ruta of script.css) {
+        try {
+          await insertarCssExtension(tab, extension, ruta);
+        } catch (error) {
+          registrarErrorExtension(extension.id, `${ruta}: ${error?.message || error}`);
+        }
+      }
+      for (const ruta of script.js) {
+        if (wc.isDestroyed()) return;
+        try {
+          const codigo = extensionInstaller.leerArchivo(extension.id, ruta);
+          await wc.executeJavaScriptInIsolatedWorld(mundoExtension(tab, extension.id), [{ code: codigo }], false);
+        } catch (error) {
+          registrarErrorExtension(extension.id, `${ruta}: ${error?.message || error}`);
+        }
+      }
+    }
+  }
+}
+
+async function retirarCssExtension(extensionId) {
+  for (const tab of tabs.values()) {
+    const porExtension = tab.extensionCss?.get(extensionId);
+    if (!porExtension) continue;
+    for (const key of porExtension.values()) {
+      try {
+        await tab.view.webContents.removeInsertedCSS(key);
+      } catch {
+        /* la pestaña pudo navegar o cerrarse */
+      }
+    }
+    tab.extensionCss.delete(extensionId);
+  }
+}
+
+async function aplicarExtensionEnTabs(registro) {
+  if (!registro?.enabled) return;
+  for (const tab of [...tabs.values()]) {
+    if (tab.privada) continue;
+    await inyectarContentScriptsEnTab(tab, "document_end");
+    await inyectarContentScriptsEnTab(tab, "document_idle");
+  }
+}
+
+function detalleErrorExtension(error) {
+  if (error instanceof ExtensionError) {
+    return {
+      ok: false,
+      error: error.codigo,
+      detail: error.message,
+      errors: error.errores.map((item) => item?.mensaje || item?.codigo).filter(Boolean),
+    };
+  }
+  return { ok: false, error: "instalacion_fallida", detail: String(error?.message || error || "error_desconocido") };
+}
+
+function resultadoInstalacion(registro) {
+  return { ok: true, extension: extensionPublica(registro), warnings: [] };
+}
+
+async function instalarExtension(tipo) {
+  if (!extensionStore || !extensionInstaller) return { ok: false, error: "extension_manager_no_disponible" };
+  if (tipo === "folder" && !extensionStore.developerMode()) {
+    return {
+      ok: false,
+      error: "developer_mode_requerido",
+      detail: "Activa el modo desarrollador en Ajustes → Extensiones para instalar carpetas sin empaquetar.",
+    };
+  }
+  const opciones = tipo === "folder"
+    ? { properties: ["openDirectory"], title: "Instalar extensión desde carpeta" }
+    : { properties: ["openFile"], filters: [{ name: "Extensión ZIP", extensions: ["zip"] }], title: "Instalar extensión desde ZIP" };
+  const seleccion = await dialog.showOpenDialog(win, opciones);
+  if (seleccion.canceled || !seleccion.filePaths[0]) return { ok: false, error: "cancelado" };
+  try {
+    let registro;
+    if (tipo === "folder") {
+      registro = extensionInstaller.instalarDesdeCarpeta(seleccion.filePaths[0]);
+    } else {
+      const ruta = seleccion.filePaths[0];
+      const info = fs.statSync(ruta);
+      if (!info.isFile()) return { ok: false, error: "zip_no_encontrado" };
+      if (info.size > extensionInstaller.limites.maxZipComprimido) {
+        return { ok: false, error: "zip_grande", detail: `El ZIP supera ${extensionInstaller.limites.maxZipComprimido} bytes.` };
+      }
+      registro = extensionInstaller.instalarDesdeZip(fs.readFileSync(ruta));
+    }
+    limpiarErrorExtension(registro.id);
+    await aplicarExtensionEnTabs(registro);
+    notificar("Extensión instalada", `${registro.name} · v${registro.version}`, () => abrirAjustes());
+    return resultadoInstalacion(registro);
+  } catch (error) {
+    return detalleErrorExtension(error);
+  }
+}
+
+async function instalarExtensionDesdeCarpeta() {
+  const resultado = await instalarExtension("folder");
+  if (resultado.ok) {
     abrirAjustes();
     return;
   }
-  if (resultado?.error === "cancelado") return;
-  const detalle = detalleErrorExtension(resultado);
+  if (resultado.error === "cancelado") return;
   await dialog.showMessageBox(win, {
     type: "error",
     title: "No se pudo instalar la extensión",
-    message: `Error: ${resultado?.error || "desconocido"}`,
-    detail: detalle || `Origen: ${origen}`,
+    message: String(resultado.error || "error"),
+    detail: [resultado.detail, ...(resultado.errors || [])].filter(Boolean).join("\n") || "Revisa el manifest.",
   });
   abrirAjustes();
 }
 
-async function instalarExtensionDesdeCarpeta() {
-  if (!extensionManager) return;
-  const r = await dialog.showOpenDialog(win, {
-    properties: ["openDirectory"],
-    title: "Instalar extensión desde carpeta",
-  });
-  if (r.canceled || !r.filePaths[0]) return;
-  await avisarResultadoExtension(
-    await extensionManager.installFromDirectory(r.filePaths[0]),
-    "carpeta",
-  );
-}
-
 async function instalarExtensionDesdeZip() {
-  if (!extensionManager) return;
-  const r = await dialog.showOpenDialog(win, {
-    properties: ["openFile"],
-    filters: [{ name: "Extensión ZIP", extensions: ["zip"] }],
-    title: "Instalar extensión desde ZIP",
+  const resultado = await instalarExtension("zip");
+  if (resultado.ok) {
+    abrirAjustes();
+    return;
+  }
+  if (resultado.error === "cancelado") return;
+  await dialog.showMessageBox(win, {
+    type: "error",
+    title: "No se pudo instalar la extensión",
+    message: String(resultado.error || "error"),
+    detail: [resultado.detail, ...(resultado.errors || [])].filter(Boolean).join("\n") || "Revisa el manifest.",
   });
-  if (r.canceled || !r.filePaths[0]) return;
-  await avisarResultadoExtension(
-    await extensionManager.installFromZip(r.filePaths[0]),
-    "ZIP",
-  );
+  abrirAjustes();
 }
 
 function irAInicio() {
@@ -2036,7 +2164,7 @@ ipcMain.handle("settings:set-search", (_e, engine) => {
   return true;
 });
 
-// Extensiones locales: runtime real de Chromium vía session.loadExtension.
+// Extensiones locales: instalación validada y content scripts aislados.
 // Los handlers de mutación solo aceptan al renderer del shell (Ajustes).
 ipcMain.handle("extensions:list", (evento) => {
   if (!esContextoShell(evento)) return { ok: false, error: "origen_no_autorizado" };
@@ -2044,53 +2172,65 @@ ipcMain.handle("extensions:list", (evento) => {
 });
 ipcMain.handle("extensions:install-folder", async (evento) => {
   if (!esContextoShell(evento)) return { ok: false, error: "origen_no_autorizado" };
-  if (!extensionManager) return { ok: false, error: "extension_manager_no_disponible" };
-  const r = await dialog.showOpenDialog(win, {
-    properties: ["openDirectory"],
-    title: "Instalar extensión desde carpeta",
-  });
-  if (r.canceled || !r.filePaths[0]) return { ok: false, error: "cancelado" };
-  return extensionManager.installFromDirectory(r.filePaths[0]);
+  return instalarExtension("folder");
 });
 ipcMain.handle("extensions:install-zip", async (evento) => {
   if (!esContextoShell(evento)) return { ok: false, error: "origen_no_autorizado" };
-  if (!extensionManager) return { ok: false, error: "extension_manager_no_disponible" };
-  const r = await dialog.showOpenDialog(win, {
-    properties: ["openFile"],
-    filters: [{ name: "Extensión ZIP", extensions: ["zip"] }],
-    title: "Instalar extensión desde ZIP",
-  });
-  if (r.canceled || !r.filePaths[0]) return { ok: false, error: "cancelado" };
-  return extensionManager.installFromZip(r.filePaths[0]);
+  return instalarExtension("zip");
+});
+ipcMain.handle("extensions:set-developer-mode", (evento, habilitado) => {
+  if (!esContextoShell(evento)) return { ok: false, error: "origen_no_autorizado" };
+  if (!extensionStore) return { ok: false, error: "extension_manager_no_disponible" };
+  extensionStore.setDeveloperMode(habilitado === true);
+  return { ok: true, developerMode: extensionStore.developerMode() };
 });
 ipcMain.handle("extensions:set-enabled", async (evento, key, enabled) => {
   if (!esContextoShell(evento)) return { ok: false, error: "origen_no_autorizado" };
-  if (!extensionManager) return { ok: false, error: "extension_manager_no_disponible" };
-  return extensionManager.setEnabled(String(key || ""), enabled === true);
+  if (!extensionStore || !extensionInstaller) return { ok: false, error: "extension_manager_no_disponible" };
+  const id = String(key || "");
+  const registro = extensionStore.get(id);
+  if (!registro) return { ok: false, error: "extension_no_encontrada" };
+  extensionStore.setEnabled(id, enabled === true);
+  const actualizado = extensionStore.get(id);
+  if (actualizado.enabled) {
+    limpiarErrorExtension(id);
+    await aplicarExtensionEnTabs(actualizado);
+  } else {
+    await retirarCssExtension(id);
+  }
+  return { ok: true, extension: extensionPublica(actualizado) };
 });
 ipcMain.handle("extensions:remove", async (evento, key) => {
   if (!esContextoShell(evento)) return { ok: false, error: "origen_no_autorizado" };
-  if (!extensionManager) return { ok: false, error: "extension_manager_no_disponible" };
-  const entrada = extensionManager.store.get(String(key || ""));
-  if (!entrada) return { ok: false, error: "extension_no_encontrada" };
+  if (!extensionStore || !extensionInstaller) return { ok: false, error: "extension_manager_no_disponible" };
+  const id = String(key || "");
+  const registro = extensionStore.get(id);
+  if (!registro) return { ok: false, error: "extension_no_encontrada" };
   const confirmacion = await dialog.showMessageBox(win, {
     type: "warning",
     title: "Eliminar extensión",
-    message: `¿Eliminar ${entrada.name}?`,
-    detail: "Se descarga del runtime y se borra su carpeta local. No se puede deshacer.",
+    message: `¿Eliminar ${registro.name}?`,
+    detail: "Se borra su carpeta local y sus scripts dejan de inyectarse. El JS ya ejecutado en una pestaña permanece hasta recargarla.",
     buttons: ["Eliminar", "Cancelar"],
     defaultId: 1,
     cancelId: 1,
   });
   if (confirmacion.response !== 0) return { ok: false, error: "cancelado" };
-  return extensionManager.remove(entrada.key);
+  try {
+    await retirarCssExtension(id);
+    const resultado = extensionInstaller.desinstalar(id);
+    limpiarErrorExtension(id);
+    return { ok: true, warning: resultado.warning || null };
+  } catch (error) {
+    return detalleErrorExtension(error);
+  }
 });
 ipcMain.handle("extensions:open-folder", async (evento) => {
   if (!esContextoShell(evento)) return { ok: false, error: "origen_no_autorizado" };
-  if (!extensionManager) return { ok: false, error: "extension_manager_no_disponible" };
+  if (!extensionInstaller) return { ok: false, error: "extension_manager_no_disponible" };
   try {
-    fs.mkdirSync(extensionManager.rootDir, { recursive: true });
-    const error = await shell.openPath(extensionManager.rootDir);
+    fs.mkdirSync(extensionInstaller.filesRoot, { recursive: true });
+    const error = await shell.openPath(extensionInstaller.filesRoot);
     return { ok: !error, detail: error || null };
   } catch (error) {
     return { ok: false, detail: String(error?.message || error) };
@@ -2350,14 +2490,18 @@ app.whenReady().then(async () => {
   } catch {
     /* protocolo best-effort */
   }
-  // Extensiones locales: se cargan con el runtime real de Chromium antes de
-  // crear pestañas. Estado y archivos se separan por perfil.
+  // Extensiones locales: estado en userData/extensions.json y archivos en
+  // userData/extensions/<id>/. Los content scripts se inyectan en las pestañas.
   try {
-    extensionManager = crearExtensionManager(profileStore.active().id);
-    await extensionManager.loadAllEnabled();
+    extensionStore = new ExtensionStore(path.join(app.getPath("userData"), "extensions.json"));
+    extensionInstaller = new ExtensionInstaller({
+      filesRoot: path.join(app.getPath("userData"), "extensions"),
+      store: extensionStore,
+    });
   } catch (error) {
-    console.error("No se pudo inicializar el manager de extensiones:", error);
-    extensionManager = null;
+    console.error("No se pudo inicializar el runtime de extensiones:", error);
+    extensionStore = null;
+    extensionInstaller = null;
   }
   crearVentana();
   crearTray();
