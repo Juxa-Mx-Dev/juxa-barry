@@ -81,7 +81,7 @@ const BARRY_SEARCH_KEY = process.env.BARRY_SEARCH_KEY || "";
 const DEEPSEEK_BASE_URL = (process.env.DEEPSEEK_BASE_URL || "https://api.deepseek.com").replace(/\/+$/, "");
 const DEEPSEEK_API_KEY = process.env.DEEPSEEK_API_KEY || "";
 // JUXA ADS: serving real, separado de la respuesta; solo free con consentimiento.
-const BARRY_ADS_URL = (process.env.BARRY_ADS_URL || "https://juxa-ads-staging-an44q7h2fq-uc.a.run.app").replace(/\/+$/, "");
+const BARRY_ADS_URL = (process.env.BARRY_ADS_URL || "https://juxa-ads-staging-571188952452.us-central1.run.app").replace(/\/+$/, "");
 const BARRY_ADS_TENANT = process.env.BARRY_ADS_TENANT || "barry-native";
 const adsCache = new Map();
 const ADS_TTL_MS = 60_000;
