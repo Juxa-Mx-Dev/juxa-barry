@@ -57,18 +57,35 @@ las fuentes no alcanzan. Sin BFF se puede usar el fallback directo con
   `userData/device-pairing.json` (sin secretos). Se muestra/copia desde
   Ajustes, el menú y `--show-device-id` / `--copy-device-id`.
 
+## Release, firma y feed
+
+El release nativo se construye manualmente con
+`.github/workflows/native-release.yml` (matrix macOS dmg+zip / Windows NSIS
+x64), sube artifacts y **no crea GitHub Releases**. El preflight
+`scripts/preflight-signing.js` es fail-closed: sin `CSC_*`/`APPLE_*` falla con
+la lista exacta; el modo sin firma exige `--unsigned` explícito. Firma,
+notarización, entitlements, `CFBundleURLTypes` para `juxa://` y publicación del
+feed propio (`latest-mac.yml`/`latest.yml`) están en
+[docs/RELEASE-SIGNING.md](docs/RELEASE-SIGNING.md).
+
+```bash
+npm run release:preflight -- --platform mac --unsigned
+npm run dist:mac:unsigned
+```
+
 ## Pruebas
 
 ```bash
 npm test
 npm run check
 ```
-84 tests puros de stores, ranking, AI Overview, política de URLs y los nuevos
-módulos de actualizador, archivos locales, scheduler y emparejamiento. El resto
-se verifica con la app en vivo y la auditoría de staging.
+Tests puros de stores, ranking, AI Overview, política de URLs, preflight de
+release y los módulos de actualizador, archivos locales, scheduler y
+emparejamiento. El resto se verifica con la app en vivo y la auditoría de
+staging.
 
 ## Límites (siguiente slice)
 
 JXMail auth/sesión real, sync de perfiles, descarga/instalación real del
-updater en un feed desplegado, extensiones/plugins runtime,
-firma/notarización y empaquetado firmado.
+updater en un feed desplegado y extensiones/plugins runtime. El pipeline de
+firma/notarización está listo, pero no se ejecutó con certificados reales.
