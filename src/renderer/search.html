@@ -98,6 +98,41 @@
       @keyframes spin { to { transform: rotate(360deg); } }
       .status.error { color:var(--ink); }
       .status.error code { background:var(--elevated); border-radius:5px; padding:1px 5px; font-size:11px; }
+      .oficial-card {
+        display:flex; align-items:center; gap:10px; margin:0 0 12px; padding:12px 14px;
+        border:1px solid color-mix(in srgb, var(--accent) 30%, var(--line));
+        border-radius:14px; background:var(--accent-soft);
+      }
+      .oficial-label {
+        font-size:9.5px; font-weight:700; letter-spacing:.08em; text-transform:uppercase;
+        color:var(--accent); border:1px solid color-mix(in srgb, var(--accent) 40%, var(--line));
+        border-radius:999px; padding:1px 7px; white-space:nowrap;
+      }
+      .oficial-card a { color:var(--ink); text-decoration:none; min-width:0; }
+      .oficial-card strong { display:block; font-size:14px; }
+      .oficial-card .host { display:block; color:var(--muted); font-size:11px; }
+      .oficial-open { margin-left:auto; color:var(--accent) !important; font-size:11.5px; font-weight:600; white-space:nowrap; }
+      .oficial-open:hover { text-decoration:underline; }
+      .sponsor {
+        margin:0 0 14px; padding:14px 16px; border:1px dashed var(--line-strong);
+        border-radius:14px; background:var(--surface);
+      }
+      .sponsor-head { display:flex; align-items:center; gap:8px; margin-bottom:6px; }
+      .sponsor-label {
+        font-size:9.5px; font-weight:700; letter-spacing:.08em; text-transform:uppercase;
+        color:var(--muted); border:1px solid var(--line); border-radius:999px; padding:1px 7px;
+      }
+      .sponsor-advertiser { font-size:10.5px; color:var(--muted); }
+      .sponsor h3 { margin:0 0 3px; font-size:14px; letter-spacing:-.01em; }
+      .sponsor p { margin:0 0 8px; color:var(--muted); font-size:12px; line-height:1.5; }
+      .sponsor-link { color:var(--accent); font-size:11.5px; font-weight:600; text-decoration:none; }
+      .sponsor-link:hover { text-decoration:underline; }
+      .footer-actions { display:flex; align-items:center; gap:10px; }
+      .footer-btn {
+        border:1px solid var(--line); border-radius:999px; padding:2px 8px;
+        background:var(--surface); color:var(--muted); font:inherit; font-size:10px; cursor:pointer;
+      }
+      .footer-btn[aria-pressed="true"] { color:var(--accent); border-color:var(--accent); }
       .result {
         padding:14px 0; border-bottom:1px solid var(--line);
         content-visibility: auto; contain-intrinsic-size: 110px;
@@ -204,12 +239,32 @@
         <span id="contador"></span>
         <button id="ubicacion" class="chip" type="button" aria-pressed="false">Cerca de mí</button>
       </div>
+      <section id="oficial" class="oficial-card" hidden aria-label="Sitio oficial">
+        <span class="oficial-label">Sitio oficial</span>
+        <a id="oficial-link" href="#">
+          <strong id="oficial-title"></strong>
+          <span class="host" id="oficial-host"></span>
+        </a>
+        <a id="oficial-open" class="oficial-open" href="#">Abrir en Barry</a>
+      </section>
+      <section id="sponsor" class="sponsor" hidden aria-label="Anuncio patrocinado">
+        <div class="sponsor-head">
+          <span class="sponsor-label">Patrocinado</span>
+          <span id="sponsor-advertiser" class="sponsor-advertiser"></span>
+        </div>
+        <h3 id="sponsor-title"></h3>
+        <p id="sponsor-desc"></p>
+        <a id="sponsor-link" class="sponsor-link" href="#" target="_blank" rel="noopener noreferrer">Abrir</a>
+      </section>
       <div id="resultados" aria-live="polite"></div>
     </main>
 
     <footer>
       <span>Barry by JUXA · búsqueda propia</span>
-      <a href="#" id="ajustes-footer">Ajustes</a>
+      <span class="footer-actions">
+        <button id="ads-consent" class="footer-btn" type="button" aria-pressed="false">Anuncios: no</button>
+        <a href="#" id="ajustes-footer">Ajustes</a>
+      </span>
     </footer>
 
     <script>
@@ -220,7 +275,81 @@
       const resumen = document.getElementById("resumen");
       const contador = document.getElementById("contador");
       const ubicacion = document.getElementById("ubicacion");
+      const sponsor = document.getElementById("sponsor");
+      const oficialCard = document.getElementById("oficial");
+      const adsConsent = document.getElementById("ads-consent");
       let generacion = 0;
+      let cuenta = null;
+      let adActual = null;
+
+      async function cargarCuenta() {
+        try { cuenta = await window.barryStart?.cuenta?.(); } catch { cuenta = null; }
+      }
+      function consentimientoAds() {
+        try { return localStorage.getItem("barry-ads-consent") === "yes"; } catch { return false; }
+      }
+      function pintarConsentimiento() {
+        if (!adsConsent) return;
+        const activo = consentimientoAds();
+        adsConsent.setAttribute("aria-pressed", activo ? "true" : "false");
+        adsConsent.textContent = activo ? "Anuncios: sí" : "Anuncios: no";
+      }
+      function pintarOficial(o) {
+        if (!oficialCard) return;
+        if (!o?.url) { oficialCard.hidden = true; return; }
+        oficialCard.hidden = false;
+        document.getElementById("oficial-title").textContent = o.titulo || "Sitio oficial";
+        document.getElementById("oficial-host").textContent = o.host || o.url;
+        const url = urlSegura(o.url);
+        if (!url) { oficialCard.hidden = true; return; }
+        const enlace = document.getElementById("oficial-link");
+        enlace.href = url;
+        enlace.target = "_blank";
+        enlace.rel = "noopener noreferrer";
+        const abrir = document.getElementById("oficial-open");
+        abrir.href = url;
+        abrir.target = "_blank";
+        abrir.rel = "noopener noreferrer";
+      }
+      function ocultarAd() {
+        adActual = null;
+        if (sponsor) sponsor.hidden = true;
+      }
+      async function cargarAd(consulta, miGeneracion) {
+        ocultarAd();
+        if (!window.barryStart?.webAds) return;
+        if ((cuenta?.plan || "free") !== "free") return;
+        if (!consentimientoAds()) return;
+        const ad = await window.barryStart.webAds({ query: consulta, consent: true });
+        if (miGeneracion !== generacion || !ad?.ok) return;
+        adActual = ad;
+        sponsor.hidden = false;
+        document.getElementById("sponsor-advertiser").textContent = ad.advertiser || "";
+        document.getElementById("sponsor-title").textContent = ad.creative.title;
+        document.getElementById("sponsor-desc").textContent = ad.creative.description;
+        const enlace = document.getElementById("sponsor-link");
+        enlace.href = ad.creative.url;
+        enlace.onclick = () => {
+          void window.barryStart.adEvent({
+            type: "ad_click",
+            adId: ad.adId,
+            campaignId: ad.campaignId,
+          });
+        };
+        void window.barryStart.adEvent({
+          type: "ad_impression",
+          adId: ad.adId,
+          campaignId: ad.campaignId,
+        });
+      }
+      adsConsent?.addEventListener("click", () => {
+        const nuevo = !consentimientoAds();
+        try { localStorage.setItem("barry-ads-consent", nuevo ? "yes" : "no"); } catch { /* sin storage */ }
+        pintarConsentimiento();
+        if (nuevo && q) void cargarAd(q, generacion);
+        else ocultarAd();
+      });
+      pintarConsentimiento();
 
       input.value = q;
       document.title = q ? `${q} — JUXA Search` : "JUXA Search — Barry";
@@ -545,7 +674,9 @@
           consulta,
           respuesta.intencion || "informacional",
         );
+        pintarOficial(respuesta.oficial);
         void cargarOverview(consulta, respuesta.resultados || [], miGeneracion);
+        void cargarAd(consulta, miGeneracion);
       }
 
       function ubicacionGuardada() {
@@ -608,6 +739,7 @@
         window.barryStart?.settings?.();
       });
 
+      void cargarCuenta();
       if (q) void buscar(q);
       else estado("Escribe una búsqueda para consultar JUXA Search.");
     </script>

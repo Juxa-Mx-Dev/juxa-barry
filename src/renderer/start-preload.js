@@ -16,6 +16,8 @@ if (esPaginaLocal) {
     settings: () => ipcRenderer.invoke("start:settings"),
     webSearch: (query) => ipcRenderer.invoke("start:web-search", query),
     webOverview: (payload) => ipcRenderer.invoke("start:web-overview", payload),
+    webAds: (payload) => ipcRenderer.invoke("start:web-ads", payload),
+    adEvent: (payload) => ipcRenderer.invoke("start:web-ad-event", payload),
     cuenta: () => ipcRenderer.invoke("start:cuenta"),
     login: () => ipcRenderer.invoke("start:login"),
     onCuenta: (cb) => {

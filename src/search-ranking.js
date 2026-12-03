@@ -17,6 +17,40 @@ const NAVEGACIONAL = /\b(juxa|jxmail|deepseek|google|youtube|facebook|amazon|git
 const RECIENTE = /\b(2025|2026|actual|hoy|reciente|nuevo)\b/i;
 
 const OFICIAL_JUXA = ["juxa.io", "docs.juxa.io", "jxmail.juxa.io", "barry.juxa.io"];
+
+/** Directorio de destinos oficiales para consultas navegacionales. */
+const DIRECTORIO = {
+  youtube: "https://www.youtube.com/",
+  google: "https://www.google.com/",
+  gmail: "https://mail.google.com/",
+  facebook: "https://www.facebook.com/",
+  instagram: "https://www.instagram.com/",
+  whatsapp: "https://web.whatsapp.com/",
+  x: "https://x.com/",
+  twitter: "https://x.com/",
+  tiktok: "https://www.tiktok.com/",
+  linkedin: "https://www.linkedin.com/",
+  github: "https://github.com/",
+  wikipedia: "https://www.wikipedia.org/",
+  amazon: "https://www.amazon.com.mx/",
+  mercadolibre: "https://www.mercadolibre.com.mx/",
+  netflix: "https://www.netflix.com/",
+  spotify: "https://open.spotify.com/",
+  juxa: "https://juxa.io/",
+  jxmail: "https://jxmail.juxa.io/",
+  barry: "https://barry.juxa.io/",
+};
+
+function sitioOficialDeConsulta(query) {
+  for (const token of tokensDe(query)) {
+    const url = DIRECTORIO[token];
+    if (!url) continue;
+    let host = token;
+    try { host = new URL(url).hostname.replace(/^www\./, ""); } catch { /* noop */ }
+    return { titulo: token.charAt(0).toUpperCase() + token.slice(1), url, host };
+  }
+  return null;
+}
 const CONFIANZA = [".gob", ".gov", ".edu", ".org"];
 
 function normalizarUrl(url) {
@@ -194,6 +228,7 @@ function rankearResultados(resultados, query) {
   seleccionados.sort((a, b) => b._score - a._score || a._indice - b._indice);
   return {
     intencion,
+    oficial: sitioOficialDeConsulta(query),
     resultados: seleccionados.map((r, i) => {
       const { _score, _indice, ...resto } = r;
       return { ...resto, posicion: i + 1, scoreRanking: Number(_score.toFixed(3)) };
@@ -207,6 +242,7 @@ module.exports = {
   dominioDe,
   escrituraDe,
   esOficialJuxa,
+  sitioOficialDeConsulta,
   rankearResultados,
   frescura,
 };

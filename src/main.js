@@ -46,6 +46,11 @@ const BARRY_SEARCH_KEY = process.env.BARRY_SEARCH_KEY || "";
 // la llave vive solo en el proceso main, nunca en el renderer.
 const DEEPSEEK_BASE_URL = (process.env.DEEPSEEK_BASE_URL || "https://api.deepseek.com").replace(/\/+$/, "");
 const DEEPSEEK_API_KEY = process.env.DEEPSEEK_API_KEY || "";
+// JUXA ADS: serving real, separado de la respuesta; solo free con consentimiento.
+const BARRY_ADS_URL = (process.env.BARRY_ADS_URL || "http://127.0.0.1:3105").replace(/\/+$/, "");
+const BARRY_ADS_TENANT = process.env.BARRY_ADS_TENANT || "barry-native";
+const adsCache = new Map();
+const ADS_TTL_MS = 60_000;
 const busquedasCache = new Map();
 const BUSQUEDA_TTL_MS = 60_000;
 const overviewsCache = new Map();
@@ -718,6 +723,7 @@ async function buscarEnMotor(q) {
       resultados: ranked.resultados,
       total: ranked.resultados.length,
       intencion: ranked.intencion,
+      oficial: ranked.oficial ?? null,
     };
   } catch (error) {
     return { ok: false, error: error?.name === "AbortError" ? "timeout" : "network" };
@@ -756,6 +762,7 @@ ipcMain.handle("start:web-search", async (_e, texto) => {
           resultados: ranked.resultados,
           total: ranked.resultados.length,
           intencion: ranked.intencion,
+          oficial: ranked.oficial ?? null,
         };
         busquedasCache.set(claveCache, { expira: Date.now() + BUSQUEDA_TTL_MS, data: resultado });
         return resultado;
@@ -777,6 +784,18 @@ ipcMain.handle("start:web-search", async (_e, texto) => {
  * AI Overview vía BFF del harness: la llave del motor y del modelo siguen
  * server-side. Mismo contrato que la búsqueda (`x-barry-search-key`).
  */
+function categoriaDeConsulta(texto) {
+  const q = String(texto || "").toLowerCase();
+  if (/\b(contrato|demanda|ley|c[oó]digo|jurisprudencia|arrendamiento|despido|amparo|notar[ií]a|abogad[oa]|legal|cl[aá]usula)\b/.test(q)) return "legal";
+  if (/\b(s[ií]ntomas?|enfermedad|medicamento|dosis|salud|m[eé]dic[oa]|cl[ií]nica|terapia)\b/.test(q)) return "salud";
+  if (/\b(inversi[oó]n|cr[eé]dito|hipoteca|finanzas|banco|seguro|inter[eé]s|cfdi)\b/.test(q)) return "finanzas";
+  if (/\b(cerca de m[ií]|notar[ií]a|ciudad|colonia|alcald[ií]a|delegaci[oó]n|near me|local)\b/.test(q)) return "local";
+  if (/\b(comprar|precio|cotizaci[oó]n|contratar|reservar|suscripci[oó]n|plan)\b/.test(q)) return "transaccional";
+  if (/\b(productividad|software|herramienta|automatiza|documento|crm|flujo|despacho)\b/.test(q)) return "productividad";
+  return "general";
+}
+const CATEGORIAS_ADS_SENSIBLES = new Set(["legal", "salud", "finanzas"]);
+
 async function overviewDesdeBff(q, fuentes) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), OVERVIEW_TIMEOUT_MS);
@@ -864,6 +883,82 @@ async function overviewDirecto(q, fuentes) {
     clearTimeout(timer);
   }
 }
+
+ipcMain.handle("start:web-ads", async (_e, payload) => {
+  const q = String(payload?.query ?? "").trim().slice(0, 300);
+  if (!q) return { ok: false, error: "empty" };
+  if (payload?.consent !== true) return { ok: false, error: "consent" };
+  const categoria = categoriaDeConsulta(q);
+  if (CATEGORIAS_ADS_SENSIBLES.has(categoria)) return { ok: false, error: "sensitive" };
+  const clave = `${q.toLowerCase()}|${categoria}`;
+  const enCache = adsCache.get(clave);
+  if (enCache && enCache.expira > Date.now()) return { ...enCache.data, cached: true };
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 1500);
+  try {
+    const respuesta = await fetch(`${BARRY_ADS_URL}/api/v1/ads/request`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        tenantId: BARRY_ADS_TENANT,
+        surface: "barry",
+        placement: "search_results",
+        queryCategory: categoria,
+        sessionId: payload?.sessionId,
+        consent: { ads: true, personalization: false },
+      }),
+      signal: controller.signal,
+    });
+    if (respuesta.status === 204) return { ok: false, error: "no_fill" };
+    if (!respuesta.ok) return { ok: false, error: `http_${respuesta.status}` };
+    const data = await respuesta.json();
+    if (!data.adId || !data.creative?.title || !data.creative?.url) {
+      return { ok: false, error: "invalid" };
+    }
+    const ad = {
+      ok: true,
+      adId: String(data.adId),
+      campaignId: String(data.campaignId ?? ""),
+      advertiser: String(data.advertiser ?? ""),
+      placement: "search_results",
+      disclosure: String(data.disclosure ?? "Patrocinado"),
+      trackingToken: String(data.trackingToken ?? ""),
+      creative: {
+        title: String(data.creative.title),
+        description: String(data.creative.description ?? ""),
+        url: String(data.creative.url),
+      },
+    };
+    adsCache.set(clave, { expira: Date.now() + ADS_TTL_MS, data: ad });
+    return ad;
+  } catch (error) {
+    return { ok: false, error: error?.name === "AbortError" ? "timeout" : "network" };
+  } finally {
+    clearTimeout(timer);
+  }
+});
+
+ipcMain.handle("start:web-ad-event", async (_e, payload) => {
+  const evento = payload && typeof payload === "object" ? payload : {};
+  if (!evento.adId || !evento.campaignId || !evento.type) return false;
+  try {
+    const respuesta = await fetch(`${BARRY_ADS_URL}/api/v1/ads/events`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        eventId: String(evento.eventId || `${evento.type}_${evento.adId}_${Date.now()}`),
+        type: String(evento.type),
+        adId: String(evento.adId),
+        campaignId: String(evento.campaignId),
+        sessionId: evento.sessionId ? String(evento.sessionId) : undefined,
+        consent: { ads: true },
+      }),
+    });
+    return respuesta.ok;
+  } catch {
+    return false;
+  }
+});
 
 ipcMain.handle("start:web-overview", async (_e, payload) => {
   const q = String(payload?.query ?? "").trim().slice(0, 300);
