@@ -356,6 +356,14 @@
           signin.setAttribute("aria-label", "Iniciar sesión en JXMail");
         }
       }
+      if (window.barryStart?.theme) {
+        void window.barryStart.theme().then((t) => {
+          document.documentElement.dataset.theme = t?.dark ? "dark" : "light";
+        }).catch(() => {});
+        window.barryStart.onTheme?.((t) => {
+          document.documentElement.dataset.theme = t?.dark ? "dark" : "light";
+        });
+      }
       if (window.barryStart?.cuenta) {
         void window.barryStart.cuenta().then(pintarCuentaStart).catch(() => {});
         window.barryStart.onCuenta?.(pintarCuentaStart);

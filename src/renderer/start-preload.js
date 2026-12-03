@@ -16,8 +16,16 @@ if (esPaginaLocal) {
     settings: () => ipcRenderer.invoke("start:settings"),
     webSearch: (query) => ipcRenderer.invoke("start:web-search", query),
     webOverview: (payload) => ipcRenderer.invoke("start:web-overview", payload),
+    webAI: (payload) => ipcRenderer.invoke("start:web-ai", payload),
     webAds: (payload) => ipcRenderer.invoke("start:web-ads", payload),
     adEvent: (payload) => ipcRenderer.invoke("start:web-ad-event", payload),
+    theme: () => ipcRenderer.invoke("start:theme"),
+    setTheme: (source) => ipcRenderer.invoke("start:set-theme", source),
+    onTheme: (cb) => {
+      const listener = (_event, data) => cb(data);
+      ipcRenderer.on("theme:update", listener);
+      return () => ipcRenderer.removeListener("theme:update", listener);
+    },
     cuenta: () => ipcRenderer.invoke("start:cuenta"),
     login: () => ipcRenderer.invoke("start:login"),
     onCuenta: (cb) => {

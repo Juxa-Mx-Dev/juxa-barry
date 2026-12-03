@@ -14,6 +14,14 @@
           if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
         } catch { /* sin storage */ }
       })();
+      window.addEventListener("DOMContentLoaded", () => {
+        if (!window.barryStart?.theme) return;
+        const aplicar = (t) => {
+          document.documentElement.dataset.theme = t?.dark ? "dark" : "light";
+        };
+        void window.barryStart.theme().then(aplicar).catch(() => {});
+        window.barryStart.onTheme?.(aplicar);
+      });
     </script>
     <style>
       :root, :root[data-theme="light"] {
@@ -98,6 +106,39 @@
       @keyframes spin { to { transform: rotate(360deg); } }
       .status.error { color:var(--ink); }
       .status.error code { background:var(--elevated); border-radius:5px; padding:1px 5px; font-size:11px; }
+      .modos { display:flex; gap:4px; margin:10px 0 2px; padding:3px; background:var(--surface); border:1px solid var(--line); border-radius:999px; width:max-content; }
+      .modo {
+        border:0; background:transparent; color:var(--muted); font:inherit; font-size:11.5px; font-weight:600;
+        padding:4px 12px; border-radius:999px; cursor:pointer;
+      }
+      .modo[aria-selected="true"] { background:var(--accent-soft); color:var(--accent); }
+      .ia-card {
+        margin:14px 0; padding:16px 18px; border:1px solid color-mix(in srgb, var(--accent) 30%, var(--line));
+        border-radius:16px; background:linear-gradient(135deg, color-mix(in srgb, var(--accent) 9%, var(--surface)), var(--surface) 70%);
+        box-shadow:var(--shadow);
+      }
+      .ia-head { display:flex; align-items:center; gap:8px; margin-bottom:8px; font-size:13px; }
+      .ia-head img { width:20px; height:20px; border-radius:6px; }
+      .ia-head strong { font-size:13px; }
+      .ia-badge { margin-left:auto; color:var(--accent); font-size:9.5px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; border:1px solid color-mix(in srgb, var(--accent) 30%, var(--line)); border-radius:999px; padding:1px 7px; }
+      .ia-answer { color:var(--ink); font-size:13.5px; line-height:1.65; white-space:pre-wrap; }
+      .ia-answer .cite { color:var(--accent); font-size:9px; font-weight:700; text-decoration:none; vertical-align:super; margin:0 1px; }
+      .ia-sources { display:flex; flex-wrap:wrap; gap:6px; margin-top:11px; font-size:10.5px; color:var(--muted); }
+      .ia-source { max-width:240px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--muted); text-decoration:none; border:1px solid var(--line); border-radius:999px; padding:2px 8px; background:var(--bg); }
+      .ia-source:hover { color:var(--ink); border-color:var(--line-strong); }
+      .ia-siguientes { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+      .ia-siguiente {
+        border:1px solid color-mix(in srgb, var(--accent) 30%, var(--line)); border-radius:999px;
+        padding:4px 10px; background:var(--surface); color:var(--accent); font:inherit; font-size:10.5px; cursor:pointer;
+      }
+      .ia-note { margin:10px 0 0; color:var(--muted); font-size:10.5px; }
+      .more {
+        display:block; width:100%; margin:14px 0 4px; padding:10px 14px;
+        border:1px solid var(--line); border-radius:12px; background:var(--surface);
+        color:var(--ink); font:inherit; font-size:12px; font-weight:600; cursor:pointer;
+      }
+      .more:hover { border-color:var(--line-strong); background:var(--elevated); }
+      .more:disabled { opacity:.6; cursor:default; }
       .oficial-card {
         display:flex; align-items:center; gap:10px; margin:0 0 12px; padding:12px 14px;
         border:1px solid color-mix(in srgb, var(--accent) 30%, var(--line));
@@ -226,6 +267,10 @@
     </header>
 
     <main>
+      <div class="modos" role="tablist" aria-label="Modo de búsqueda">
+        <button id="modo-buscar" class="modo" role="tab" aria-selected="true" type="button">Buscar</button>
+        <button id="modo-ia" class="modo" role="tab" aria-selected="false" type="button">IA</button>
+      </div>
       <form id="search" role="search">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
           <circle cx="11" cy="11" r="7" /><path d="m20 20-3.2-3.2" />
@@ -239,6 +284,17 @@
         <span id="contador"></span>
         <button id="ubicacion" class="chip" type="button" aria-pressed="false">Cerca de mí</button>
       </div>
+      <section id="ia" class="ia-card" hidden aria-live="polite">
+        <div class="ia-head">
+          <img src="../../assets/barry-mark.svg" alt="" />
+          <strong>Barry IA</strong>
+          <span class="ia-badge">Modo IA</span>
+        </div>
+        <div id="ia-answer" class="ia-answer"></div>
+        <div id="ia-sources" class="ia-sources"></div>
+        <div id="ia-siguientes" class="ia-siguientes"></div>
+        <p class="ia-note">Respuesta generada con IA a partir de las fuentes. Puede contener errores; verifica los enlaces.</p>
+      </section>
       <section id="oficial" class="oficial-card" hidden aria-label="Sitio oficial">
         <span class="oficial-label">Sitio oficial</span>
         <a id="oficial-link" href="#">
@@ -257,6 +313,7 @@
         <a id="sponsor-link" class="sponsor-link" href="#" target="_blank" rel="noopener noreferrer">Abrir</a>
       </section>
       <div id="resultados" aria-live="polite"></div>
+      <button id="more" class="more" type="button" hidden>Cargar más resultados</button>
     </main>
 
     <footer>
@@ -277,6 +334,17 @@
       const ubicacion = document.getElementById("ubicacion");
       const sponsor = document.getElementById("sponsor");
       const oficialCard = document.getElementById("oficial");
+      const modoBuscar = document.getElementById("modo-buscar");
+      const modoIA = document.getElementById("modo-ia");
+      const iaCard = document.getElementById("ia");
+      const iaAnswer = document.getElementById("ia-answer");
+      const iaSources = document.getElementById("ia-sources");
+      const iaSiguientes = document.getElementById("ia-siguientes");
+      const mas = document.getElementById("more");
+      let modo = "buscar";
+      let conversacion = [];
+      let ultimaConsulta = "";
+      let resultadosActuales = [];
       const adsConsent = document.getElementById("ads-consent");
       let generacion = 0;
       let cuenta = null;
@@ -648,12 +716,112 @@
         card.append(cuerpo, fila, nota);
       }
 
-      async function buscar(texto) {
+      function setModo(nuevo) {
+        modo = nuevo;
+        if (modoBuscar) modoBuscar.setAttribute("aria-selected", nuevo === "buscar" ? "true" : "false");
+        if (modoIA) modoIA.setAttribute("aria-selected", nuevo === "ia" ? "true" : "false");
+        if (nuevo === "buscar" && iaCard) iaCard.hidden = true;
+      }
+      modoBuscar?.addEventListener("click", () => setModo("buscar"));
+      modoIA?.addEventListener("click", () => setModo("ia"));
+
+      function pintarIA(resultado) {
+        if (!iaCard || !iaAnswer) return;
+        iaCard.hidden = false;
+        iaAnswer.textContent = "";
+        if (resultado.pendiente) {
+          iaAnswer.classList.add("overview-pending");
+          iaAnswer.textContent = "[PENDIENTE: verificación]";
+        } else {
+          iaAnswer.classList.remove("overview-pending");
+          const fuentesIA = Array.isArray(resultado.fuentes) && resultado.fuentes.length
+            ? resultado.fuentes
+            : fuentesParaTarjeta([]);
+          pintarTextoConCitas(iaAnswer, resultado.answer || "", fuentesIA);
+        }
+        if (iaSources) {
+          iaSources.textContent = "";
+          for (const [i, f] of (resultado.fuentes || []).entries()) {
+            const a = document.createElement("a");
+            a.className = "ia-source";
+            a.href = urlSegura(f.url) || "#";
+            a.target = "_blank";
+            a.rel = "noopener noreferrer";
+            a.textContent = `${i + 1} · ${f.titulo || f.url}`;
+            iaSources.appendChild(a);
+          }
+        }
+        if (iaSiguientes) {
+          iaSiguientes.textContent = "";
+          for (const pregunta of resultado.siguientes || []) {
+            const b = document.createElement("button");
+            b.type = "button";
+            b.className = "ia-siguiente";
+            b.textContent = pregunta;
+            b.addEventListener("click", () => {
+              const q2 = document.getElementById("q");
+              if (q2) q2.value = pregunta;
+              void buscarIA(pregunta);
+            });
+            iaSiguientes.appendChild(b);
+          }
+        }
+      }
+
+      mas?.addEventListener("click", () => {
+        if (!ultimaConsulta || mas.disabled) return;
+        mas.disabled = true;
+        mas.textContent = "Cargando…";
+        void buscar(ultimaConsulta, 20).finally(() => {
+          mas.disabled = false;
+          mas.textContent = "Cargar más resultados";
+        });
+      });
+      if (mas && "IntersectionObserver" in window) {
+        const observador = new IntersectionObserver((entradas) => {
+          if (entradas.some((e) => e.isIntersecting) && !mas.hidden && !mas.disabled) {
+            mas.click();
+          }
+        }, { rootMargin: "240px" });
+        observador.observe(mas);
+      }
+
+      async function buscarIA(texto) {
+        const consulta = String(texto || "").trim();
+        if (!consulta) { estado("Escribe una consulta para IA."); return; }
+        if (!window.barryStart?.webAI) {
+          estado("Modo IA no está conectado a la app. Reinicia Barry.", true);
+          return;
+        }
+        const miGeneracion = ++generacion;
+        setModo("ia");
+        estado("Barry IA está investigando…");
+        iaCard.hidden = false;
+        iaAnswer.textContent = "Leyendo fuentes…";
+        iaSources.textContent = "";
+        iaSiguientes.textContent = "";
+        resumen.textContent = `Modo IA · ${consulta}`;
+        contador.textContent = "";
+        const respuesta = await window.barryStart.webAI({ query: consulta, history: conversacion });
+        if (miGeneracion !== generacion) return;
+        if (!respuesta?.ok) { estado(mensaje(respuesta?.error), true); iaCard.hidden = true; return; }
+        conversacion.push({ role: "user", content: consulta });
+        conversacion.push({ role: "assistant", content: respuesta.answer });
+        conversacion = conversacion.slice(-8);
+        estado("");
+        iaCard.hidden = false;
+        pintarIA(respuesta);
+        pintarOficial(respuesta.oficial);
+        ocultarAd();
+      }
+
+      async function buscar(texto, count = 10) {
         const consulta = String(texto || "").trim();
         if (!consulta) {
           estado("Escribe una búsqueda.");
           return;
         }
+        ultimaConsulta = consulta;
         const miGeneracion = ++generacion;
         estado("Buscando en JUXA Search…");
         resultados.firstElementChild?.classList.add("loading");
@@ -663,7 +831,7 @@
           estado("JUXA Search no está conectado a la app. Reinicia Barry.", true);
           return;
         }
-        const respuesta = await window.barryStart.webSearch(consulta);
+        const respuesta = await window.barryStart.webSearch({ query: consulta, count });
         if (miGeneracion !== generacion) return;
         if (!respuesta?.ok) {
           estado(mensaje(respuesta?.error), true);
@@ -677,6 +845,12 @@
         pintarOficial(respuesta.oficial);
         void cargarOverview(consulta, respuesta.resultados || [], miGeneracion);
         void cargarAd(consulta, miGeneracion);
+        resultadosActuales = respuesta.resultados || [];
+        if (mas) {
+          mas.hidden = resultadosActuales.length < count;
+          mas.disabled = false;
+          mas.textContent = "Cargar más resultados";
+        }
       }
 
       function ubicacionGuardada() {

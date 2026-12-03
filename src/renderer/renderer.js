@@ -60,6 +60,7 @@ function aplicarTema(tema, persistir = true) {
   if (tema === "light" || tema === "dark") document.documentElement.dataset.theme = tema;
   else document.documentElement.removeAttribute("data-theme");
   actualizarBotonTema();
+  void api.setTheme?.(tema === "light" || tema === "dark" ? tema : "system");
 }
 
 let tabs = [];
@@ -586,6 +587,14 @@ async function iniciar() {
   document.querySelectorAll("[data-settings-close]").forEach((el) => {
     el.addEventListener("click", () => void cerrarAjustes());
   });
+  if (api.theme) {
+    void api.theme().then((t) => {
+      if (t?.dark !== undefined) document.documentElement.dataset.theme = t.dark ? "dark" : "light";
+    }).catch(() => {});
+    api.onTheme?.((t) => {
+      document.documentElement.dataset.theme = t?.dark ? "dark" : "light";
+    });
+  }
   if (api.cuenta) void api.cuenta().then(pintarCuentaJxmail).catch(() => {});
   api.onCuenta?.(pintarCuentaJxmail);
   api.panel.onOpenRequest((kind) => {
