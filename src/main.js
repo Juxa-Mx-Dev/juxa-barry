@@ -1559,6 +1559,20 @@ function crearVentana() {
     },
   });
   win.contentView.addChildView(shellView);
+
+  // Ctrl/Cmd+Tab cambia de pestaña; Ctrl/Cmd+Shift+Tab va atrás.
+  shellView.webContents.on("before-input-event", (evento, input) => {
+    if (input.type !== "keyDown" || input.key !== "Tab") return;
+    if (!(input.control || input.meta)) return;
+    evento.preventDefault();
+    const lista = [...tabs.keys()];
+    if (lista.length < 2) return;
+    const indice = lista.indexOf(activeId);
+    const paso = input.shift ? -1 : 1;
+    const siguiente = lista[(indice + paso + lista.length) % lista.length];
+    if (siguiente) activarTab(siguiente);
+  });
+
   shellView.webContents.loadFile(path.join(__dirname, "renderer", "index.html"));
   shellView.webContents.on("did-finish-load", () => {
     omniboxAbierto = false;
