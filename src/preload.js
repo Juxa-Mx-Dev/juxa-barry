@@ -8,6 +8,10 @@ contextBridge.exposeInMainWorld("barry", {
     list: () => ipcRenderer.invoke("tabs:list"),
     new: (url) => ipcRenderer.invoke("tabs:new", url),
     close: (id) => ipcRenderer.invoke("tabs:close", id),
+    reopen: () => ipcRenderer.invoke("tabs:reopen"),
+    mute: (id) => ipcRenderer.invoke("tabs:mute", id),
+    duplicate: (id) => ipcRenderer.invoke("tabs:duplicate", id),
+    pin: (id) => ipcRenderer.invoke("tabs:pin", id),
     activate: (id) => ipcRenderer.invoke("tabs:activate", id),
     group: (grupo) => ipcRenderer.invoke("tabs:group", grupo),
     onUpdate: (cb) => {

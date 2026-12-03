@@ -407,6 +407,8 @@ function enviarTabs() {
       title: t.title,
       grupo: t.grupo || null,
       privada: Boolean(t.privada),
+      muted: t.view.webContents.isAudioMuted(),
+      pinned: Boolean(t.pinned),
     })),
   });
   guardarSesion();
@@ -1613,6 +1615,31 @@ ipcMain.handle("tabs:new", (_e, url = START_URL) => {
 });
 
 ipcMain.handle("tabs:reopen", () => reabrirTabCerrada());
+
+ipcMain.handle("tabs:mute", (_e, id) => {
+  const tab = tabs.get(id);
+  if (!tab) return null;
+  const silenciado = !tab.view.webContents.isAudioMuted();
+  tab.view.webContents.setAudioMuted(silenciado);
+  enviarTabs();
+  return silenciado;
+});
+
+ipcMain.handle("tabs:duplicate", (_e, id) => {
+  const tab = tabs.get(id);
+  if (!tab) return null;
+  const nueva = crearTab(tab.url, Boolean(tab.privada));
+  activarTab(nueva.id);
+  return nueva.id;
+});
+
+ipcMain.handle("tabs:pin", (_e, id) => {
+  const tab = tabs.get(id);
+  if (!tab) return null;
+  tab.pinned = !tab.pinned;
+  enviarTabs();
+  return Boolean(tab.pinned);
+});
 
 ipcMain.handle("tabs:close", (_e, id) => {
   cerrarTab(id);

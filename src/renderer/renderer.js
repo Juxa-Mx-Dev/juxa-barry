@@ -288,6 +288,42 @@ function pintarTabs() {
     label.addEventListener("click", () => api.tabs.activate(tab.id));
     wrapper.appendChild(label);
 
+    if (tab.muted) {
+      const mudo = document.createElement("span");
+      mudo.className = "tab-mute";
+      mudo.textContent = "🔇";
+      mudo.setAttribute("aria-label", "Pestaña silenciada");
+      wrapper.appendChild(mudo);
+    }
+    if (tab.pinned) wrapper.dataset.pinned = "true";
+
+    wrapper.addEventListener("contextmenu", (event) => {
+      event.preventDefault();
+      const menu = document.createElement("div");
+      menu.className = "tab-menu";
+      menu.setAttribute("role", "menu");
+      const accion = (texto, fn) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.role = "menuitem";
+        b.textContent = texto;
+        b.addEventListener("click", () => { menu.remove(); void fn(); });
+        menu.appendChild(b);
+      };
+      accion(tab.muted ? "Activar sonido" : "Silenciar sitio", () => api.tabs.mute(tab.id));
+      accion("Duplicar pestaña", () => api.tabs.duplicate(tab.id));
+      accion(tab.pinned ? "Desfijar pestaña" : "Fijar pestaña", () => api.tabs.pin(tab.id));
+      accion("Cerrar pestaña", () => api.tabs.close(tab.id));
+      document.body.appendChild(menu);
+      const cerrar = (e) => {
+        if (!menu.contains(e.target)) {
+          menu.remove();
+          document.removeEventListener("mousedown", cerrar);
+        }
+      };
+      setTimeout(() => document.addEventListener("mousedown", cerrar), 0);
+    });
+
     const close = document.createElement("button");
     close.type = "button";
     close.className = "tab-close";
