@@ -33,6 +33,10 @@ const SEARCH_PAGE_URL = pathToFileURL(path.join(__dirname, "renderer", "search.h
 // El BFF del harness exige la sesión del panel o esta llave S2S para Native.
 const BARRY_SEARCH_URL = (process.env.BARRY_SEARCH_URL || "http://127.0.0.1:3100").replace(/\/+$/, "");
 const BARRY_SEARCH_KEY = process.env.BARRY_SEARCH_KEY || "";
+// Fallback directo al motor (JUXA Search) para desarrollo sin el BFF:
+// la llave vive solo en el proceso main, nunca en el renderer.
+const DEEPSEEK_BASE_URL = (process.env.DEEPSEEK_BASE_URL || "https://api.deepseek.com").replace(/\/+$/, "");
+const DEEPSEEK_API_KEY = process.env.DEEPSEEK_API_KEY || "";
 const JXMAIL_URL = "https://jxmail-web-staging-an44q7h2fq-uc.a.run.app";
 const HARNESS_URL = "https://juxa-harness-staging-571188952452.us-central1.run.app";
 const SEARCH_ENGINES = { barry: "" };
@@ -598,38 +602,79 @@ ipcMain.handle("privacy:clear", async () => {
   return true;
 });
 
-ipcMain.handle("start:web-search", async (_e, texto) => {
-  const q = String(texto || "").trim();
-  if (!q) return { ok: false, error: "empty" };
-  if (!BARRY_SEARCH_KEY) return { ok: false, error: "no_key" };
+async function buscarEnMotor(q) {
+  if (!DEEPSEEK_API_KEY) return { ok: false, error: "no_key" };
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 15000);
   try {
-    const respuesta = await fetch(`${BARRY_SEARCH_URL}/api/v1/web/native/search`, {
+    const respuesta = await fetch(`${DEEPSEEK_BASE_URL}/v1/tools/search`, {
       method: "POST",
       headers: {
+        authorization: `Bearer ${DEEPSEEK_API_KEY}`,
         "content-type": "application/json",
-        "x-barry-search-key": BARRY_SEARCH_KEY,
+        accept: "application/json",
       },
-      body: JSON.stringify({ query: q, count: 10 }),
+      body: JSON.stringify({ query: q, count: 10, need_content: false }),
       signal: controller.signal,
     });
-    if (respuesta.status === 401) return { ok: false, error: "unauthorized" };
-    if (respuesta.status === 404) return { ok: false, error: "disabled" };
+    if (respuesta.status === 401 || respuesta.status === 403) {
+      return { ok: false, error: "unauthorized" };
+    }
     if (respuesta.status === 429) return { ok: false, error: "quota" };
-    if (respuesta.status === 503) return { ok: false, error: "no_engine" };
     if (!respuesta.ok) return { ok: false, error: `http_${respuesta.status}` };
     const data = await respuesta.json();
+    const raw = Array.isArray(data.results) ? data.results : [];
     return {
       ok: true,
-      resultados: Array.isArray(data.resultados) ? data.resultados : [],
-      total: Number(data.total) || 0,
+      resultados: raw.map((r) => ({
+        titulo: String(r.title ?? "").trim(),
+        url: String(r.url ?? "").trim(),
+        extracto: String(r.snippet ?? r.summary ?? "").trim(),
+        resumen: String(r.summary ?? "").trim(),
+        sitio: r.site_name ? String(r.site_name) : null,
+        fecha: r.date ? String(r.date) : null,
+        autoridad: Number.isInteger(r.authority) ? r.authority : 0,
+      })),
+      total: raw.length,
     };
   } catch (error) {
     return { ok: false, error: error?.name === "AbortError" ? "timeout" : "network" };
   } finally {
     clearTimeout(timer);
   }
+}
+
+ipcMain.handle("start:web-search", async (_e, texto) => {
+  const q = String(texto || "").trim();
+  if (!q) return { ok: false, error: "empty" };
+  if (BARRY_SEARCH_KEY) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15000);
+    try {
+      const respuesta = await fetch(`${BARRY_SEARCH_URL}/api/v1/web/native/search`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-barry-search-key": BARRY_SEARCH_KEY,
+        },
+        body: JSON.stringify({ query: q, count: 10 }),
+        signal: controller.signal,
+      });
+      if (respuesta.ok) {
+        const data = await respuesta.json();
+        return {
+          ok: true,
+          resultados: Array.isArray(data.resultados) ? data.resultados : [],
+          total: Number(data.total) || 0,
+        };
+      }
+    } catch {
+      /* cae al motor directo si está configurado */
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  return buscarEnMotor(q);
 });
 
 ipcMain.handle("start:search", async (_e, texto) => {
