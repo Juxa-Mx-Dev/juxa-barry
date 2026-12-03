@@ -24,7 +24,6 @@ artifacts:
     paths:
       - release/*.exe
       - release/*.blockmap
-      - release/latest.yml
 timeout: 3600s
 options:
   machineType: E2_HIGHCPU_8
