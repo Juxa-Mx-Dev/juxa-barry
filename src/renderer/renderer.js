@@ -385,6 +385,56 @@ function pintarDrawer(kind, data) {
     etiqueta.appendChild(select);
     lista.append(etiqueta, guardar, estado);
 
+    const idioma = document.createElement("div");
+    idioma.className = "barry-setting-block";
+    const tituloIdioma = document.createElement("strong");
+    tituloIdioma.textContent = "Idioma";
+    const selectIdioma = document.createElement("select");
+    selectIdioma.className = "barry-setting-select";
+    selectIdioma.id = "settings-idioma";
+    for (const [id, nombre] of [["es", "Español"], ["en", "English"]]) {
+      const opcion = document.createElement("option");
+      opcion.value = id;
+      opcion.textContent = nombre;
+      try { if ((localStorage.getItem("barry-lang") || "es") === id) opcion.selected = true; } catch { /* sin storage */ }
+      selectIdioma.appendChild(opcion);
+    }
+    selectIdioma.addEventListener("change", () => {
+      try { localStorage.setItem("barry-lang", selectIdioma.value); } catch { /* sin storage */ }
+      document.documentElement.lang = selectIdioma.value;
+    });
+    idioma.append(tituloIdioma, selectIdioma);
+    lista.appendChild(idioma);
+
+    const accesibilidad = document.createElement("div");
+    accesibilidad.className = "barry-setting-block";
+    const tituloA11y = document.createElement("strong");
+    tituloA11y.textContent = "Accesibilidad";
+    const filaMotion = document.createElement("label");
+    filaMotion.className = "barry-setting-row";
+    const checkMotion = document.createElement("input");
+    checkMotion.type = "checkbox";
+    try { checkMotion.checked = localStorage.getItem("barry-reduce-motion") === "yes"; } catch { /* sin storage */ }
+    checkMotion.addEventListener("change", () => {
+      try { localStorage.setItem("barry-reduce-motion", checkMotion.checked ? "yes" : "no"); } catch { /* sin storage */ }
+      document.documentElement.dataset.reduceMotion = checkMotion.checked ? "true" : "false";
+    });
+    const labelMotion = document.createElement("span");
+    labelMotion.textContent = "Reducir movimiento";
+    filaMotion.append(labelMotion, checkMotion);
+    accesibilidad.append(tituloA11y, filaMotion);
+    lista.appendChild(accesibilidad);
+
+    const sistema = document.createElement("div");
+    sistema.className = "barry-setting-block";
+    const tituloSistema = document.createElement("strong");
+    tituloSistema.textContent = "Sistema";
+    const nota = document.createElement("p");
+    nota.className = "barry-setting-note";
+    nota.textContent = "Descargas y guardados usan la carpeta Descargas del sistema. Incógnito no guarda historial.";
+    sistema.append(tituloSistema, nota);
+    lista.appendChild(sistema);
+
     const atajos = document.createElement("div");
     atajos.className = "barry-setting-block";
     const tituloAtajos = document.createElement("strong");
@@ -412,7 +462,7 @@ function pintarDrawer(kind, data) {
     acerca.appendChild(tituloAcerca);
     const info = document.createElement("p");
     info.className = "barry-setting-note";
-    info.textContent = "Barry by JUXA · staging · Barry Search en acceso anticipado.";
+    info.textContent = "Barry by JUXA · JX Labs. Búsqueda propia con IA verificable.";
     acerca.appendChild(info);
     lista.appendChild(acerca);
     return;

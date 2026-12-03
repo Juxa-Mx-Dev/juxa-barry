@@ -625,3 +625,9 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 
 .barry-tab[data-privada="true"] { background: color-mix(in srgb, var(--b-elevated) 88%, #6b5bd2 12%); }
 .tab-privada { font-size: 10px; color: #8f86ff; margin-left: 2px; }
+
+:root[data-reduce-motion="true"] *, :root[data-reduce-motion="true"] *::before, :root[data-reduce-motion="true"] *::after {
+  transition-duration: 0.01ms !important;
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+}
