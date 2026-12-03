@@ -47,6 +47,12 @@ contextBridge.exposeInMainWorld("barry", {
   history: () => ipcRenderer.invoke("history:list"),
   historySearch: (query) => ipcRenderer.invoke("history:search", query),
   historyClear: () => ipcRenderer.invoke("history:clear"),
+  bookmarks: {
+    list: () => ipcRenderer.invoke("bookmarks:list"),
+    has: (url) => ipcRenderer.invoke("bookmarks:has", url),
+    toggle: (input) => ipcRenderer.invoke("bookmarks:toggle", input),
+    remove: (url) => ipcRenderer.invoke("bookmarks:remove", url),
+  },
   downloads: () => ipcRenderer.invoke("downloads:list"),
   openExternal: (url) => ipcRenderer.invoke("window:open-external", url),
   info: () => ipcRenderer.invoke("app:info"),

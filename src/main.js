@@ -21,6 +21,8 @@ const {
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { HistoryStore } = require("./history-store");
+const { SettingsStore } = require("./settings-store");
+const { BookmarksStore } = require("./bookmarks-store");
 
 const TOOLBAR_HEIGHT = 88;
 const PARTITION = "persist:barry";
@@ -35,8 +37,8 @@ const SEARCH_ENGINES = {
   brave: "https://search.brave.com/search?q=",
   duckduckgo: "https://duckduckgo.com/?q=",
 };
-let searchEngine = "barry";
-let searchTemplate = SEARCH_ENGINES.barry;
+let searchEngine = "duckduckgo";
+let searchTemplate = SEARCH_ENGINES.duckduckgo;
 
 /** @type {BaseWindow | null} */
 let win = null;
@@ -46,10 +48,12 @@ let shellView = null;
 const tabs = new Map();
 let activeId = null;
 let seq = 0;
-/** @type {"history" | "downloads" | "settings" | null} */
+/** @type {"history" | "downloads" | "settings" | "favorites" | null} */
 let panelKind = null;
 
 let historyStore = null;
+let settingsStore = null;
+let bookmarksStore = null;
 const downloads = [];
 
 function altoSuperior() {
@@ -108,6 +112,7 @@ function enviarPanel() {
   shellView.webContents.send("panel:update", {
     kind: panelKind,
     history: historyStore ? historyStore.list() : [],
+    favorites: bookmarksStore ? bookmarksStore.list() : [],
     downloads,
   });
 }
@@ -302,6 +307,7 @@ function abrirMenuBarry() {
     { type: "separator" },
     { label: "Nueva pestaña", accelerator: "CmdOrCtrl+T", click: () => abrirEnTab(START_URL) },
     { label: "Historial", click: () => mostrarPanel("history") },
+    { label: "Favoritos", click: () => mostrarPanel("favorites") },
     { label: "Descargas", click: () => mostrarPanel("downloads") },
     {
       label: "Extensiones",
@@ -436,6 +442,7 @@ function construirMenu() {
       submenu: [
         { label: "Inicio", accelerator: "CmdOrCtrl+Shift+H", click: irAInicio },
         { label: "Mostrar historial", click: () => mostrarPanel("history") },
+        { label: "Mostrar favoritos", click: () => mostrarPanel("favorites") },
         { label: "Mostrar descargas", click: () => mostrarPanel("downloads") },
       ],
     },
@@ -482,6 +489,16 @@ function crearVentana() {
   });
 
   historyStore = new HistoryStore(path.join(app.getPath("userData"), "history.json"));
+  settingsStore = new SettingsStore(path.join(app.getPath("userData"), "settings.json"));
+  bookmarksStore = new BookmarksStore(path.join(app.getPath("userData"), "bookmarks.json"));
+  const motorGuardado = settingsStore.get("searchEngine", "duckduckgo");
+  if (Object.prototype.hasOwnProperty.call(SEARCH_ENGINES, motorGuardado)) {
+    searchEngine = motorGuardado;
+    searchTemplate = SEARCH_ENGINES[motorGuardado];
+  } else {
+    searchEngine = "duckduckgo";
+    searchTemplate = SEARCH_ENGINES.duckduckgo;
+  }
   registrarDescargas();
   construirMenu();
   const inicial = crearTab(START_URL);
@@ -544,13 +561,14 @@ function datosPanel() {
   return {
     kind: panelKind,
     history: historyStore ? historyStore.list() : [],
+    favorites: bookmarksStore ? bookmarksStore.list() : [],
     downloads,
     settings: { engine: searchEngine, engines: Object.keys(SEARCH_ENGINES) },
   };
 }
 
 ipcMain.handle("panel:open", (_e, kind) => {
-  const permitidos = new Set(["history", "downloads", "settings"]);
+  const permitidos = new Set(["history", "downloads", "settings", "favorites"]);
   panelKind = permitidos.has(kind) ? kind : "history";
   actualizarBounds();
   enviarPanel();
@@ -611,10 +629,28 @@ ipcMain.handle("settings:set-search", (_e, engine) => {
   if (!Object.prototype.hasOwnProperty.call(SEARCH_ENGINES, engine)) return false;
   searchEngine = engine;
   searchTemplate = SEARCH_ENGINES[engine];
+  settingsStore?.set("searchEngine", engine);
   return true;
 });
 
 ipcMain.handle("history:list", () => (historyStore ? historyStore.list({ limit: 200 }) : []));
+ipcMain.handle("bookmarks:list", () => (bookmarksStore ? bookmarksStore.list() : []));
+ipcMain.handle("bookmarks:has", (_e, url) => (bookmarksStore ? bookmarksStore.has(String(url || "")) : false));
+ipcMain.handle("bookmarks:toggle", (_e, input) => {
+  if (!bookmarksStore) return { active: false, changed: false };
+  const resultado = bookmarksStore.toggle({
+    url: String(input?.url || ""),
+    title: String(input?.title || ""),
+  });
+  enviarPanel();
+  return resultado;
+});
+ipcMain.handle("bookmarks:remove", (_e, url) => {
+  if (!bookmarksStore) return false;
+  const ok = bookmarksStore.remove(String(url || ""));
+  enviarPanel();
+  return ok;
+});
 ipcMain.handle("history:search", (_e, query) =>
   historyStore ? historyStore.list({ query: String(query || ""), limit: 200 }) : [],
 );

@@ -84,11 +84,24 @@ function sincronizarUrl() {
   $("url").value = tab && tab.url !== "about:blank" ? tab.url : "";
 }
 
+async function actualizarEstrella() {
+  const boton = $("bookmark");
+  const tab = activa();
+  if (!boton) return;
+  const url = tab?.url || "";
+  const favorito = url && api.bookmarks?.has ? await api.bookmarks.has(url) : false;
+  boton.setAttribute("aria-pressed", String(Boolean(favorito)));
+  const etiqueta = favorito ? "Quitar de favoritos" : "Añadir a favoritos";
+  boton.title = etiqueta;
+  boton.setAttribute("aria-label", etiqueta);
+}
+
 function aplicarEstado(data) {
   tabs = data.tabs || [];
   activeId = data.activeId || null;
   pintarTabs();
   sincronizarUrl();
+  void actualizarEstrella();
 }
 
 function estadoDescarga(status) {
@@ -106,7 +119,13 @@ function pintarDrawer(kind, data) {
   const lista = $("drawer-list");
   lista.textContent = "";
   $("drawer-title").textContent =
-    kind === "downloads" ? "Descargas" : kind === "settings" ? "Ajustes" : "Historial";
+    kind === "downloads"
+      ? "Descargas"
+      : kind === "settings"
+        ? "Ajustes"
+        : kind === "favorites"
+          ? "Favoritos"
+          : "Historial";
 
   if (kind === "settings") {
     const motores = [
@@ -197,7 +216,54 @@ function pintarDrawer(kind, data) {
     return;
   }
 
+  if (kind === "favorites") {
+    pintarFavoritos(data.favorites || []);
+    return;
+  }
+
   pintarHistorial(data.history || []);
+}
+
+function pintarFavoritos(items) {
+  const lista = $("drawer-list");
+  lista.textContent = "";
+  if (items.length === 0) {
+    const vacio = document.createElement("p");
+    vacio.className = "barry-drawer-empty";
+    vacio.textContent = "No hay favoritos. Usa la estrella en la barra.";
+    lista.appendChild(vacio);
+    return;
+  }
+  for (const item of items) {
+    const fila = document.createElement("div");
+    fila.className = "barry-fav-row";
+    const abrir = document.createElement("button");
+    abrir.type = "button";
+    abrir.className = "barry-fav-open";
+    const titulo = document.createElement("strong");
+    titulo.textContent = item.title || item.url;
+    const url = document.createElement("span");
+    url.textContent = item.url;
+    abrir.append(titulo, url);
+    abrir.addEventListener("click", async () => {
+      await api.navigate(item.url);
+      await cerrarDrawer();
+    });
+    const quitar = document.createElement("button");
+    quitar.type = "button";
+    quitar.className = "barry-fav-remove";
+    quitar.textContent = "×";
+    quitar.title = "Quitar de favoritos";
+    quitar.setAttribute("aria-label", `Quitar de favoritos: ${item.title || item.url}`);
+    quitar.addEventListener("click", async () => {
+      await api.bookmarks?.remove(item.url);
+      const actuales = api.bookmarks?.list ? await api.bookmarks.list() : [];
+      pintarFavoritos(actuales);
+      void actualizarEstrella();
+    });
+    fila.append(abrir, quitar);
+    lista.appendChild(fila);
+  }
 }
 
 function pintarHistorial(items) {
@@ -477,6 +543,12 @@ async function iniciar() {
   $("forward").addEventListener("click", () => api.forward());
   $("reload").addEventListener("click", () => api.reload());
   $("new-tab").addEventListener("click", () => api.tabs.new());
+  $("bookmark").addEventListener("click", async () => {
+    const tab = activa();
+    if (!tab) return;
+    const resultado = await api.bookmarks?.toggle({ url: tab.url, title: tab.title });
+    if (resultado?.changed) void actualizarEstrella();
+  });
   $("history").addEventListener("click", () => void abrirDrawer("history"));
   $("downloads").addEventListener("click", () => void abrirDrawer("downloads"));
   $("settings").addEventListener("click", () => void abrirAjustesModal());

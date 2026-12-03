@@ -442,6 +442,26 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 .barry-segment-btn.active:hover { background: var(--b-accent-hover); }
 
 
+#bookmark[aria-pressed="true"] { color: var(--b-accent); }
+#bookmark[aria-pressed="true"] svg { fill: currentColor; }
+.barry-fav-row {
+  display: flex; align-items: stretch; gap: 4px;
+  border: 1px solid var(--b-line); border-radius: var(--b-radius-md);
+  background: var(--b-bg); overflow: hidden;
+}
+.barry-fav-open {
+  flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+  padding: 7px 9px; border: 0; border-radius: 0; background: transparent;
+  color: var(--b-ink); text-align: left; height: auto;
+}
+.barry-fav-open:hover { background: var(--b-elevated); }
+.barry-fav-open strong { font-size: 12px; font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.barry-fav-open span { font-size: 11px; color: var(--b-muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.barry-fav-remove {
+  width: 30px; min-width: 30px; border: 0; border-left: 1px solid var(--b-line);
+  border-radius: 0; background: transparent; color: var(--b-muted); font-size: 15px; height: auto;
+}
+.barry-fav-remove:hover { color: var(--b-ink); background: var(--b-elevated); }
 .barry-history-tools {
   position: sticky; top: 0; z-index: 1;
   display: flex; gap: 6px; padding-bottom: 6px;
