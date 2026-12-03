@@ -21,6 +21,7 @@ const {
   nativeTheme,
   clipboard,
 } = require("electron");
+const QRCode = require("qrcode");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { HistoryStore } = require("./history-store");
@@ -299,6 +300,16 @@ ipcMain.handle("page:save", async () => {
   return true;
 });
 
+ipcMain.handle("share:qr", async () => {
+  const t = tabActiva();
+  if (!t) return null;
+  try {
+    return await QRCode.toDataURL(t.url, { margin: 1, width: 240 });
+  } catch {
+    return null;
+  }
+});
+
 ipcMain.handle("start:theme", () => temaActual());
 ipcMain.handle("start:set-theme", (_e, source) => {
   nativeTheme.themeSource = ["system", "light", "dark"].includes(source) ? source : "system";
@@ -471,6 +482,7 @@ function abrirMenuBarry() {
     { type: "separator" },
     { label: "Nueva pestaña", accelerator: "CmdOrCtrl+T", click: () => abrirEnTab(START_URL) },
     { label: "Copiar vínculo", click: () => { const t = tabActiva(); if (t) clipboard.writeText(t.url); } },
+    { label: "Compartir QR", click: () => shellView?.webContents.send("qr:open") },
     { label: "Traducir página", click: () => { const t = tabActiva(); if (t) abrirEnTab(`https://translate.google.com/translate?sl=auto&tl=es&u=${encodeURIComponent(t.url)}`); } },
     { label: "Buscar en página", accelerator: "CmdOrCtrl+F", click: () => shellView?.webContents.send("find:open") },
     { label: "Guardar página…", accelerator: "CmdOrCtrl+S", click: () => { const t = tabActiva(); if (t) void t.view.webContents.savePage(path.join(app.getPath("downloads"), `${(t.title||"pagina").replace(/[^a-z0-9-_ ]/gi,"").slice(0,60)||"pagina"}.html`), "HTMLComplete"); } },

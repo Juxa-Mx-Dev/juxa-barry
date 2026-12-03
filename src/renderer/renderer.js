@@ -608,6 +608,25 @@ async function iniciar() {
   findPrev?.addEventListener("click", () => void api.find?.(findInput.value));
   findNext?.addEventListener("click", () => void api.find?.(findInput.value));
   findClose?.addEventListener("click", cerrarFind);
+  const qrModal = $("qr-modal");
+  const qrImg = $("qr-img");
+  const qrUrl = $("qr-url");
+  const qrCopy = $("qr-copy");
+  const qrClose = $("qr-close");
+  async function abrirQr() {
+    if (!qrModal) return;
+    const url = activa()?.url || "";
+    const data = await api.qr?.();
+    if (!data) return;
+    if (qrImg) qrImg.src = data;
+    if (qrUrl) qrUrl.textContent = url;
+    qrModal.hidden = false;
+  }
+  function cerrarQr() { if (qrModal) qrModal.hidden = true; }
+  qrClose?.addEventListener("click", cerrarQr);
+  qrCopy?.addEventListener("click", () => { const t = activa(); if (t) void navigator.clipboard.writeText(t.url); });
+  qrModal?.addEventListener("click", (e) => { if (e.target === qrModal) cerrarQr(); });
+  api.onQrOpen?.(() => void abrirQr());
   api.onFindOpen?.(() => abrirFind());
   api.onFind?.((r) => {
     if (!findCount) return;

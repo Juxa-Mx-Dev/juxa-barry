@@ -10,6 +10,15 @@
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
+    <div id="qr-modal" class="barry-modal" hidden role="dialog" aria-modal="true" aria-label="Compartir QR">
+      <div class="barry-qr-card">
+        <h3>Compartir QR</h3>
+        <img id="qr-img" alt="Código QR de la página" width="240" height="240" />
+        <p id="qr-url" class="barry-qr-url"></p>
+        <button id="qr-copy" class="barry-primary" type="button">Copiar vínculo</button>
+        <button id="qr-close" class="barry-secondary" type="button">Cerrar</button>
+      </div>
+    </div>
     <div id="find" class="barry-find" hidden>
       <input id="find-input" type="search" placeholder="Buscar en la página" aria-label="Buscar en la página" />
       <span id="find-count" class="barry-find-count" aria-live="polite"></span>
