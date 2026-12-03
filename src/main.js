@@ -578,15 +578,27 @@ ipcMain.handle("page:save", async () => {
   return true;
 });
 
+// El contexto de página viaja al BFF/IA: se redactan identificadores directos
+// antes de salir del proceso main. No sustituye a la redacción server-side.
+function redactarPII(texto) {
+  return String(texto || "")
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[correo]")
+    .replace(/\b(?:\+?52\s?)?(?:\d[\s-]?){10}\b/g, "[teléfono]")
+    .replace(/\b(?:\d[ -]?){13,19}\b/g, "[número]")
+    .replace(/\b[A-Z]{4}\d{6}[A-Z0-9]{0,3}\b/gi, "[RFC]")
+    .replace(/\b\d{3}[- ]?\d{2}[- ]?\d{4}\b/g, "[SSN]");
+}
+
 ipcMain.handle("page:context", async () => {
   const t = tabActiva();
   if (!t) return null;
   try {
-    return await t.view.webContents.executeJavaScript(`({
+    const contexto = await t.view.webContents.executeJavaScript(`({
       title: document.title,
       url: location.href,
       text: (document.body?.innerText || "").slice(0, 6000),
     })`);
+    return contexto ? { ...contexto, text: redactarPII(contexto.text) } : null;
   } catch {
     return null;
   }
