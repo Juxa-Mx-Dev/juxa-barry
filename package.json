@@ -2,7 +2,7 @@
   "name": "barry-by-juxa",
   "version": "0.1.1",
   "private": true,
-  "description": "Barry by JUXA \u2014 navegador de trabajo con b\u00fasqueda e IA propias.",
+  "description": "Barry by JUXA — navegador de trabajo con búsqueda e IA propias.",
   "main": "src/main.js",
   "scripts": {
     "start": "env -u ELECTRON_RUN_AS_NODE electron .",
@@ -18,7 +18,8 @@
   },
   "devDependencies": {
     "electron": "^45.6.1",
-    "electron-builder": "^26.18.0"
+    "electron-builder": "^26.18.0",
+    "playwright": "^1.65.2"
   },
   "dependencies": {
     "electron-updater": "^6.8.11",
