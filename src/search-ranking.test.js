@@ -86,3 +86,47 @@ test("asigna posición y score de ranking", () => {
   assert.equal(resultados[0].posicion, 1);
   assert.equal(typeof resultados[0].scoreRanking, "number");
 });
+
+test("marca oficiales JUXA y prioriza el sitio oficial sobre homónimos", () => {
+  const { resultados } = rankearResultados(
+    [
+      resultado({
+        titulo: "JUXA OS (homónimo)",
+        url: "https://homonym.example/juxa-os",
+        autoridad: 9,
+        score: 10,
+      }),
+      resultado({ titulo: "JUXA OS", url: "https://juxa.io/os", autoridad: 1, score: 1 }),
+    ],
+    "JUXA OS",
+  );
+  assert.equal(resultados[0].url, "https://juxa.io/os");
+  assert.equal(resultados[0].oficial, true);
+  assert.equal(resultados[1].oficial, false);
+});
+
+test("demota escritura distinta cuando la consulta es latina", () => {
+  const { resultados } = rankearResultados(
+    [
+      resultado({ titulo: "जुक्सा ओएस", url: "https://hi.example/a", autoridad: 3, score: 10 }),
+      resultado({
+        titulo: "JUXA OS en español",
+        url: "https://es.example/a",
+        autoridad: 3,
+        score: 4,
+      }),
+    ],
+    "JUXA OS",
+  );
+  assert.equal(resultados[0].url, "https://es.example/a");
+  assert.equal(resultados[0].desajusteIdioma, false);
+  assert.equal(resultados[1].desajusteIdioma, true);
+});
+
+test("no demota si la consulta comparte la escritura", () => {
+  const { resultados } = rankearResultados(
+    [resultado({ titulo: "जुक्सा ओएस", url: "https://hi.example/a", autoridad: 3, score: 5 })],
+    "जुक्सा ओएस",
+  );
+  assert.equal(resultados[0].desajusteIdioma, false);
+});

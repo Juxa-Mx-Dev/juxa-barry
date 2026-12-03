@@ -43,6 +43,34 @@ function dominioDe(url) {
   }
 }
 
+// Escrituras para segmentar idioma sin depender de un modelo: si la consulta
+// es latina, un resultado en otra escritura se demota (no se borra) y no
+// alimenta el AI Overview. Si la consulta comparte escritura, no hay castigo.
+const ESCRITURAS = [
+  ["devanagari", /[\u0900-\u097F]/],
+  ["arabe", /[\u0600-\u06FF\u0750-\u077F]/],
+  ["hebreo", /[\u0590-\u05FF]/],
+  ["japones", /[\u3040-\u30FF]/],
+  ["hangul", /[\uAC00-\uD7AF]/],
+  ["han", /[\u4E00-\u9FFF]/],
+  ["cirilico", /[\u0400-\u04FF]/],
+  ["griego", /[\u0370-\u03FF]/],
+  ["tailandes", /[\u0E00-\u0E7F]/],
+];
+
+function escrituraDe(texto) {
+  const s = String(texto || "");
+  for (const [nombre, regex] of ESCRITURAS) {
+    if (regex.test(s)) return nombre;
+  }
+  return "latina";
+}
+
+function esOficialJuxa(url) {
+  const d = dominioDe(url);
+  return OFICIAL_JUXA.some((x) => d === x || d.endsWith(`.${x}`));
+}
+
 function tokensDe(texto) {
   return String(texto || "")
     .toLowerCase()
@@ -75,13 +103,10 @@ function frescura(fecha, quiereReciente) {
   return 0.5;
 }
 
-function coincide(nombre, url) {
-  const d = dominioDe(url);
-  return OFICIAL_JUXA.some((x) => d === x || d.endsWith(`.${x}`)) ||
-    (nombre && d.includes(String(nombre).toLowerCase().replace(/\s+/g, "")));
-}
-
-function scoreResultado(resultado, { intencion, tokens, maxMotor, quiereReciente }) {
+function scoreResultado(
+  resultado,
+  { intencion, tokens, maxMotor, quiereReciente, escrituraConsulta },
+) {
   const titulo = String(resultado.titulo ?? resultado.title ?? "");
   const extracto = String(resultado.extracto ?? resultado.resumen ?? resultado.snippet ?? "");
   const motor = Number(resultado.score ?? resultado.rerank_score ?? 0);
@@ -94,16 +119,19 @@ function scoreResultado(resultado, { intencion, tokens, maxMotor, quiereReciente
     : 0;
   const fresh = frescura(resultado.fecha ?? resultado.date ?? null, quiereReciente);
   const dominio = dominioDe(resultado.url);
+  const oficial = esOficialJuxa(resultado.url);
+  const escritura = escrituraDe(`${titulo} ${extracto}`);
+  const desajusteIdioma = escrituraConsulta === "latina" && escritura !== "latina";
   const confianza =
-    (intencion === "navegacional" && coincide("juxa", resultado.url)) ||
+    (intencion === "navegacional" && oficial) ||
     (intencion === "legal" && CONFIANZA.some((s) => dominio.endsWith(s))) ||
     (intencion === "salud" && CONFIANZA.some((s) => dominio.endsWith(s))) ||
     autoridad >= 8
       ? 1
       : 0;
   const bonus =
-    intencion === "navegacional" && coincide("juxa", resultado.url)
-      ? 0.25
+    intencion === "navegacional" && oficial
+      ? 0.6
       : intencion === "legal" && CONFIANZA.some((s) => dominio.endsWith(s))
         ? 0.15
         : 0;
@@ -113,8 +141,9 @@ function scoreResultado(resultado, { intencion, tokens, maxMotor, quiereReciente
     0.2 * match +
     0.1 * fresh +
     0.1 * confianza +
-    bonus;
-  return { score, motorNorm, match, fresh };
+    bonus -
+    (desajusteIdioma ? 0.22 : 0);
+  return { score, motorNorm, match, fresh, escritura, desajusteIdioma, oficial };
 }
 
 function rankearResultados(resultados, query) {
@@ -122,6 +151,7 @@ function rankearResultados(resultados, query) {
   const intencion = clasificarIntencion(query);
   const tokens = tokensDe(query);
   const quiereReciente = RECIENTE.test(String(query || ""));
+  const escrituraConsulta = escrituraDe(query);
   const maxMotor = lista.reduce(
     (max, r) => Math.max(max, Number(r.score ?? r.rerank_score ?? 0) || 0),
     0,
@@ -143,8 +173,22 @@ function rankearResultados(resultados, query) {
     urls.add(url);
     titulos.add(titulo);
     porDominio.set(dominio, usados + 1);
-    const { score } = scoreResultado(resultado, { intencion, tokens, maxMotor, quiereReciente });
-    seleccionados.push({ ...resultado, url, _score: score, _indice: indice });
+    const { score, escritura, desajusteIdioma, oficial } = scoreResultado(resultado, {
+      intencion,
+      tokens,
+      maxMotor,
+      quiereReciente,
+      escrituraConsulta,
+    });
+    seleccionados.push({
+      ...resultado,
+      url,
+      escritura,
+      desajusteIdioma,
+      oficial,
+      _score: score,
+      _indice: indice,
+    });
   }
 
   seleccionados.sort((a, b) => b._score - a._score || a._indice - b._indice);
@@ -161,6 +205,8 @@ module.exports = {
   clasificarIntencion,
   normalizarUrl,
   dominioDe,
+  escrituraDe,
+  esOficialJuxa,
   rankearResultados,
   frescura,
 };

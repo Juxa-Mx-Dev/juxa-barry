@@ -740,6 +740,7 @@ async function overviewDesdeBff(q, fuentes) {
       overview,
       citas: Array.isArray(data?.citas) ? data.citas : [],
       pendiente: data?.pendiente === true,
+      fuentes: Array.isArray(data?.fuentes) ? data.fuentes : [],
       via: "bff",
     };
   } catch (error) {
@@ -787,6 +788,11 @@ async function overviewDirecto(q, fuentes) {
       overview,
       citas,
       pendiente: esPendiente(overview),
+      fuentes: fuentes.map((f) => ({
+        titulo: f.titulo,
+        url: f.url,
+        posicion: f.posicion,
+      })),
       via: "directo",
     };
   } catch (error) {

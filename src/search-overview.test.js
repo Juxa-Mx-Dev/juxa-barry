@@ -85,6 +85,27 @@ test("abstención: solo el marcador exacto cuenta como pendiente", () => {
   assert.equal(esPendiente("Respuesta con [1]"), false);
 });
 
+test("fuentes: omite escritura distinta y conserva la posición real", () => {
+  const fuentes = fuentesParaOverview([
+    resultado({ titulo: "Oficial", url: "https://juxa.io/os", posicion: 1 }),
+    resultado({
+      titulo: "जुक्सा ओएस",
+      url: "https://hi.example/a",
+      posicion: 2,
+      desajusteIdioma: true,
+    }),
+    resultado({ titulo: "Latina", url: "https://es.example/a", posicion: 3 }),
+  ]);
+  assert.equal(fuentes.length, 2);
+  assert.deepEqual(
+    fuentes.map((f) => [f.titulo, f.posicion]),
+    [
+      ["Oficial", 1],
+      ["Latina", 3],
+    ],
+  );
+});
+
 test("sin resultados no hay fuentes ni overview", () => {
   assert.deepEqual(fuentesParaOverview([]), []);
   assert.deepEqual(fuentesParaOverview(null), []);

@@ -56,6 +56,9 @@ function hostname(url) {
 function fuentesParaOverview(items) {
   const fuente = [];
   for (const item of Array.isArray(items) ? items : []) {
+    // Un resultado en otra escritura no alimenta el overview de una consulta
+    // latina (la precisión manda); sigue visible en la página como resultado.
+    if (item?.desajusteIdioma === true) continue;
     const url = urlSegura(item?.url);
     if (!url) continue;
     const titulo = recortar(
@@ -66,7 +69,11 @@ function fuentesParaOverview(items) {
       texto(item?.extracto) || texto(item?.resumen) || texto(item?.snippet),
       MAX_EXTRACTO,
     );
-    fuente.push({ titulo, url, extracto });
+    const posicion =
+      Number.isInteger(item?.posicion) && item.posicion > 0
+        ? item.posicion
+        : fuente.length + 1;
+    fuente.push({ titulo, url, extracto, posicion });
     if (fuente.length >= MAX_FUENTES) break;
   }
   return fuente;
