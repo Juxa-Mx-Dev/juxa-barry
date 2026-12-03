@@ -131,7 +131,7 @@ staging se requieren las decisiones legales de la §14 y los riesgos P0 de la
 
 | Dato / categoría | Campos y origen | Almacenamiento | Finalidad | Base legal propuesta | Retención | Destinatarios | Riesgo / nota |
 |---|---|---|---|---|---|---|---|
-| Identificador de sesión | `sessionId` recibido; se guarda **SHA-256** | `ad_serves.session_hash`, `events.session_hash`, `ad_holdouts.session_hash`, `consent_records.session_hash` | Anti-fraude, holdout, consentimiento | Consentimiento/interés legítimo `[PENDIENTE: legal]` | 24 h / 90 días / consentimiento sin purga | Nadie fuera de ADS | **No es HMAC por tenant** en el store actual, aunque el comentario de `consent.mjs` lo anuncie `[PENDIENTE: implementación]` |
+| Identificador de sesión | `sessionId` recibido; se guarda **SHA-256** | `ad_serves.session_hash`, `events.session_hash`, `ad_holdouts.session_hash`, `consent_records.session_hash` | Anti-fraude, holdout, consentimiento | Consentimiento/interés legítimo `[PENDIENTE: legal]` | 24 h / 90 días / consentimiento sin purga | Nadie fuera de ADS | **No es HMAC por tenant** en el store actual, aunque el comentario de `consent.mjs` lo anuncie; Barry native no envía `sessionId`, así que puede quedar `NULL` y la celda se suprime en k≥5 `[PENDIENTE: implementación]` |
 | Consentimiento | `tenant_id`, `surface`, `session_hash`, `consent_ads`, `personalization`, `consent_version`, `source`, `proof_hash`, `revoked_at` | `consent_records` | Probar y aplicar decisión | Consentimiento | **No se purga** actualmente `[PENDIENTE: legal]` | ADS/admin | `proof_hash` es opcional; sin CMP no prueba consentimiento válido |
 | Serving | `ad_id`, `campaign_id`, `placement`, `origin`, `session_hash`, `tracking_token_hash`, `expires_at`, `clear_ecpm_micros` | `ad_serves` | Entrega y prueba | Ejecución/consentimiento | 24 h | ADS | Sin PII directa; el hash puede ser seudónimo |
 | Eventos | `event_id`, tipo, `ad_id`, `campaign_id`, `session_id` (NULL), `session_hash`, `origin`, `valid`, `ivt_reason`, `charged_micros`, `billing_status`, `meta` acotada | `events` | Medición, IVT, ledger | Ejecución/interés legítimo | 90 días | ADS | `meta` no copia metadata arbitraria; no hay PII directa |
@@ -203,8 +203,10 @@ proveedor nuevo debe añadirse antes de usarse. `[PENDIENTE: verificación]`
 - No hay registro server-side, HMAC, `decidedAt`, versión de política, prueba de
   identidad ni revocación global. Borrar `localStorage` borra la decisión local,
   pero no crea un registro de revocación.
-- El `sessionId` que se envía a ADS es opcional (`payload?.sessionId`); si falta,
-  ADS puede rechazar o no correlacionar la entrega.
+- La UI nativa no envía `sessionId` en `webAds` (`search.html:694`); el handler
+  lo acepta si viene (`payload?.sessionId`). Sin él, ADS no puede ligar la
+  entrega a una sesión/consentimiento registrado y el anti-fraude pierde la
+  correlación por sesión.
 - **Riesgo:** el consentimiento nativo no es verificable ni auditable; no debe
   presentarse como CMP ni como consentimiento GDPR/LFPDPPP válido.
   `[PENDIENTE: legal]`
@@ -234,7 +236,7 @@ Según `~/juxa-harness/docs/barry/BARRY_ONE_ADS_CONSENT_CONTRACT_2026-12-03.md`:
   `consent_version`, `source='surface'` y `proof_hash` opcional.
 - `POST /api/v1/ads/consent/revoke` marca `revoked_at`; un registro revocado o
   `ads=false` bloquea serving y eventos aunque el body declare `true`
-  (fail-closed). Evidencia: `service/postgres-store.mjs:127-146,852-892`.
+  (fail-closed). Evidencia: `service/postgres-store.mjs:127-146,864-905`.
 - Sin registro se usa el booleano declarado; sin booleano no hay fill/evento.
 - **Brechas:** el hash es SHA-256 sin sal/HMAC por tenant en el store actual
   (el comentario de `service/consent.mjs` dice que el HMAC “vive en el store”,
@@ -373,11 +375,11 @@ cuenta JXMail o persona? Unir dispositivos exige un identificador de sujeto
 
 - El esquema v4 agrega `tenant_id` a `ad_serves`, `events` y `ledger`, y
   `consent_records.tenant_id` es obligatorio. Evidencia:
-  `~/juxa-ads/service/schema.sql:320-356`.
+  `~/juxa-ads/service/schema.sql:293-324`.
 - **Pero** los inserts de serving/eventos no escriben `tenant_id` y el store no
   compara el tenant del evento con el de la entrega. El `tenantId` del request
   se usa para consentimiento, no como frontera de datos. Evidencia:
-  `service/postgres-store.mjs:323-392, 443-580, 852-892`.
+  `service/postgres-store.mjs:324-445, 447-700, 864-905`.
 - **Riesgo:** un evento podría mezclar datos entre tenants; los reportes k≥5 no
   filtran por tenant; no hay prueba de aislamiento. Es un gap P0 antes de
   múltiples clientes. `[PENDIENTE: implementación]`
@@ -407,7 +409,7 @@ cuenta JXMail o persona? Unir dispositivos exige un identificador de sujeto
   no tiene UI completa verificada. `[PENDIENTE: verificación]`
 - ADS: `subject_tombstones` existe en el esquema, pero **no hay endpoint ni
   flujo** que borre por sujeto ni que consulte el tombstone al reingestar.
-  Evidencia: `schema.sql:358-365`; no hay ruta en `service/app.mjs`.
+  Evidencia: `schema.sql:318-325`; no hay ruta en `service/app.mjs`.
 - La purga por tiempo (`retention.mjs`) borra `ad_serves` 24 h, `events` 90 d y
   `ad_holdouts` 90 d; **no** borra `consent_records`, `creator_*`, `ledger`,
   facturas, CFDI ni make-good.
