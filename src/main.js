@@ -546,6 +546,7 @@ function abrirMenuBarry() {
     { type: "separator" },
     { label: "Nueva pestaña", accelerator: "CmdOrCtrl+T", click: () => abrirEnTab(START_URL) },
     { label: "Nueva pestaña de incógnito", accelerator: "CmdOrCtrl+Shift+N", click: () => abrirEnTab(START_URL, true) },
+    { label: "Nueva ventana de incógnito", click: () => { crearVentanaPrivada(); } },
     {
       label: "Agrupar pestaña",
       submenu: [
@@ -734,6 +735,35 @@ function construirMenu() {
   ];
 
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+}
+
+function crearVentanaPrivada() {
+  if (!app.isReady()) return null;
+  const privada = new BaseWindow({
+    width: 1100,
+    height: 760,
+    minWidth: 900,
+    minHeight: 600,
+    title: "Barry · Incógnito",
+  });
+  const view = new WebContentsView({
+    webPreferences: {
+      partition: "incognito",
+      preload: path.join(__dirname, "renderer", "start-preload.js"),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+    },
+  });
+  privada.contentView.addChildView(view);
+  view.webContents.loadURL(START_URL);
+  const ajustar = () => {
+    const [width, height] = privada.getContentSize();
+    view.setBounds({ x: 0, y: 0, width, height });
+  };
+  privada.on("resize", ajustar);
+  ajustar();
+  return privada;
 }
 
 function crearVentana() {
