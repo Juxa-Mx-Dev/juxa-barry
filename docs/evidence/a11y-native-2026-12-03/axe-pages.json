@@ -1,0 +1,14 @@
+{
+  "start": {
+    "violations": [],
+    "passes": 23
+  },
+  "shell": {
+    "violations": [],
+    "passes": 22
+  },
+  "error": {
+    "violations": [],
+    "passes": 11
+  }
+}
