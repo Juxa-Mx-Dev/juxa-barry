@@ -483,3 +483,20 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 .barry-history-rows { display: flex; flex-direction: column; gap: 4px; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+.barry-find {
+  position: fixed; top: 52px; right: 16px; z-index: 40;
+  display: flex; align-items: center; gap: 6px;
+  padding: 6px 8px; border: 1px solid var(--line);
+  border-radius: 10px; background: var(--surface); box-shadow: var(--shadow);
+}
+.barry-find[hidden] { display: none; }
+.barry-find input {
+  width: 200px; padding: 5px 8px; border: 1px solid var(--line);
+  border-radius: 8px; background: var(--bg); color: var(--ink); font: inherit; font-size: 12px;
+}
+.barry-find button {
+  width: 26px; height: 26px; border: 1px solid var(--line); border-radius: 7px;
+  background: var(--surface); color: var(--ink); cursor: pointer; font-size: 12px;
+}
+.barry-find-count { font-size: 10.5px; color: var(--muted); min-width: 44px; text-align: center; }

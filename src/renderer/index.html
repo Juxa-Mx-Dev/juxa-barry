@@ -10,6 +10,13 @@
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
+    <div id="find" class="barry-find" hidden>
+      <input id="find-input" type="search" placeholder="Buscar en la página" aria-label="Buscar en la página" />
+      <span id="find-count" class="barry-find-count" aria-live="polite"></span>
+      <button id="find-prev" type="button" aria-label="Anterior">↑</button>
+      <button id="find-next" type="button" aria-label="Siguiente">↓</button>
+      <button id="find-close" type="button" aria-label="Cerrar búsqueda">×</button>
+    </div>
     <header class="barry-chrome">
       <div id="tabs" class="barry-tabs" role="tablist" aria-label="Pestañas"></div>
 

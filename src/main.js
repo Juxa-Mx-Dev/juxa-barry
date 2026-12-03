@@ -260,6 +260,44 @@ function enviarTema() {
 
 nativeTheme.on("updated", enviarTema);
 
+ipcMain.handle("find:start", (_e, texto) => {
+  const t = tabActiva();
+  if (!t) return false;
+  t.view.webContents.findInPage(String(texto || ""), { forward: true, findNext: true });
+  return true;
+});
+ipcMain.handle("find:stop", () => {
+  tabActiva()?.view.webContents.stopFindInPage("clearSelection");
+  return true;
+});
+ipcMain.handle("zoom:set", (_e, delta) => {
+  const t = tabActiva();
+  if (!t) return false;
+  const wc = t.view.webContents;
+  const nivel = Math.max(-3, Math.min(3, wc.getZoomLevel() + (Number(delta) || 0)));
+  wc.setZoomLevel(nivel);
+  return nivel;
+});
+ipcMain.handle("page:print", () => {
+  const t = tabActiva();
+  if (!t) return false;
+  t.view.webContents.print({});
+  return true;
+});
+ipcMain.handle("page:save", async () => {
+  const t = tabActiva();
+  if (!t) return false;
+  const nombre = (t.title || "barry-pagina").replace(/[^a-z0-9-_ ]/gi, "").trim().slice(0, 60) || "barry-pagina";
+  const { canceled, filePath } = await dialog.showSaveDialog(win, {
+    title: "Guardar página",
+    defaultPath: path.join(app.getPath("downloads"), `${nombre}.html`),
+    filters: [{ name: "HTML", extensions: ["html"] }],
+  });
+  if (canceled || !filePath) return false;
+  await t.view.webContents.savePage(filePath, "HTMLComplete");
+  return true;
+});
+
 ipcMain.handle("start:theme", () => temaActual());
 ipcMain.handle("start:set-theme", (_e, source) => {
   nativeTheme.themeSource = ["system", "light", "dark"].includes(source) ? source : "system";
@@ -317,6 +355,13 @@ function crearTab(url = START_URL) {
   view.webContents.on("did-finish-load", () => {
     if (!view.webContents.getURL().startsWith(JXMAIL_URL)) return;
     void actualizarCuentaJxmail();
+  });
+
+  view.webContents.on("found-in-page", (_e, resultado) => {
+    shellView?.webContents.send("find:result", {
+      activo: resultado.activeMatchOrdinal || 0,
+      total: resultado.matches || 0,
+    });
   });
 
   view.webContents.on("page-title-updated", (_e, title) => {

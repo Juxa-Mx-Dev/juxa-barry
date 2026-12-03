@@ -48,6 +48,16 @@ contextBridge.exposeInMainWorld("barry", {
     ipcRenderer.on("cuenta:update", listener);
     return () => ipcRenderer.removeListener("cuenta:update", listener);
   },
+  find: (texto) => ipcRenderer.invoke("find:start", texto),
+  onFind: (cb) => {
+    const listener = (_event, data) => cb(data);
+    ipcRenderer.on("find:result", listener);
+    return () => ipcRenderer.removeListener("find:result", listener);
+  },
+  stopFind: () => ipcRenderer.invoke("find:stop"),
+  setZoom: (delta) => ipcRenderer.invoke("zoom:set", delta),
+  print: () => ipcRenderer.invoke("page:print"),
+  savePage: () => ipcRenderer.invoke("page:save"),
   settings: {
     get: () => ipcRenderer.invoke("settings:get"),
     setSearch: (engine) => ipcRenderer.invoke("settings:set-search", engine),

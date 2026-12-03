@@ -583,6 +583,45 @@ async function iniciar() {
   $("theme").addEventListener("click", () => {
     aplicarTema(temaEfectivo() === "dark" ? "light" : "dark");
   });
+  const findBar = $("find");
+  const findInput = $("find-input");
+  const findCount = $("find-count");
+  const findPrev = $("find-prev");
+  const findNext = $("find-next");
+  const findClose = $("find-close");
+  function abrirFind() {
+    if (!findBar) return;
+    findBar.hidden = false;
+    findInput?.focus();
+    findInput?.select();
+  }
+  function cerrarFind() {
+    if (!findBar) return;
+    findBar.hidden = true;
+    void api.stopFind?.();
+  }
+  findInput?.addEventListener("input", () => {
+    const q = findInput.value.trim();
+    if (!q) { if (findCount) findCount.textContent = ""; void api.stopFind?.(); return; }
+    void api.find?.(q);
+  });
+  findPrev?.addEventListener("click", () => void api.find?.(findInput.value));
+  findNext?.addEventListener("click", () => void api.find?.(findInput.value));
+  findClose?.addEventListener("click", cerrarFind);
+  api.onFind?.((r) => {
+    if (!findCount) return;
+    findCount.textContent = r?.total ? `${r.activo}/${r.total}` : "0/0";
+  });
+  document.addEventListener("keydown", (event) => {
+    const mod = event.metaKey || event.ctrlKey;
+    if (mod && event.key.toLowerCase() === "f") { event.preventDefault(); abrirFind(); return; }
+    if (event.key === "Escape" && findBar && !findBar.hidden) { event.preventDefault(); cerrarFind(); return; }
+    if (mod && (event.key === "+" || event.key === "=")) { event.preventDefault(); void api.setZoom?.(0.5); return; }
+    if (mod && event.key === "-") { event.preventDefault(); void api.setZoom?.(-0.5); return; }
+    if (mod && event.key === "0") { event.preventDefault(); void api.setZoom?.(-99); return; }
+    if (mod && event.key.toLowerCase() === "p") { event.preventDefault(); void api.print?.(); return; }
+    if (mod && event.key.toLowerCase() === "s") { event.preventDefault(); void api.savePage?.(); }
+  });
   $("settings-close").addEventListener("click", () => void cerrarAjustes());
   document.querySelectorAll("[data-settings-close]").forEach((el) => {
     el.addEventListener("click", () => void cerrarAjustes());
