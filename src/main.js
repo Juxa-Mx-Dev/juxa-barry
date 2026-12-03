@@ -20,10 +20,13 @@ const {
   nativeImage,
   nativeTheme,
   clipboard,
+  safeStorage,
 } = require("electron");
 const QRCode = require("qrcode");
 const { ProfileStore } = require("./profile-store");
+const { PasswordStore } = require("./password-store");
 let profileStore = null;
+let passwordStore = null;
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { HistoryStore } = require("./history-store");
@@ -392,6 +395,13 @@ ipcMain.handle("profile:set", (_e, id) => {
   }
   return ok;
 });
+
+ipcMain.handle("passwords:list", () => ({
+  disponible: passwordStore?.disponible() ?? false,
+  entradas: passwordStore?.list() ?? [],
+}));
+ipcMain.handle("passwords:save", (_e, input) => passwordStore?.save(input) ?? { ok: false, error: "sin_store" });
+ipcMain.handle("passwords:remove", (_e, id) => passwordStore?.remove(id) ?? false);
 
 ipcMain.handle("start:theme", () => temaActual());
 ipcMain.handle("start:set-theme", (_e, source) => {
@@ -1496,6 +1506,7 @@ app.commandLine.appendSwitch("enable-features", "BackForwardCache");
 app.whenReady().then(() => {
   profileStore = new ProfileStore(path.join(app.getPath("userData"), "profiles.json"));
   PARTITION = profileStore.partitionFor(profileStore.active().id);
+  passwordStore = new PasswordStore(path.join(app.getPath("userData"), "passwords.json"), safeStorage);
   nativeTheme.themeSource = "system";
   try {
     const icono = nativeImage.createFromPath(

@@ -385,6 +385,53 @@ function pintarDrawer(kind, data) {
     etiqueta.appendChild(select);
     lista.append(etiqueta, guardar, estado);
 
+    const passwords = document.createElement("div");
+    passwords.className = "barry-setting-block";
+    const tituloPw = document.createElement("strong");
+    tituloPw.textContent = "Contraseñas";
+    const notaPw = document.createElement("p");
+    notaPw.className = "barry-setting-note";
+    const listaPw = document.createElement("div");
+    listaPw.className = "barry-setting-list";
+    async function cargarPasswords() {
+      const data = await api.passwords?.list?.();
+      if (!data) return;
+      notaPw.textContent = data.disponible
+        ? "Bóveda local cifrada con el llavero del sistema. Sin sync."
+        : "El cifrado del sistema no está disponible; no se guardan contraseñas.";
+      listaPw.textContent = "";
+      for (const e of data.entradas) {
+        const fila = document.createElement("div");
+        fila.className = "barry-setting-row";
+        fila.innerHTML = `<span>${e.origin} · ${e.username}</span>`;
+        const borrar = document.createElement("button");
+        borrar.type = "button";
+        borrar.className = "barry-setting-save";
+        borrar.textContent = "Eliminar";
+        borrar.addEventListener("click", async () => { await api.passwords?.remove?.(e.id); void cargarPasswords(); });
+        fila.appendChild(borrar);
+        listaPw.appendChild(fila);
+      }
+    }
+    const agregarPw = document.createElement("button");
+    agregarPw.type = "button";
+    agregarPw.className = "barry-setting-save";
+    agregarPw.textContent = "Añadir contraseña";
+    agregarPw.addEventListener("click", async () => {
+      const origin = window.prompt("Sitio (https://…)");
+      if (!origin) return;
+      const username = window.prompt("Usuario");
+      if (!username) return;
+      const password = window.prompt("Contraseña");
+      if (!password) return;
+      const r = await api.passwords?.save?.({ origin, username, password });
+      if (!r?.ok) notaPw.textContent = "No se pudo guardar (cifrado o datos incompletos).";
+      void cargarPasswords();
+    });
+    void cargarPasswords();
+    passwords.append(tituloPw, notaPw, listaPw, agregarPw);
+    lista.appendChild(passwords);
+
     const perfil = document.createElement("div");
     perfil.className = "barry-setting-block";
     const tituloPerfil = document.createElement("strong");
