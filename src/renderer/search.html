@@ -301,6 +301,9 @@
       }
       .overview-source:hover { color:var(--ink); border-color:var(--line-strong); }
       .overview-note { margin:9px 0 0; color:var(--muted); font-size:10.5px; }
+      .overview-acciones { display:flex; gap:6px; margin-top:10px; }
+      .overview-acciones .ia-accion { border:1px solid var(--line); border-radius:999px; padding:3px 9px; background:var(--surface); color:var(--muted); font:inherit; font-size:10.5px; cursor:pointer; }
+      .overview-acciones .ia-accion[aria-pressed="true"] { color:var(--accent); border-color:var(--accent); }
       .overview-loading { margin:0; color:var(--muted); font-size:12.5px; display:flex; align-items:center; gap:8px; }
       .overview-loading::before {
         content:""; width:10px; height:10px; border-radius:50%;
@@ -1015,7 +1018,55 @@
           respuesta.pendiente === true
             ? "No hay una respuesta verificable con las fuentes disponibles."
             : "Generado con IA a partir de las fuentes. Puede contener errores; verifica los enlaces.";
-        card.append(cuerpo, fila, nota);
+
+        const acciones = document.createElement("div");
+        acciones.className = "overview-acciones";
+        const copiar = document.createElement("button");
+        copiar.type = "button";
+        copiar.className = "ia-accion";
+        copiar.textContent = "Copiar";
+        copiar.addEventListener("click", async () => {
+          try { await navigator.clipboard.writeText(respuesta.overview); copiar.textContent = "Copiado"; setTimeout(() => { copiar.textContent = "Copiar"; }, 1200); } catch { /* sin clipboard */ }
+        });
+        const util = document.createElement("button");
+        util.type = "button";
+        util.className = "ia-accion";
+        util.textContent = "Útil";
+        util.setAttribute("aria-pressed", "false");
+        const noUtil = document.createElement("button");
+        noUtil.type = "button";
+        noUtil.className = "ia-accion";
+        noUtil.textContent = "No útil";
+        noUtil.setAttribute("aria-pressed", "false");
+        util.addEventListener("click", () => {
+          const activo = util.getAttribute("aria-pressed") !== "true";
+          util.setAttribute("aria-pressed", activo ? "true" : "false");
+          noUtil.setAttribute("aria-pressed", "false");
+        });
+        noUtil.addEventListener("click", () => {
+          const activo = noUtil.getAttribute("aria-pressed") !== "true";
+          noUtil.setAttribute("aria-pressed", activo ? "true" : "false");
+          util.setAttribute("aria-pressed", "false");
+        });
+        const escuchar = document.createElement("button");
+        escuchar.type = "button";
+        escuchar.className = "ia-accion";
+        escuchar.textContent = "Escuchar";
+        if (!("speechSynthesis" in window)) escuchar.hidden = true;
+        escuchar.addEventListener("click", () => {
+          if (window.speechSynthesis.speaking) {
+            window.speechSynthesis.cancel();
+            escuchar.textContent = "Escuchar";
+            return;
+          }
+          const utter = new SpeechSynthesisUtterance(respuesta.overview);
+          utter.lang = "es-MX";
+          utter.onend = () => { escuchar.textContent = "Escuchar"; };
+          window.speechSynthesis.speak(utter);
+          escuchar.textContent = "Detener";
+        });
+        acciones.append(copiar, util, noUtil, escuchar);
+        card.append(cuerpo, acciones, fila, nota);
       }
 
       function setModo(nuevo) {
@@ -1412,7 +1463,13 @@
         event.preventDefault();
         const texto = input.value.trim();
         if (!texto) return;
-        location.href = `./search.html?q=${encodeURIComponent(texto)}`;
+        if (modo === "ia") {
+          setModo("ia");
+          void buscarIA(texto);
+          return;
+        }
+        try { history.replaceState(null, "", `?q=${encodeURIComponent(texto)}`); } catch { /* file:// */ }
+        void buscar(texto);
       });
 
       document.getElementById("ajustes")?.addEventListener("click", (event) => {
