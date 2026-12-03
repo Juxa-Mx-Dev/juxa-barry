@@ -8,6 +8,8 @@
  * No reemplaza al motor: lo posiciona.
  */
 
+const precision = require("./search-precision");
+
 const LEGAL = /\b(contrato|demanda|ley|c[oó]digo|jurisprudencia|arrendamiento|despido|amparo|notar[ií]a|abogad[oa]|legal|cl[aá]usula)\b/i;
 const SALUD = /\b(s[ií]ntomas?|enfermedad|medicamento|dosis|salud|m[eé]dic[oa]|cl[ií]nica|terapia)\b/i;
 const FINANZAS = /\b(inversi[oó]n|cr[eé]dito|hipoteca|finanzas|banco|seguro|inter[eé]s|cfdi)\b/i;
@@ -42,6 +44,16 @@ const DIRECTORIO = {
 };
 
 function sitioOficialDeConsulta(query) {
+  // Entidad por prefijo/typo/alias ("you tube", "yotube", "yt").
+  const entidad = precision.entidadDe(query);
+  if (entidad) {
+    return {
+      titulo: entidad.titulo,
+      url: entidad.url,
+      host: entidad.host,
+      confianza: entidad.confianza,
+    };
+  }
   for (const token of tokensDe(query)) {
     const url = DIRECTORIO[token];
     if (!url) continue;
@@ -115,6 +127,9 @@ function tokensDe(texto) {
 }
 
 function clasificarIntencion(query) {
+  const porEntidad = precision.intencion(query);
+  if (porEntidad !== "informacional") return porEntidad;
+
   const q = String(query || "").trim();
   if (!q) return "informacional";
   if (NAVEGACIONAL.test(q)) return "navegacional";

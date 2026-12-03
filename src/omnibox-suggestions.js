@@ -67,9 +67,29 @@
     for (const favorito of Array.isArray(favoritos) ? favoritos : []) agregar(favorito, "favorito");
     for (const visita of Array.isArray(historial) ? historial : []) agregar(visita, "historial");
 
+    // Entidades primero ("you" → YouTube), luego historial/favoritos.
+    const precision = typeof require === "function"
+      ? require("./search-precision")
+      : (typeof raiz !== "undefined" ? raiz.BarryPrecision : null);
+    const entidades = [];
+    if (precision?.autocompletar) {
+      for (const sugerencia of precision.autocompletar(consulta, { limit: 2 })) {
+        if (sugerencia.tipo !== "entidad") continue;
+        if (vistos.has(sugerencia.url)) continue;
+        vistos.add(sugerencia.url);
+        entidades.push({
+          tipo: "entidad",
+          url: sugerencia.url,
+          title: sugerencia.texto,
+          host: sugerencia.host,
+          entidad: sugerencia.entidad,
+        });
+      }
+    }
+
     return {
       search: consulta ? { tipo: "buscar", consulta } : null,
-      items: items.slice(0, tope),
+      items: [...entidades, ...items].slice(0, tope),
     };
   }
 

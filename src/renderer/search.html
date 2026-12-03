@@ -251,11 +251,25 @@
       }
       .footer-btn[aria-pressed="true"] { color:var(--accent); border-color:var(--accent); }
       .result {
-        padding:14px 0; border-bottom:1px solid var(--line);
-        content-visibility: auto; contain-intrinsic-size: 110px;
-        scroll-margin-top:100px;
+        padding:14px 12px; border:1px solid transparent; border-bottom-color:var(--line);
+        border-radius:14px; content-visibility: auto; contain-intrinsic-size: 110px;
+        scroll-margin-top:100px; transition:background 160ms ease, border-color 160ms ease, transform 160ms ease;
       }
-      .result:first-of-type { border-top:1px solid var(--line); }
+      .result:hover {
+        background:var(--surface); border-color:var(--line);
+        transform:translateY(-1px);
+      }
+      .result:first-of-type { border-top-color:var(--line); }
+      .result .favicon {
+        width:16px; height:16px; border-radius:5px; flex:0 0 auto;
+        display:inline-flex; align-items:center; justify-content:center;
+        background:var(--accent-soft); color:var(--accent);
+        font-size:9px; font-weight:800; text-transform:uppercase;
+      }
+      .result mark {
+        background:color-mix(in srgb, var(--accent) 18%, transparent);
+        color:var(--ink); border-radius:3px; padding:0 1px;
+      }
       .sources { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 10px; }
       .source-chip { font-size:10.5px; color:var(--muted); border:1px solid var(--line); border-radius:999px; padding:2px 8px; background:var(--surface); }
       .otros {
@@ -854,9 +868,11 @@
 
           const site = document.createElement("div");
           site.className = "site";
-          const dot = document.createElement("span");
-          dot.className = "dot";
-          site.appendChild(dot);
+          const favicon = document.createElement("span");
+          favicon.className = "favicon";
+          favicon.setAttribute("aria-hidden", "true");
+          favicon.textContent = String(item.sitio || hostDe(url)).replace(/^www\./, "").charAt(0);
+          site.appendChild(favicon);
           const pos = document.createElement("span");
           pos.className = "pos";
           pos.textContent = `#${item.posicion || "—"}`;
@@ -886,11 +902,11 @@
           const h2 = document.createElement("h2");
           const enlace = document.createElement("a");
           enlace.href = url;
-          enlace.textContent = item.titulo || url;
+          enlace.appendChild(resaltar(item.titulo || url, consulta));
           h2.appendChild(enlace);
 
           const p = document.createElement("p");
-          p.textContent = limpiarExtracto(item.extracto || item.resumen || "");
+          p.appendChild(resaltar(limpiarExtracto(item.extracto || item.resumen || ""), consulta));
 
           const dir = document.createElement("span");
           dir.className = "url";
@@ -904,6 +920,26 @@
           article.append(site, h2, p, dir, abrir);
           resultados.appendChild(article);
         }
+      }
+
+      function resaltar(texto, consulta) {
+        const limpio = String(texto || "");
+        const tokens = String(consulta || "").toLowerCase().split(/\s+/).filter((t) => t.length >= 3);
+        if (!tokens.length || !limpio) return document.createTextNode(limpio);
+        const fragmento = document.createDocumentFragment();
+        const patron = new RegExp(`(${tokens.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`, "gi");
+        let ultimo = 0;
+        let m;
+        while ((m = patron.exec(limpio)) !== null) {
+          if (m.index > ultimo) fragmento.appendChild(document.createTextNode(limpio.slice(ultimo, m.index)));
+          const marca = document.createElement("mark");
+          marca.textContent = m[0];
+          fragmento.appendChild(marca);
+          ultimo = m.index + m[0].length;
+          if (m[0].length === 0) patron.lastIndex += 1;
+        }
+        if (ultimo < limpio.length) fragmento.appendChild(document.createTextNode(limpio.slice(ultimo)));
+        return fragmento;
       }
 
       function hostDe(url) {
