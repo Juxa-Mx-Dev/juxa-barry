@@ -1,0 +1,110 @@
+name: native-release
+
+# Release manual de Barry Native.
+# Genera los artefactos y los sube como artifacts de GitHub Actions.
+# NO crea GitHub Releases ni publica en el feed: la publicación del feed es un
+# paso separado y deliberado (ver docs/RELEASE-SIGNING.md).
+on:
+  workflow_dispatch:
+    inputs:
+      signing:
+        description: "Firma de código"
+        type: choice
+        required: true
+        default: unsigned
+        options:
+          - unsigned
+          - signed
+      feed_url:
+        description: "URL base del feed propio (vacío usa vars.BARRY_UPDATE_FEED)"
+        type: string
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS (dmg + zip)
+            os: macos-latest
+            platform: mac
+            artifact: barry-macos
+          - name: Windows (NSIS x64)
+            os: windows-latest
+            platform: win
+            artifact: barry-windows
+    env:
+      BARRY_RELEASE_SIGNING: ${{ inputs.signing }}
+      BARRY_UPDATE_FEED: ${{ inputs.feed_url || vars.BARRY_UPDATE_FEED }}
+      CSC_LINK: ${{ secrets.CSC_LINK }}
+      CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+      CSC_NAME: ${{ secrets.CSC_NAME }}
+      WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+      WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+      APPLE_ID: ${{ secrets.APPLE_ID }}
+      APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+      APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+      APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+      APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci --ignore-scripts
+
+      - name: Preparar API key de notarización
+        if: matrix.platform == 'mac' && inputs.signing == 'signed'
+        shell: bash
+        run: |
+          if [ -n "$APPLE_API_KEY_P8" ]; then
+            printf '%s' "$APPLE_API_KEY_P8" | base64 -D > "$RUNNER_TEMP/AuthKey.p8"
+            echo "APPLE_API_KEY=$RUNNER_TEMP/AuthKey.p8" >> "$GITHUB_ENV"
+          fi
+
+      - name: Preflight de firma
+        shell: bash
+        run: >-
+          node scripts/preflight-signing.js
+          --platform ${{ matrix.platform }}
+          --${{ inputs.signing }}
+
+      - name: Build y metadata del feed
+        # release-build.js llama a electron-builder con publish: "never"
+        # (equivalente a --publish never): no sube nada ni crea GitHub Releases.
+        shell: bash
+        run: >-
+          node scripts/release-build.js
+          --${{ matrix.platform }}
+          --${{ inputs.signing }}
+
+      - name: Subir artefactos
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}-${{ github.run_number }}
+          if-no-files-found: error
+          retention-days: 14
+          path: |
+            release/*.dmg
+            release/*.zip
+            release/*.exe
+            release/*.blockmap
+            release/latest*.yml
