@@ -19,6 +19,8 @@ if (esPaginaLocal) {
     webAI: (payload) => ipcRenderer.invoke("start:web-ai", payload),
     webAds: (payload) => ipcRenderer.invoke("start:web-ads", payload),
     adEvent: (payload) => ipcRenderer.invoke("start:web-ad-event", payload),
+    permitirSitio: (host) => ipcRenderer.invoke("safe:permitir", host),
+    safeEstado: () => ipcRenderer.invoke("safe:estado"),
     theme: () => ipcRenderer.invoke("start:theme"),
     setTheme: (source) => ipcRenderer.invoke("start:set-theme", source),
     onTheme: (cb) => {

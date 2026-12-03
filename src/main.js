@@ -32,6 +32,8 @@ const { ProfileStore } = require("./profile-store");
 const { cargarPoliticaUrl, evaluarUrl } = require("./url-policy");
 const { PasswordStore } = require("./password-store");
 const { destinoDeepLink } = require("./deep-link");
+const { SafeBrowsing } = require("./safe-browsing");
+let safeBrowsing = null;
 let profileStore = null;
 let politicaUrlCache = null;
 function politicaUrlActiva() {
@@ -74,6 +76,7 @@ let PARTITION = "persist:barry";
 const START_URL = pathToFileURL(path.join(__dirname, "renderer", "start.html")).href;
 const ERROR_URL = pathToFileURL(path.join(__dirname, "renderer", "error.html")).href;
 const SEARCH_PAGE_URL = pathToFileURL(path.join(__dirname, "renderer", "search.html")).href;
+const BLOCKED_URL = pathToFileURL(path.join(__dirname, "renderer", "blocked.html")).href;
 // BARRY Search es propia: el navegador no busca en Google/Bing/DuckDuckGo.
 // El BFF del harness exige la sesión del panel o esta llave S2S para Native.
 const BARRY_SEARCH_URL = (process.env.BARRY_SEARCH_URL || "https://juxa-harness-staging-an44q7h2fq-uc.a.run.app").replace(/\/+$/, "");
@@ -591,6 +594,15 @@ function redactarPII(texto) {
     .replace(/\b\d{3}[- ]?\d{2}[- ]?\d{4}\b/g, "[SSN]");
 }
 
+ipcMain.handle("safe:permitir", (_e, host) => {
+  const limpio = String(host || "").trim();
+  if (!limpio) return false;
+  safeBrowsing?.permitir(limpio);
+  return true;
+});
+
+ipcMain.handle("safe:estado", () => (safeBrowsing ? safeBrowsing.estado : null));
+
 ipcMain.handle("page:context", async () => {
   const t = tabActiva();
   if (!t) return null;
@@ -757,6 +769,14 @@ function crearTab(url = START_URL, privada = false) {
   });
 
   view.webContents.on("will-navigate", (evento, destino) => {
+    const sb = safeBrowsing?.evaluar(destino);
+    if (sb && sb.veredicto !== "permitido") {
+      evento.preventDefault();
+      const motivo = encodeURIComponent(sb.motivo || sb.veredicto);
+      const host = encodeURIComponent(sb.host || "");
+      void view.webContents.loadURL(`${BLOCKED_URL}?reason=${motivo}&host=${host}&url=${encodeURIComponent(destino)}`);
+      return;
+    }
     if (String(destino).startsWith("file:") || String(destino).startsWith(ERROR_URL)) return;
     const permiso = evaluarUrl(destino, politicaUrlActiva());
     if (!permiso.permitido) {
@@ -2486,6 +2506,8 @@ app.on("second-instance", (_evento, argv) => {
 });
 
 app.whenReady().then(async () => {
+  safeBrowsing = new SafeBrowsing({ dir: path.join(app.getPath("userData"), "safe-browsing") });
+  safeBrowsing.iniciar();
   if (!instanciaUnica) return;
   profileStore = new ProfileStore(path.join(app.getPath("userData"), "profiles.json"));
   PARTITION = profileStore.partitionFor(profileStore.active().id);
