@@ -63,8 +63,196 @@ function aplicarTema(tema, persistir = true) {
   void api.setTheme?.(tema === "light" || tema === "dark" ? tema : "system");
 }
 
+function perfilLocalGuardado() {
+  try {
+    return localStorage.getItem("barry-profile-name") || "";
+  } catch {
+    return "";
+  }
+}
+
+function guardarPerfilLocal(nombre) {
+  const limpio = String(nombre || "").trim().slice(0, 40);
+  try {
+    if (limpio) localStorage.setItem("barry-profile-name", limpio);
+    else localStorage.removeItem("barry-profile-name");
+  } catch {
+    /* file:// sin storage */
+  }
+  return limpio;
+}
+
 let tabs = [];
 let activeId = null;
+
+/* -------------------------------------------------------------------------- */
+/* Sugerencias del omnibox (favoritos + historial, sin red)                    */
+/* -------------------------------------------------------------------------- */
+
+const SUGERENCIA_LIMITE = 6;
+const ICONOS_SUGERENCIA = {
+  buscar:
+    '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>',
+  favorito:
+    '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9Z"/></svg>',
+  historial:
+    '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>',
+};
+let sugerenciasAbiertas = false;
+let sugerenciasShellAbiertas = false;
+let sugerenciaActiva = -1;
+let sugerenciasToken = 0;
+let sugerenciasTimer = null;
+let sugerenciasActuales = { search: null, items: [] };
+
+function opcionesSugeridas() {
+  return [
+    ...(sugerenciasActuales.search ? [sugerenciasActuales.search] : []),
+    ...sugerenciasActuales.items,
+  ];
+}
+
+function notificarSugerencias(abierto) {
+  if (sugerenciasShellAbiertas === abierto) return;
+  sugerenciasShellAbiertas = abierto;
+  void api.omnibox?.setOpen?.(abierto);
+}
+
+function cerrarSugerencias() {
+  if (sugerenciasTimer) {
+    clearTimeout(sugerenciasTimer);
+    sugerenciasTimer = null;
+  }
+  sugerenciasToken += 1;
+  sugerenciasAbiertas = false;
+  sugerenciasActuales = { search: null, items: [] };
+  sugerenciaActiva = -1;
+  const contenedor = $("omnibox-suggest");
+  if (contenedor) contenedor.hidden = true;
+  const input = $("url");
+  input?.setAttribute("aria-expanded", "false");
+  input?.removeAttribute("aria-activedescendant");
+  notificarSugerencias(false);
+}
+
+function marcarSugerenciaActiva(indice) {
+  const opciones = opcionesSugeridas();
+  if (!opciones.length) return;
+  sugerenciaActiva = indice >= 0 && indice < opciones.length ? indice : -1;
+  const lista = $("omnibox-list");
+  if (!lista) return;
+  for (const [i, opcion] of [...lista.children].entries()) {
+    opcion.setAttribute("aria-selected", String(i === sugerenciaActiva));
+    if (i === sugerenciaActiva) opcion.scrollIntoView({ block: "nearest" });
+  }
+  const input = $("url");
+  if (!input) return;
+  if (sugerenciaActiva >= 0) {
+    input.setAttribute("aria-activedescendant", `omnibox-opt-${sugerenciaActiva}`);
+  } else {
+    input.removeAttribute("aria-activedescendant");
+  }
+}
+
+function crearOpcionSugerencia(opcion, indice) {
+  const item = document.createElement("li");
+  item.className = "barry-suggest-item";
+  item.id = `omnibox-opt-${indice}`;
+  item.dataset.tipo = opcion.tipo;
+  item.setAttribute("role", "option");
+  item.setAttribute("aria-selected", "false");
+
+  const icono = document.createElement("span");
+  icono.className = "barry-suggest-icon";
+  icono.innerHTML = ICONOS_SUGERENCIA[opcion.tipo] || ICONOS_SUGERENCIA.historial;
+
+  const texto = document.createElement("span");
+  texto.className = "barry-suggest-text";
+  const titulo = document.createElement("strong");
+  if (opcion.tipo === "buscar") {
+    titulo.textContent = `Buscar «${opcion.consulta}»`;
+  } else {
+    titulo.textContent = opcion.title;
+  }
+  const detalle = document.createElement("span");
+  detalle.className = "barry-suggest-detail";
+  detalle.textContent = opcion.tipo === "buscar" ? "JUXA Search" : opcion.host || opcion.url;
+  texto.append(titulo, detalle);
+
+  const tipo = document.createElement("span");
+  tipo.className = "barry-suggest-kind";
+  tipo.textContent =
+    opcion.tipo === "buscar" ? "Intro" : opcion.tipo === "favorito" ? "Favorito" : "Historial";
+
+  item.title = opcion.tipo === "buscar" ? opcion.consulta : opcion.url;
+  item.append(icono, texto, tipo);
+  item.addEventListener("pointerenter", () => marcarSugerenciaActiva(indice));
+  item.addEventListener("pointerdown", (event) => event.preventDefault());
+  item.addEventListener("click", () => void activarSugerencia(opcion));
+  return item;
+}
+
+function pintarSugerencias() {
+  const contenedor = $("omnibox-suggest");
+  const lista = $("omnibox-list");
+  const input = $("url");
+  if (!contenedor || !lista || !input) return;
+  const opciones = opcionesSugeridas();
+  if (!opciones.length) {
+    cerrarSugerencias();
+    return;
+  }
+  lista.textContent = "";
+  for (const [i, opcion] of opciones.entries()) lista.appendChild(crearOpcionSugerencia(opcion, i));
+  contenedor.hidden = false;
+  sugerenciasAbiertas = true;
+  input.setAttribute("aria-expanded", "true");
+  notificarSugerencias(true);
+  marcarSugerenciaActiva(-1);
+}
+
+async function activarSugerencia(opcion) {
+  if (!opcion) return;
+  const destino = opcion.tipo === "buscar" ? opcion.consulta : opcion.url;
+  cerrarSugerencias();
+  $("url")?.blur();
+  if (destino) await api.navigate(destino);
+}
+
+async function actualizarSugerencias() {
+  const input = $("url");
+  if (!input || document.activeElement !== input) return;
+  if (!$("settings-modal").hidden) return;
+  if (!$("drawer").hidden) await cerrarDrawer();
+  const consulta = input.value.trim();
+  const token = ++sugerenciasToken;
+  const [favoritos, historial] = await Promise.all([
+    api.bookmarks?.list ? api.bookmarks.list() : [],
+    api.historySearch ? api.historySearch(consulta) : [],
+  ]);
+  if (token !== sugerenciasToken || document.activeElement !== input) return;
+  const resultado = window.BarrySuggestions?.construirSugerencias({
+    query: consulta,
+    favoritos: Array.isArray(favoritos) ? favoritos : [],
+    historial: Array.isArray(historial) ? historial : [],
+    limit: SUGERENCIA_LIMITE,
+  });
+  sugerenciasActuales = resultado || { search: null, items: [] };
+  sugerenciaActiva = -1;
+  if (!sugerenciasActuales.search && sugerenciasActuales.items.length === 0) {
+    cerrarSugerencias();
+    return;
+  }
+  pintarSugerencias();
+}
+
+function programarSugerencias(retraso = 60) {
+  if (sugerenciasTimer) clearTimeout(sugerenciasTimer);
+  sugerenciasTimer = setTimeout(() => {
+    sugerenciasTimer = null;
+    void actualizarSugerencias();
+  }, retraso);
+}
 
 function activa() {
   return tabs.find((t) => t.id === activeId) || null;
@@ -106,7 +294,10 @@ function pintarTabs() {
 
 function sincronizarUrl() {
   const tab = activa();
-  $("url").value = tab && tab.url !== "about:blank" ? tab.url : "";
+  const input = $("url");
+  // No pisar lo que el usuario está escribiendo mientras la página carga.
+  if (document.activeElement === input) return;
+  input.value = tab && tab.url !== "about:blank" ? tab.url : "";
 }
 
 async function actualizarEstrella() {
@@ -357,6 +548,7 @@ function pintarHistorial(items) {
 }
 
 async function abrirDrawer(kind) {
+  cerrarSugerencias();
   const data = await api.panel.open(kind);
   $("drawer").hidden = false;
   pintarDrawer(data.kind, data);
@@ -413,6 +605,35 @@ function pintarSettings(data) {
   });
   fila.append(avatar, info, login);
   cuenta.appendChild(fila);
+
+  // Perfil local — solo nombre en este equipo; sin contraseña ni sincronización.
+  const perfil = tarjetaSettings("Perfil local");
+  const notaPerfil = document.createElement("p");
+  notaPerfil.className = "barry-setting-hint";
+  notaPerfil.textContent = "Identifica este equipo. Sin contraseña ni sincronización remota.";
+  const filaPerfil = document.createElement("div");
+  filaPerfil.className = "barry-setting-inline";
+  const inputPerfil = document.createElement("input");
+  inputPerfil.type = "text";
+  inputPerfil.className = "barry-setting-input";
+  inputPerfil.placeholder = "Tu nombre";
+  inputPerfil.maxLength = 40;
+  inputPerfil.value = perfilLocalGuardado();
+  inputPerfil.setAttribute("aria-label", "Nombre del perfil local");
+  const guardarPerfil = document.createElement("button");
+  guardarPerfil.type = "button";
+  guardarPerfil.className = "barry-secondary";
+  guardarPerfil.textContent = "Guardar perfil";
+  const estadoPerfil = document.createElement("span");
+  estadoPerfil.className = "barry-setting-status";
+  guardarPerfil.addEventListener("click", () => {
+    const nombre = guardarPerfilLocal(inputPerfil.value);
+    estadoPerfil.textContent = nombre
+      ? `Perfil local: ${nombre}.`
+      : "Perfil local sin nombre.";
+  });
+  filaPerfil.append(inputPerfil, guardarPerfil, estadoPerfil);
+  perfil.append(notaPerfil, filaPerfil);
 
   // Apariencia — día/noche/sistema.
   const apariencia = tarjetaSettings("Apariencia");
@@ -511,10 +732,11 @@ function pintarSettings(data) {
   version.textContent = "Barry by JUXA · navegador de trabajo · JX Labs.";
   acerca.appendChild(version);
 
-  body.append(cuenta, apariencia, busqueda, privacidad, atajos, acerca);
+  body.append(cuenta, perfil, apariencia, busqueda, privacidad, atajos, acerca);
 }
 
 async function abrirAjustesModal() {
+  cerrarSugerencias();
   if (!$("drawer").hidden) $("drawer").hidden = true;
   const data = await api.panel.open("settings");
   pintarSettings(data);
@@ -561,7 +783,54 @@ async function iniciar() {
 
   $("omnibox").addEventListener("submit", async (event) => {
     event.preventDefault();
-    await api.navigate($("url").value);
+    const opcion = opcionesSugeridas()[sugerenciaActiva] || null;
+    cerrarSugerencias();
+    await api.navigate(opcion?.url || opcion?.consulta || $("url").value);
+  });
+
+  const omniboxInput = $("url");
+  omniboxInput.addEventListener("focus", () => programarSugerencias(0));
+  omniboxInput.addEventListener("input", () => programarSugerencias(60));
+  omniboxInput.addEventListener("keydown", (event) => {
+    const opciones = opcionesSugeridas();
+    if (event.key === "ArrowDown") {
+      if (!sugerenciasAbiertas) {
+        if (omniboxInput.value.trim()) {
+          event.preventDefault();
+          void actualizarSugerencias().then(() => marcarSugerenciaActiva(0));
+        }
+        return;
+      }
+      event.preventDefault();
+      marcarSugerenciaActiva(sugerenciaActiva < opciones.length - 1 ? sugerenciaActiva + 1 : 0);
+      return;
+    }
+    if (event.key === "ArrowUp") {
+      if (!sugerenciasAbiertas) return;
+      event.preventDefault();
+      marcarSugerenciaActiva(sugerenciaActiva > 0 ? sugerenciaActiva - 1 : opciones.length - 1);
+      return;
+    }
+    if (event.key === "Enter" && sugerenciasAbiertas && sugerenciaActiva >= 0) {
+      event.preventDefault();
+      void activarSugerencia(opciones[sugerenciaActiva]);
+      return;
+    }
+    if (event.key === "Escape" && sugerenciasAbiertas) {
+      event.preventDefault();
+      event.stopPropagation();
+      cerrarSugerencias();
+      return;
+    }
+    if (event.key === "Tab" && sugerenciasAbiertas) cerrarSugerencias();
+  });
+  window.addEventListener("blur", cerrarSugerencias);
+  document.addEventListener("pointerdown", (event) => {
+    if (sugerenciasAbiertas && !event.target.closest(".barry-omnibox-wrap")) cerrarSugerencias();
+  });
+  // Al volver al campo o al botón, ninguna fila del listbox queda seleccionada.
+  $("omnibox").addEventListener("pointerenter", () => {
+    if (sugerenciasAbiertas) marcarSugerenciaActiva(-1);
   });
 
   $("back").addEventListener("click", () => api.back());
@@ -580,7 +849,10 @@ async function iniciar() {
   $("account").addEventListener("click", () =>
     void (api.login ? api.login() : api.tabs.new(JXMAIL_URL)),
   );
-  $("menu").addEventListener("click", () => void api.menu.open());
+  $("menu").addEventListener("click", () => {
+    cerrarSugerencias();
+    void api.menu.open();
+  });
   $("theme").addEventListener("click", () => {
     aplicarTema(temaEfectivo() === "dark" ? "light" : "dark");
   });

@@ -35,6 +35,9 @@ contextBridge.exposeInMainWorld("barry", {
       return () => ipcRenderer.removeListener("panel:open-request", listener);
     },
   },
+  omnibox: {
+    setOpen: (abierto) => ipcRenderer.invoke("omnibox:set-open", Boolean(abierto)),
+  },
   theme: () => ipcRenderer.invoke("start:theme"),
   setTheme: (source) => ipcRenderer.invoke("start:set-theme", source),
   onTheme: (cb) => {

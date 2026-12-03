@@ -37,6 +37,7 @@ const {
 const { BookmarksStore } = require("./bookmarks-store");
 
 const TOOLBAR_HEIGHT = 88;
+const SUGGEST_HEIGHT = 320;
 const PARTITION = "persist:barry";
 const START_URL = pathToFileURL(path.join(__dirname, "renderer", "start.html")).href;
 const ERROR_URL = pathToFileURL(path.join(__dirname, "renderer", "error.html")).href;
@@ -78,6 +79,9 @@ let activeId = null;
 let seq = 0;
 /** @type {"history" | "downloads" | "settings" | "favorites" | null} */
 let panelKind = null;
+// El autocomplete del omnibox vive en el shell, que tiene altura propia:
+// mientras está abierto se le da espacio para el listbox (sin invadir la página).
+let omniboxAbierto = false;
 // Cuenta JXMail real (SSO JUXA Login → cookie de sesión en la partición Barry).
 let cuentaJxmail = null;
 
@@ -87,8 +91,8 @@ let bookmarksStore = null;
 const downloads = [];
 
 function altoSuperior() {
-  if (!panelKind) return TOOLBAR_HEIGHT;
-  return panelKind === "settings" ? 430 : 360;
+  if (panelKind) return panelKind === "settings" ? 430 : 360;
+  return TOOLBAR_HEIGHT + (omniboxAbierto ? SUGGEST_HEIGHT : 0);
 }
 
 function esUrlSegura(texto) {
@@ -174,11 +178,23 @@ ipcMain.handle("tabs:group", (_e, grupo) => {
   return true;
 });
 
+function permisoLocalPermitido(webContents, permission) {
+  // Geolocalización para "Cerca de mí"; micrófono solo en la página local de
+  // búsqueda (voz). El resto sigue fail-closed.
+  if (permission === "geolocation") return true;
+  if (permission !== "media") return false;
+  try {
+    const url = new URL(webContents?.getURL?.() || "");
+    return url.protocol === "file:" && url.pathname.endsWith("/search.html");
+  } catch {
+    return false;
+  }
+}
+
 function registrarDescargas() {
   const ses = session.fromPartition(PARTITION);
-  ses.setPermissionRequestHandler((_wc, permission, callback) => {
-    // Solo geolocalización para "Cerca de mí"; el resto sigue fail-closed.
-    callback(permission === "geolocation");
+  ses.setPermissionRequestHandler((wc, permission, callback) => {
+    callback(permisoLocalPermitido(wc, permission));
   });
   ses.on("will-download", (_event, item) => {
     const id = `dl_${++seq}`;
@@ -243,10 +259,6 @@ function normalizarCuentaJxmail(data) {
 async function leerCuentaJxmail() {
   try {
     const ses = session.fromPartition(PARTITION);
-  ses.setPermissionRequestHandler((_wc, permission, callback) => {
-    // Solo geolocalización para "Cerca de mí"; el resto sigue fail-closed.
-    callback(permission === "geolocation");
-  });
     const respuesta = await ses.fetch(JXMAIL_ME, {
       headers: { accept: "application/json" },
     });
@@ -708,6 +720,10 @@ function crearVentana() {
   });
   win.contentView.addChildView(shellView);
   shellView.webContents.loadFile(path.join(__dirname, "renderer", "index.html"));
+  shellView.webContents.on("did-finish-load", () => {
+    omniboxAbierto = false;
+    actualizarBounds();
+  });
 
   win.on("resize", actualizarBounds);
   win.on("closed", () => {
@@ -793,6 +809,7 @@ function datosPanel() {
 
 ipcMain.handle("panel:open", (_e, kind) => {
   const permitidos = new Set(["history", "downloads", "settings", "favorites"]);
+  omniboxAbierto = false;
   panelKind = permitidos.has(kind) ? kind : "history";
   actualizarBounds();
   enviarPanel();
@@ -804,6 +821,13 @@ ipcMain.handle("panel:close", () => {
   return true;
 });
 ipcMain.handle("panel:data", () => datosPanel());
+ipcMain.handle("omnibox:set-open", (_e, abierto) => {
+  const valor = abierto === true;
+  if (valor === omniboxAbierto) return true;
+  omniboxAbierto = valor;
+  actualizarBounds();
+  return true;
+});
 ipcMain.handle("menu:open", () => {
   abrirMenuBarry();
   return true;

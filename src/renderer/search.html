@@ -87,6 +87,24 @@
         background:var(--accent); color:var(--accent-ink); font-weight:650; font-size:13px; cursor:pointer;
       }
       form button:hover { background:var(--accent-hover); }
+      form .icon-btn {
+        width:38px; min-width:38px; padding:0; display:inline-grid; place-items:center;
+        background:transparent; color:var(--muted);
+      }
+      form .icon-btn:hover { background:var(--elevated); color:var(--ink); }
+      form .icon-btn[aria-pressed="true"] { background:var(--accent-soft); color:var(--accent); }
+      form .icon-btn[aria-pressed="true"] svg { animation:mic-pulse 1.1s ease-in-out infinite; }
+      @keyframes mic-pulse { 50% { opacity:.4; } }
+      .aviso-busqueda {
+        margin:8px 2px 0; padding:8px 12px; border:1px dashed var(--line-strong);
+        border-radius:10px; background:var(--surface); color:var(--muted);
+        font-size:11.5px; line-height:1.5;
+      }
+      .aviso-busqueda[hidden] { display:none; }
+      .aviso-busqueda code {
+        background:var(--elevated); border-radius:4px; padding:0 4px;
+        font-size:10.5px; color:var(--ink);
+      }
       button:focus-visible, a:focus-visible { outline:2px solid var(--focus); outline-offset:2px; }
       .meta { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:16px 0 12px; color:var(--muted); font-size:11.5px; flex-wrap:wrap; }
       .meta strong { color:var(--ink); font-weight:600; }
@@ -339,8 +357,20 @@
           <circle cx="11" cy="11" r="7" /><path d="m20 20-3.2-3.2" />
         </svg>
         <input id="q" type="search" placeholder="Busca en JUXA Search" aria-label="Busca en JUXA Search" autocomplete="off" spellcheck="false" autofocus />
+        <button id="voz" class="icon-btn" type="button" hidden aria-label="Buscar por voz" title="Buscar por voz" aria-pressed="false">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6" />
+          </svg>
+        </button>
+        <button id="lens" class="icon-btn" type="button" aria-label="Buscar con una imagen" title="Buscar con una imagen">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="5" width="18" height="14" rx="2" /><circle cx="9" cy="10" r="1.6" /><path d="m21 16-5-5-6 6" />
+          </svg>
+        </button>
+        <input id="lens-file" type="file" accept="image/*" hidden />
         <button type="submit">Buscar</button>
       </form>
+      <p id="aviso-busqueda" class="aviso-busqueda" hidden aria-live="polite"></p>
 
       <div class="meta">
         <span id="resumen">Resultados de JUXA Search</span>
@@ -410,7 +440,8 @@
     </footer>
 
     <script>
-      const q = new URLSearchParams(location.search).get("q") || "";
+      const parametros = new URLSearchParams(location.search);
+      const q = parametros.get("q") || "";
       const input = document.getElementById("q");
       const form = document.getElementById("search");
       const resultados = document.getElementById("resultados");
@@ -449,6 +480,134 @@
       let generacion = 0;
       let cuenta = null;
       let adActual = null;
+
+      /* ---------------------------------------------------------------------- */
+      /* Aviso honesto (voz/lens)                                                */
+      /* ---------------------------------------------------------------------- */
+      const avisoBusqueda = document.getElementById("aviso-busqueda");
+      function mostrarAviso(texto) {
+        if (!avisoBusqueda) return;
+        avisoBusqueda.textContent = texto || "";
+        avisoBusqueda.hidden = !texto;
+      }
+
+      /* ---------------------------------------------------------------------- */
+      /* Búsqueda por voz (Web Speech API; si no está, no hay botón)             */
+      /* ---------------------------------------------------------------------- */
+      const vozBtn = document.getElementById("voz");
+      const ReconocimientoVoz = window.SpeechRecognition || window.webkitSpeechRecognition;
+      let reconocimientoVoz = null;
+      let escuchando = false;
+
+      function vozNoDisponible(motivo) {
+        escuchando = false;
+        reconocimientoVoz = null;
+        vozBtn?.remove();
+        if (motivo) mostrarAviso(motivo);
+      }
+
+      function iniciarVoz() {
+        if (!vozBtn || typeof ReconocimientoVoz !== "function") return;
+        if (escuchando) {
+          try { reconocimientoVoz?.stop(); } catch { /* sin sesión activa */ }
+          return;
+        }
+        try {
+          reconocimientoVoz = new ReconocimientoVoz();
+        } catch {
+          vozNoDisponible("Búsqueda por voz no disponible en este equipo; se ocultó el botón.");
+          return;
+        }
+        reconocimientoVoz.lang = String(navigator.language || "es-MX").toLowerCase().startsWith("es")
+          ? navigator.language
+          : "es-MX";
+        reconocimientoVoz.interimResults = false;
+        reconocimientoVoz.maxAlternatives = 1;
+        reconocimientoVoz.continuous = false;
+        reconocimientoVoz.onstart = () => {
+          escuchando = true;
+          vozBtn.setAttribute("aria-pressed", "true");
+          vozBtn.setAttribute("aria-label", "Detener micrófono");
+          vozBtn.title = "Escuchando… pulsa para detener";
+          mostrarAviso("Escuchando… habla ahora.");
+        };
+        reconocimientoVoz.onresult = (event) => {
+          const texto = String(event.results?.[0]?.[0]?.transcript || "").trim();
+          if (!texto) return;
+          escuchando = false;
+          vozBtn.setAttribute("aria-pressed", "false");
+          input.value = texto;
+          mostrarAviso(`Búsqueda por voz: «${texto}».`);
+          try {
+            form.requestSubmit();
+          } catch {
+            location.href = `./search.html?q=${encodeURIComponent(texto)}`;
+          }
+        };
+        reconocimientoVoz.onerror = (event) => {
+          const codigo = event?.error || "error";
+          if (["not-allowed", "service-not-allowed", "audio-capture", "network"].includes(codigo)) {
+            vozNoDisponible("Micrófono no disponible en esta app; se ocultó la búsqueda por voz.");
+          } else if (codigo !== "aborted") {
+            mostrarAviso("No se pudo completar la búsqueda por voz. Intenta de nuevo.");
+          }
+        };
+        reconocimientoVoz.onend = () => {
+          escuchando = false;
+          if (!vozBtn.isConnected) return;
+          vozBtn.setAttribute("aria-pressed", "false");
+          vozBtn.setAttribute("aria-label", "Buscar por voz");
+          vozBtn.title = "Buscar por voz";
+        };
+        try {
+          reconocimientoVoz.start();
+        } catch {
+          vozNoDisponible("Búsqueda por voz no disponible en este equipo; se ocultó el botón.");
+        }
+      }
+
+      if (vozBtn) {
+        if (typeof ReconocimientoVoz === "function") {
+          vozBtn.hidden = false;
+          vozBtn.addEventListener("click", iniciarVoz);
+        } else {
+          vozBtn.remove();
+        }
+      }
+
+      /* ---------------------------------------------------------------------- */
+      /* Lens: nombre/tipo como consulta; análisis visual pendiente              */
+      /* ---------------------------------------------------------------------- */
+      const lensBtn = document.getElementById("lens");
+      const lensFile = document.getElementById("lens-file");
+      lensBtn?.addEventListener("click", () => lensFile?.click());
+      lensFile?.addEventListener("change", () => {
+        const archivo = lensFile.files?.[0] || null;
+        lensFile.value = "";
+        if (!archivo) return;
+        if (!String(archivo.type || "").startsWith("image/")) {
+          mostrarAviso("Lens: selecciona un archivo de imagen (JPG, PNG, WEBP…).");
+          return;
+        }
+        const nombre = String(archivo.name || "")
+          .replace(/\.[^.]+$/, "")
+          .replace(/[_-]+/g, " ")
+          .replace(/\s+/g, " ")
+          .trim();
+        const generico = !nombre || /^(img|image|imagen|photo|foto|screenshot|captura)[\s\d]*$/i.test(nombre);
+        const tipo = archivo.type || "imagen";
+        const consulta = generico ? `imagen ${tipo.replace("image/", "")}` : nombre;
+        mostrarAviso(
+          `Lens: ${archivo.name} (${tipo}). El análisis visual es [PENDIENTE: verificación]; ` +
+            "se busca por nombre y tipo, sin subir la imagen.",
+        );
+        input.value = consulta;
+        document.title = `${consulta} — JUXA Search`;
+        try {
+          history.replaceState(null, "", `./search.html?q=${encodeURIComponent(consulta)}&lens=1`);
+        } catch { /* file:// sin history */ }
+        void buscar(consulta);
+      });
 
       async function cargarCuenta() {
         try { cuenta = await window.barryStart?.cuenta?.(); } catch { cuenta = null; }
@@ -1187,6 +1346,12 @@
         window.barryStart?.settings?.();
       });
 
+      if (parametros.get("lens") === "1") {
+        mostrarAviso(
+          "Lens: el análisis visual automático es [PENDIENTE: verificación]. " +
+            "Se usó el nombre y el tipo del archivo como consulta; la imagen no se subió.",
+        );
+      }
       void cargarCuenta();
       if (q) void buscar(q);
       else estado("Escribe una búsqueda para consultar JUXA Search.");
