@@ -1,8 +1,8 @@
 {
   "name": "barry-by-juxa",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
-  "description": "Barry by JUXA — navegador de trabajo con búsqueda e IA propias.",
+  "description": "Barry by JUXA \u2014 navegador de trabajo con b\u00fasqueda e IA propias.",
   "main": "src/main.js",
   "scripts": {
     "start": "env -u ELECTRON_RUN_AS_NODE electron .",
