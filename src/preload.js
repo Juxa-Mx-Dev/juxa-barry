@@ -68,6 +68,11 @@ contextBridge.exposeInMainWorld("barry", {
     set: (id) => ipcRenderer.invoke("profile:set", id),
   },
   pageContext: () => ipcRenderer.invoke("page:context"),
+  onAIToken: (cb) => {
+    const listener = (_event, token) => cb(token);
+    ipcRenderer.on("ai:token", listener);
+    return () => ipcRenderer.removeListener("ai:token", listener);
+  },
   qr: () => ipcRenderer.invoke("share:qr"),
   onQrOpen: (cb) => {
     const listener = () => cb();

@@ -1181,7 +1181,7 @@ async function iaDesdeBff(q, historial, pageContext) {
   }
 }
 
-async function modoIA(q, historial, pageContext) {
+async function modoIA(q, historial, pageContext, wc) {
   if (BARRY_SEARCH_KEY) {
     const viaHarness = await iaDesdeBff(q, historial, pageContext);
     if (viaHarness.ok) return viaHarness;
@@ -1217,22 +1217,46 @@ async function modoIA(q, historial, pageContext) {
       headers: {
         authorization: `Bearer ${DEEPSEEK_API_KEY}`,
         "content-type": "application/json",
-        accept: "application/json",
+        accept: "text/event-stream",
       },
       body: JSON.stringify({
         model: OVERVIEW_MODEL,
         messages: mensajesModoIA(q, fuentes, historial),
         temperature: 0.3,
         max_tokens: 1200,
-        stream: false,
+        stream: true,
       }),
       signal: controller.signal,
     });
     if (respuesta.status === 401 || respuesta.status === 403) return { ok: false, error: "unauthorized" };
     if (respuesta.status === 429) return { ok: false, error: "quota" };
     if (!respuesta.ok) return { ok: false, error: `http_${respuesta.status}` };
-    const data = await respuesta.json();
-    const contenido = limpiarOverview(data?.choices?.[0]?.message?.content);
+    let acumulado = "";
+    let buffer = "";
+    const reader = respuesta.body.getReader();
+    const decoder = new TextDecoder();
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lineas = buffer.split("\n");
+      buffer = lineas.pop() || "";
+      for (const linea of lineas) {
+        const limpia = linea.trim();
+        if (!limpia.startsWith("data:")) continue;
+        const crudo = limpia.slice(5).trim();
+        if (!crudo || crudo === "[DONE]") continue;
+        try {
+          const evento = JSON.parse(crudo);
+          const delta = evento?.choices?.[0]?.delta?.content;
+          if (delta) {
+            acumulado += delta;
+            wc?.send("ai:token", delta);
+          }
+        } catch { /* frame parcial */ }
+      }
+    }
+    const contenido = limpiarOverview(acumulado);
     if (!contenido) return { ok: false, error: "empty" };
     const { respuesta: answer, siguientes } = separarSiguientes(contenido);
     const citas = citasUsadas(answer, fuentes.length);
@@ -1254,10 +1278,10 @@ async function modoIA(q, historial, pageContext) {
   }
 }
 
-ipcMain.handle("start:web-ai", async (_e, payload) => {
+ipcMain.handle("start:web-ai", async (evento, payload) => {
   const q = String(payload?.query ?? "").trim().slice(0, 300);
   if (!q) return { ok: false, error: "empty" };
-  return modoIA(q, payload?.history, payload?.pageContext);
+  return modoIA(q, payload?.history, payload?.pageContext, evento.sender);
 });
 
 /**

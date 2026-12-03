@@ -1267,6 +1267,12 @@
         relacionadas.hidden = false;
       }
 
+      window.barryStart?.onAIToken?.((delta) => {
+        if (!iaCard || iaCard.hidden || typeof delta !== "string") return;
+        iaAnswer.classList.remove("overview-pending");
+        iaAnswer.textContent += delta;
+      });
+
       async function buscarIA(texto) {
         const consulta = String(texto || "").trim();
         if (!consulta) { estado("Escribe una consulta para IA."); return; }
@@ -1278,7 +1284,7 @@
         setModo("ia");
         estado("Barry IA está investigando…");
         iaCard.hidden = false;
-        iaAnswer.textContent = "Leyendo fuentes…";
+        iaAnswer.textContent = "";
         iaSources.textContent = "";
         iaSiguientes.textContent = "";
         resumen.textContent = `Modo IA · ${consulta}`;
