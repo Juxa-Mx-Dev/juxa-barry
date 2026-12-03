@@ -1342,7 +1342,7 @@ function construirMenu() {
           {
             label: app.name,
             submenu: [
-              { label: "Acerca de Barry", click: about },
+              { label: "Acerca de Barry by JUXA", click: about },
               { label: "Ajustes…", accelerator: "Cmd+,", click: abrirAjustes },
               { type: "separator" },
               { role: "services" },
@@ -1435,14 +1435,26 @@ function construirMenu() {
       ],
     },
     {
+      label: "Herramientas",
+      submenu: [
+        { label: "Buscar en Barry", accelerator: "CmdOrCtrl+K", click: () => { const t = crearTab(SEARCH_PAGE_URL); activarTab(t.id); } },
+        { label: "Barry Safe", click: () => shell.openExternal("https://juxa.io/barry/seguridad") },
+        { type: "separator" },
+        { role: "toggleDevTools" },
+      ],
+    },
+    {
       label: "Ventana",
       submenu: [{ role: "minimize" }, { role: "zoom" }, { type: "separator" }, { role: "close" }],
     },
     {
       label: "Ayuda",
       submenu: [
+        { label: "Guía de Barry", click: () => shell.openExternal("https://docs.juxa.io") },
+        { label: "Reportar un problema", click: () => shell.openExternal("https://github.com/Juxa-Mx-Dev/juxa-barry/issues") },
         { label: "ID de dispositivo…", click: mostrarIdDispositivo },
-        { label: "Acerca de Barry", click: about },
+        { type: "separator" },
+        { label: "Acerca de Barry by JUXA", click: about },
         { label: "JUXA", click: () => shell.openExternal("https://juxa.io") },
       ],
     },

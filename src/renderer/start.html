@@ -285,6 +285,14 @@
         <span class="hint"><kbd>Enter</kbd> buscar · <kbd>⌘L</kbd> enfocar</span>
       </div>
 
+      <div class="chips" aria-label="Búsquedas rápidas">
+        <button class="chip" type="button" data-q="youtube">YouTube</button>
+        <button class="chip" type="button" data-q="whatsapp web">WhatsApp Web</button>
+        <button class="chip" type="button" data-q="gmail">Gmail</button>
+        <button class="chip" type="button" data-q="clima hoy">Clima</button>
+        <button class="chip" type="button" data-q="tipo de cambio">Tipo de cambio</button>
+      </div>
+
       <div class="links">
         <a class="link" href="https://jxmail-web-staging-an44q7h2fq-uc.a.run.app" data-open>
           <span class="dot">JX</span><span class="txt"><strong>JXMail</strong><span>Correo y cuenta</span></span>
@@ -292,8 +300,8 @@
         <a class="link" href="https://juxa.io" data-open>
           <span class="dot">JX</span><span class="txt"><strong>JUXA</strong><span>La suite</span></span>
         </a>
-        <a class="link" href="https://juxa-harness-staging-571188952452.us-central1.run.app" data-open>
-          <span class="dot">H</span><span class="txt"><strong>Harness</strong><span>Espacio de trabajo</span></span>
+        <a class="link" href="https://docs.juxa.io" data-open>
+          <span class="dot">D</span><span class="txt"><strong>Docs</strong><span>Guías y ayuda</span></span>
         </a>
       </div>
 
@@ -325,7 +333,7 @@
           window.barryStart.search(texto);
           return;
         }
-        location.href = `https://barry.juxa.io/search?q=${encodeURIComponent(texto)}`;
+        location.href = `./search.html?q=${encodeURIComponent(texto)}`;
       });
 
       document.querySelectorAll("[data-q]").forEach((chip) => {
@@ -378,6 +386,15 @@
           }
         });
       });
+
+      function pintarRecientes() {
+        const contenedor = document.querySelector(".recent");
+        if (!contenedor) return;
+        const recientes = (window.barryStart?.recent?.() ? [] : []);
+        if (!recientes.length) return;
+        contenedor.textContent = "Recientes: " + recientes.slice(0, 3).join(" · ");
+      }
+      pintarRecientes();
 
       document.getElementById("ajustes")?.addEventListener("click", (event) => {
         event.preventDefault();
