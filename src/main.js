@@ -331,6 +331,20 @@ ipcMain.handle("page:save", async () => {
   return true;
 });
 
+ipcMain.handle("page:context", async () => {
+  const t = tabActiva();
+  if (!t) return null;
+  try {
+    return await t.view.webContents.executeJavaScript(`({
+      title: document.title,
+      url: location.href,
+      text: (document.body?.innerText || "").slice(0, 6000),
+    })`);
+  } catch {
+    return null;
+  }
+});
+
 ipcMain.handle("share:qr", async () => {
   const t = tabActiva();
   if (!t) return null;
@@ -992,7 +1006,7 @@ function separarSiguientes(texto) {
   return { respuesta, siguientes };
 }
 
-async function iaDesdeBff(q, historial) {
+async function iaDesdeBff(q, historial, pageContext) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 65_000);
   try {
@@ -1005,6 +1019,7 @@ async function iaDesdeBff(q, historial) {
       body: JSON.stringify({
         query: q,
         history: historial,
+        pageContext: pageContext ?? undefined,
         workspaceId: cuentaJxmail?.workspaceId ?? undefined,
         userId: cuentaJxmail?.email ?? "barry-native",
       }),
@@ -1035,9 +1050,9 @@ async function iaDesdeBff(q, historial) {
   }
 }
 
-async function modoIA(q, historial) {
+async function modoIA(q, historial, pageContext) {
   if (BARRY_SEARCH_KEY) {
-    const viaHarness = await iaDesdeBff(q, historial);
+    const viaHarness = await iaDesdeBff(q, historial, pageContext);
     if (viaHarness.ok) return viaHarness;
   }
   const busqueda = await buscarWeb(q);
@@ -1093,7 +1108,7 @@ async function modoIA(q, historial) {
 ipcMain.handle("start:web-ai", async (_e, payload) => {
   const q = String(payload?.query ?? "").trim().slice(0, 300);
   if (!q) return { ok: false, error: "empty" };
-  return modoIA(q, payload?.history);
+  return modoIA(q, payload?.history, payload?.pageContext);
 });
 
 /**

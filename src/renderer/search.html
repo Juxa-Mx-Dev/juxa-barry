@@ -398,6 +398,7 @@
           </div>
           <div id="ia-sources" class="ia-sources"></div>
           <div id="ia-siguientes" class="ia-siguientes"></div>
+          <button id="ia-pagina" class="ia-accion" type="button" hidden>Usar esta página como contexto</button>
           <p class="ia-note">Respuesta generada con IA a partir de las fuentes. Puede contener errores; verifica los enlaces.</p>
         </section>
       </div>
@@ -456,6 +457,8 @@
       const iaAnswer = document.getElementById("ia-answer");
       const iaSources = document.getElementById("ia-sources");
       const iaSiguientes = document.getElementById("ia-siguientes");
+      const iaPagina = document.getElementById("ia-pagina");
+      let contextoPagina = null;
       const iaLayout = document.getElementById("ia-layout");
       const iaNueva = document.getElementById("ia-nueva");
       const iaBuscarConv = document.getElementById("ia-buscar-conv");
@@ -1044,6 +1047,16 @@
           ultimaRespuestaIA = ultima.content;
         }
       }
+      if (iaPagina) {
+        iaPagina.hidden = !window.barryStart?.pageContext;
+        iaPagina.addEventListener("click", async () => {
+          const ctx = await window.barryStart.pageContext();
+          if (!ctx?.text) { iaPagina.textContent = "No hay texto legible en esta página"; return; }
+          contextoPagina = ctx;
+          iaPagina.textContent = `Contexto: ${ctx.title || ctx.url}`;
+          iaPagina.setAttribute("aria-pressed", "true");
+        });
+      }
       iaNueva?.addEventListener("click", nuevaConversacionIA);
       iaBuscarConv?.addEventListener("input", () => pintarRecientes(iaBuscarConv.value));
       iaCopiar?.addEventListener("click", async () => {
@@ -1231,7 +1244,11 @@
         iaSiguientes.textContent = "";
         resumen.textContent = `Modo IA · ${consulta}`;
         contador.textContent = "";
-        const respuesta = await window.barryStart.webAI({ query: consulta, history: conversacion });
+        const respuesta = await window.barryStart.webAI({
+          query: consulta,
+          history: conversacion,
+          pageContext: contextoPagina,
+        });
         if (miGeneracion !== generacion) return;
         if (!respuesta?.ok) { estado(mensaje(respuesta?.error), true); iaCard.hidden = true; return; }
         conversacion.push({ role: "user", content: consulta });

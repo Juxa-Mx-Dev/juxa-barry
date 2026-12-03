@@ -53,6 +53,7 @@ contextBridge.exposeInMainWorld("barry", {
     return () => ipcRenderer.removeListener("cuenta:update", listener);
   },
   find: (texto) => ipcRenderer.invoke("find:start", texto),
+  pageContext: () => ipcRenderer.invoke("page:context"),
   qr: () => ipcRenderer.invoke("share:qr"),
   onQrOpen: (cb) => {
     const listener = () => cb();
