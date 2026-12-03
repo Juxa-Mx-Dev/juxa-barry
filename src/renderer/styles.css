@@ -514,3 +514,10 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 .barry-qr-card h3 { margin: 0 0 2px; font-size: 14px; }
 .barry-qr-card img { border-radius: 8px; background: #fff; }
 .barry-qr-url { margin: 0; font-size: 10.5px; color: var(--muted); word-break: break-all; text-align: center; }
+
+.barry-tab[data-grupo="azul"] { box-shadow: inset 0 2px 0 #2A5FD9; }
+.barry-tab[data-grupo="verde"] { box-shadow: inset 0 2px 0 #34c759; }
+.barry-tab[data-grupo="amarillo"] { box-shadow: inset 0 2px 0 #ffcc00; }
+.barry-tab[data-grupo="rojo"] { box-shadow: inset 0 2px 0 #ff3b30; }
+.barry-tab[data-grupo="morado"] { box-shadow: inset 0 2px 0 #af52de; }
+.barry-tab[data-grupo="gris"] { box-shadow: inset 0 2px 0 #8e8e93; }

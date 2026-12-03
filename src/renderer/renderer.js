@@ -77,6 +77,7 @@ function pintarTabs() {
     const wrapper = document.createElement("div");
     wrapper.className = "barry-tab";
     wrapper.dataset.active = String(tab.id === activeId);
+    if (tab.grupo) wrapper.dataset.grupo = tab.grupo;
 
     const label = document.createElement("button");
     label.type = "button";

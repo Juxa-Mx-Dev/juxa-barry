@@ -148,13 +148,31 @@ function enviarPanel() {
   });
 }
 
+const GRUPOS_TAB = {
+  azul: "#2A5FD9", verde: "#34c759", amarillo: "#ffcc00",
+  rojo: "#ff3b30", morado: "#af52de", gris: "#8e8e93",
+};
+
 function enviarTabs() {
   if (!shellView || shellView.webContents.isDestroyed()) return;
   shellView.webContents.send("tabs:update", {
     activeId,
-    tabs: [...tabs.values()].map((t) => ({ id: t.id, url: t.url, title: t.title })),
+    tabs: [...tabs.values()].map((t) => ({
+      id: t.id,
+      url: t.url,
+      title: t.title,
+      grupo: t.grupo || null,
+    })),
   });
 }
+
+ipcMain.handle("tabs:group", (_e, grupo) => {
+  const t = tabActiva();
+  if (!t) return false;
+  t.grupo = Object.hasOwn(GRUPOS_TAB, grupo) ? grupo : null;
+  enviarTabs();
+  return true;
+});
 
 function registrarDescargas() {
   const ses = session.fromPartition(PARTITION);
@@ -481,6 +499,33 @@ function abrirMenuBarry() {
     { label: "Cuenta y sesiones…", click: abrirAjustes },
     { type: "separator" },
     { label: "Nueva pestaña", accelerator: "CmdOrCtrl+T", click: () => abrirEnTab(START_URL) },
+    {
+      label: "Agrupar pestaña",
+      submenu: [
+        ...Object.entries(GRUPOS_TAB).map(([nombre, color]) => ({
+          label: nombre.charAt(0).toUpperCase() + nombre.slice(1),
+          click: () => {
+            const t = tabActiva();
+            if (!t) return;
+            t.grupo = nombre;
+            void color;
+            enviarTabs();
+          },
+        })),
+        { type: "separator" },
+        { label: "Quitar grupo", click: () => { const t = tabActiva(); if (t) { t.grupo = null; enviarTabs(); } } },
+      ],
+    },
+    { label: "Cargar extensión…", click: async () => {
+      const r = await dialog.showOpenDialog(win, { properties: ["openDirectory"], title: "Cargar extensión (carpeta)" });
+      if (r.canceled || !r.filePaths[0]) return;
+      try {
+        const ext = await session.fromPartition(PARTITION).loadExtension(r.filePaths[0]);
+        await dialog.showMessageBox(win, { type: "info", title: "Extensión cargada", message: ext?.name || "Extensión", detail: "Cargada en esta sesión de Barry." });
+      } catch (error) {
+        await dialog.showMessageBox(win, { type: "error", title: "No se pudo cargar", message: "Extensión inválida", detail: String(error?.message || error) });
+      }
+    } },
     { label: "Copiar vínculo", click: () => { const t = tabActiva(); if (t) clipboard.writeText(t.url); } },
     { label: "Compartir QR", click: () => shellView?.webContents.send("qr:open") },
     { label: "Traducir página", click: () => { const t = tabActiva(); if (t) abrirEnTab(`https://translate.google.com/translate?sl=auto&tl=es&u=${encodeURIComponent(t.url)}`); } },

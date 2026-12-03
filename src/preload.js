@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld("barry", {
     new: (url) => ipcRenderer.invoke("tabs:new", url),
     close: (id) => ipcRenderer.invoke("tabs:close", id),
     activate: (id) => ipcRenderer.invoke("tabs:activate", id),
+    group: (grupo) => ipcRenderer.invoke("tabs:group", grupo),
     onUpdate: (cb) => {
       const listener = (_event, data) => cb(data);
       ipcRenderer.on("tabs:update", listener);
