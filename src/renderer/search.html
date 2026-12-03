@@ -459,6 +459,7 @@
       const iaSiguientes = document.getElementById("ia-siguientes");
       const iaPagina = document.getElementById("ia-pagina");
       const overviewCopiar = document.getElementById("overview-copiar");
+      const overviewAudio = document.getElementById("overview-audio");
       const overviewLike = document.getElementById("overview-like");
       const overviewDislike = document.getElementById("overview-dislike");
       let ultimoOverview = "";
@@ -646,6 +647,25 @@
         abrir.target = "_blank";
         abrir.rel = "noopener noreferrer";
       }
+      overviewAudio?.addEventListener("click", () => {
+        if (!("speechSynthesis" in window)) { overviewAudio.hidden = true; return; }
+        if (window.speechSynthesis.speaking) {
+          window.speechSynthesis.cancel();
+          overviewAudio.setAttribute("aria-pressed", "false");
+          overviewAudio.textContent = "Escuchar";
+          return;
+        }
+        if (!ultimoOverview) return;
+        const utter = new SpeechSynthesisUtterance(ultimoOverview);
+        utter.lang = "es-MX";
+        utter.onend = () => {
+          overviewAudio.setAttribute("aria-pressed", "false");
+          overviewAudio.textContent = "Escuchar";
+        };
+        window.speechSynthesis.speak(utter);
+        overviewAudio.setAttribute("aria-pressed", "true");
+        overviewAudio.textContent = "Detener";
+      });
       overviewCopiar?.addEventListener("click", async () => {
         try { await navigator.clipboard.writeText(ultimoOverview); overviewCopiar.textContent = "Copiado"; setTimeout(() => { overviewCopiar.textContent = "Copiar"; }, 1200); } catch { /* sin clipboard */ }
       });
