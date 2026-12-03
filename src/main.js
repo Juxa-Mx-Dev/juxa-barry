@@ -647,7 +647,18 @@ function abrirMenuBarry() {
     } },
     { label: "Copiar vínculo", click: () => { const t = tabActiva(); if (t) clipboard.writeText(t.url); } },
     { label: "Compartir QR", click: () => shellView?.webContents.send("qr:open") },
-    { label: "Traducir página", click: () => { const t = tabActiva(); if (t) abrirEnTab(`https://translate.google.com/translate?sl=auto&tl=es&u=${encodeURIComponent(t.url)}`); } },
+    { label: "Traducir página", click: () => {
+  const t = tabActiva();
+  if (!t) return;
+  try {
+    const u = new URL(t.url);
+    const host = u.hostname.replace(/\./g, "-");
+    const destino = `https://${host}.translate.goog${u.pathname}${u.search ? `${u.search}&` : "?"}_x_tr_sl=auto&_x_tr_tl=es&_x_tr_hl=es`;
+    abrirEnTab(destino);
+  } catch {
+    abrirEnTab(`https://translate.google.com/?sl=auto&tl=es&text=${encodeURIComponent(t.url)}&op=translate`);
+  }
+} },
     { label: "Buscar en página", accelerator: "CmdOrCtrl+F", click: () => shellView?.webContents.send("find:open") },
     { label: "Guardar página…", accelerator: "CmdOrCtrl+S", click: () => { const t = tabActiva(); if (t) void t.view.webContents.savePage(path.join(app.getPath("downloads"), `${(t.title||"pagina").replace(/[^a-z0-9-_ ]/gi,"").slice(0,60)||"pagina"}.html`), "HTMLComplete"); } },
     { label: "Imprimir…", accelerator: "CmdOrCtrl+P", click: () => tabActiva()?.view.webContents.print({}) },
