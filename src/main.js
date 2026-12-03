@@ -857,7 +857,54 @@ function separarSiguientes(texto) {
   return { respuesta, siguientes };
 }
 
+async function iaDesdeBff(q, historial) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 65_000);
+  try {
+    const respuesta = await fetch(`${BARRY_SEARCH_URL}/api/v1/web/native/ai`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-barry-search-key": BARRY_SEARCH_KEY,
+      },
+      body: JSON.stringify({
+        query: q,
+        history: historial,
+        workspaceId: cuentaJxmail?.workspaceId ?? undefined,
+        userId: cuentaJxmail?.email ?? "barry-native",
+      }),
+      signal: controller.signal,
+    });
+    if (respuesta.status === 401 || respuesta.status === 403) {
+      return { ok: false, error: "unauthorized" };
+    }
+    if (respuesta.status === 429) return { ok: false, error: "quota" };
+    if (!respuesta.ok) return { ok: false, error: `http_${respuesta.status}` };
+    const data = await respuesta.json();
+    if (!data?.ok || !data.answer) return { ok: false, error: "empty" };
+    return {
+      ok: true,
+      answer: data.answer,
+      citas: [],
+      pendiente: false,
+      siguientes: [],
+      fuentes: Array.isArray(data.fuentes) ? data.fuentes : [],
+      oficial: null,
+      legal: data.legal === true,
+      via: "harness",
+    };
+  } catch (error) {
+    return { ok: false, error: error?.name === "AbortError" ? "timeout" : "network" };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function modoIA(q, historial) {
+  if (BARRY_SEARCH_KEY) {
+    const viaHarness = await iaDesdeBff(q, historial);
+    if (viaHarness.ok) return viaHarness;
+  }
   const busqueda = await buscarWeb(q);
   if (!busqueda.ok) return busqueda;
   const fuentes = fuentesParaOverview(busqueda.resultados);
