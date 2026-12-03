@@ -22,6 +22,7 @@ const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { HistoryStore } = require("./history-store");
 const { SettingsStore } = require("./settings-store");
+const { rankearResultados } = require("./search-ranking");
 const { BookmarksStore } = require("./bookmarks-store");
 
 const TOOLBAR_HEIGHT = 88;
@@ -624,18 +625,22 @@ async function buscarEnMotor(q) {
     if (!respuesta.ok) return { ok: false, error: `http_${respuesta.status}` };
     const data = await respuesta.json();
     const raw = Array.isArray(data.results) ? data.results : [];
+    const resultados = raw.map((r) => ({
+      titulo: String(r.title ?? "").trim(),
+      url: String(r.url ?? "").trim(),
+      extracto: String(r.snippet ?? r.summary ?? "").trim(),
+      resumen: String(r.summary ?? "").trim(),
+      sitio: r.site_name ? String(r.site_name) : null,
+      fecha: r.date ? String(r.date) : null,
+      autoridad: Number.isInteger(r.authority) ? r.authority : 0,
+      score: Number(r.rerank_score ?? 0) || 0,
+    }));
+    const ranked = rankearResultados(resultados, q);
     return {
       ok: true,
-      resultados: raw.map((r) => ({
-        titulo: String(r.title ?? "").trim(),
-        url: String(r.url ?? "").trim(),
-        extracto: String(r.snippet ?? r.summary ?? "").trim(),
-        resumen: String(r.summary ?? "").trim(),
-        sitio: r.site_name ? String(r.site_name) : null,
-        fecha: r.date ? String(r.date) : null,
-        autoridad: Number.isInteger(r.authority) ? r.authority : 0,
-      })),
-      total: raw.length,
+      resultados: ranked.resultados,
+      total: ranked.resultados.length,
+      intencion: ranked.intencion,
     };
   } catch (error) {
     return { ok: false, error: error?.name === "AbortError" ? "timeout" : "network" };
@@ -662,10 +667,15 @@ ipcMain.handle("start:web-search", async (_e, texto) => {
       });
       if (respuesta.ok) {
         const data = await respuesta.json();
+        const ranked = rankearResultados(
+          Array.isArray(data.resultados) ? data.resultados : [],
+          q,
+        );
         return {
           ok: true,
-          resultados: Array.isArray(data.resultados) ? data.resultados : [],
-          total: Number(data.total) || 0,
+          resultados: ranked.resultados,
+          total: ranked.resultados.length,
+          intencion: ranked.intencion,
         };
       }
     } catch {

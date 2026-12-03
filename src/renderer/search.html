@@ -86,8 +86,12 @@
         padding:14px 0; border-bottom:1px solid var(--line);
       }
       .result:first-of-type { border-top:1px solid var(--line); }
-      .result .site { display:flex; align-items:center; gap:6px; color:var(--muted); font-size:11px; margin-bottom:3px; }
+      .sources { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 10px; }
+      .source-chip { font-size:10.5px; color:var(--muted); border:1px solid var(--line); border-radius:999px; padding:2px 8px; background:var(--surface); }
+      .result .site { display:flex; align-items:center; gap:6px; color:var(--muted); font-size:11px; margin-bottom:3px; flex-wrap:wrap; }
       .result .site .dot { width:5px; height:5px; border-radius:50%; background:var(--accent); opacity:.7; }
+      .result .site .pos { color:var(--accent); font-weight:700; }
+      .result .site .sep { opacity:.5; }
       .result h2 { margin:0 0 3px; font-size:16px; line-height:1.3; letter-spacing:-.02em; }
       .result h2 a { color:var(--ink); text-decoration:none; }
       .result h2 a:hover { text-decoration:underline; text-underline-offset:2px; }
@@ -183,15 +187,31 @@
         }
       }
 
-      function pintar(items) {
+      function pintar(items, consulta, intencion) {
         resultados.textContent = "";
         if (!items.length) {
-          estado(`Sin resultados en JUXA Search para “${q}”.`);
+          estado(`Sin resultados en JUXA Search para “${consulta}”.`);
           contador.textContent = "";
           return;
         }
-        resumen.textContent = `Resultados de JUXA Search para “${q}”`;
-        contador.textContent = `${items.length} ${items.length === 1 ? "resultado" : "resultados"}`;
+        resumen.textContent = `Resultados de JUXA Search para “${consulta}” · intención: ${intencion}`;
+        contador.textContent = `${items.length} ${items.length === 1 ? "resultado" : "resultados"} · orden JUXA`;
+        const fuentes = [];
+        for (const item of items) {
+          const f = item.sitio || (() => { try { return new URL(item.url).hostname; } catch { return ""; } })();
+          if (f && !fuentes.includes(f)) fuentes.push(f);
+        }
+        if (fuentes.length) {
+          const fila = document.createElement("div");
+          fila.className = "sources";
+          for (const f of fuentes.slice(0, 6)) {
+            const chip = document.createElement("span");
+            chip.className = "source-chip";
+            chip.textContent = f;
+            fila.appendChild(chip);
+          }
+          resultados.appendChild(fila);
+        }
         for (const item of items) {
           const url = urlSegura(item.url);
           if (!url) continue;
@@ -203,7 +223,25 @@
           const dot = document.createElement("span");
           dot.className = "dot";
           site.appendChild(dot);
+          const pos = document.createElement("span");
+          pos.className = "pos";
+          pos.textContent = `#${item.posicion || "—"}`;
+          site.appendChild(pos);
           site.appendChild(document.createTextNode(item.sitio || new URL(url).hostname));
+          if (item.fecha) {
+            const sep = document.createElement("span");
+            sep.className = "sep";
+            sep.textContent = "·";
+            site.appendChild(sep);
+            site.appendChild(document.createTextNode(item.fecha.slice(0, 10)));
+          }
+          if (item.autoridad) {
+            const sep = document.createElement("span");
+            sep.className = "sep";
+            sep.textContent = "·";
+            site.appendChild(sep);
+            site.appendChild(document.createTextNode(`autoridad ${item.autoridad}`));
+          }
 
           const h2 = document.createElement("h2");
           const enlace = document.createElement("a");
@@ -246,7 +284,7 @@
           estado(mensaje(respuesta?.error), true);
           return;
         }
-        pintar(respuesta.resultados || []);
+        pintar(respuesta.resultados || [], consulta, respuesta.intencion || "informacional");
       }
 
       form.addEventListener("submit", (event) => {
