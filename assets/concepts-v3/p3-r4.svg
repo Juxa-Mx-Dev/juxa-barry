@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Suizo — ronda 4">
+
+  <defs>
+    <linearGradient id="p3-tile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#F8FAFF"/>
+      <stop offset="1" stop-color="#DEE9FC"/>
+    </linearGradient>
+  </defs><rect x="16" y="16" width="480" height="480" rx="120" fill="#FFFFFF" stroke="#0E1B2E" stroke-opacity="0.12" stroke-width="3"/><rect x="196" y="136" width="64" height="248" fill="#0E1B2E"/>
+      <path fill-rule="evenodd" fill="#0E1B2E" d="M234 310 a78 78 0 1 0 156 0 a78 78 0 1 0 -156 0 Z M322 262 L288 318 H306 L292 362 L344 300 H324 L340 262 Z"/>
+      <path d="M396 124 L362 194 H386 L370 230 L414 166 H392 L408 124 Z" fill="#0E1B2E"/>
+</svg>

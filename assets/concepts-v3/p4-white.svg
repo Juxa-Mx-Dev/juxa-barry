@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Editorial — blanco">
+<g transform="translate(256 256) scale(1.08) translate(-256 -256)">
+        <g transform="translate(-10.5 20.6)"><path d="M165 142 H223 V382 H155 V152 A10 10 0 0 1 165 142 Z" fill="#FFFFFF"/>
+        <path fill-rule="evenodd" fill="#FFFFFF" d="M189 298 a84 84 0 1 0 168 0 a84 84 0 1 0 -168 0 Z M233 298 a40 40 0 1 0 80 0 a40 40 0 1 0 -80 0 Z"/></g>
+        <g transform="translate(331.6 166.4) scale(1.10) translate(-331.6 -166.4)">
+          <path d="M338 130 L302 200 H324 L310 228 L360 162 H338 L352 130 Z" transform="translate(-208.5 -99.4) scale(1.6)" fill="#FFFFFF"/>
+        </g></g>
+</svg>

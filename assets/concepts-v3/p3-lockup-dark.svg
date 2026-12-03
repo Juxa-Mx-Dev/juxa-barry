@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 360" width="1240" height="360" role="img" aria-label="Suizo — lockup dark">
+
+  <g transform="translate(48 62) scale(0.46)">
+  <defs>
+    <linearGradient id="p3-tile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#F8FAFF"/>
+      <stop offset="1" stop-color="#DEE9FC"/>
+    </linearGradient>
+  </defs>
+  <defs>
+    <linearGradient id="p3-tile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#F8FAFF"/>
+      <stop offset="1" stop-color="#DEE9FC"/>
+    </linearGradient>
+  </defs><rect x="16" y="16" width="480" height="480" rx="120" fill="url(#p3-tile)" stroke="#0E1B2E" stroke-opacity="0.16" stroke-width="4"/><g transform="translate(256 256) scale(1.08) translate(-256 -256)">
+        <g transform="translate(-10 20.5)"><path d="M170 148 H224 V384 H160 V158 A10 10 0 0 1 170 148 Z" fill="#0E1B2E"/>
+        <path fill-rule="evenodd" fill="#0E1B2E" d="M196 306 a78 78 0 1 0 156 0 a78 78 0 1 0 -156 0 Z M236 306 a38 38 0 1 0 76 0 a38 38 0 1 0 -76 0 Z"/></g>
+        <g transform="translate(327.2 172.8) scale(1.10) translate(-327.2 -172.8)">
+          <path d="M330 128 L298 198 H318 L304 234 L354 166 H332 L346 128 Z" transform="translate(-204.4 -96.3) scale(1.6)" fill="#2A5FD9"/>
+        </g></g></g>
+  <text x="300" y="232" font-family="'Inter Tight','Inter','SF Pro Display',-apple-system,BlinkMacSystemFont,sans-serif" font-size="160" font-weight="700" letter-spacing="-0.035em" fill="#FFFFFF">Barry</text>
+  <text x="304" y="280" font-family="'Inter Tight','Inter','SF Pro Display',-apple-system,BlinkMacSystemFont,sans-serif" font-size="28" font-weight="500" letter-spacing="0.16em" fill="#5A6B82">BROWSER</text>
+</svg>

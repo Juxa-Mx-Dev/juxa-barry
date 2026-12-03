@@ -1,0 +1,805 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Barry by JUXA — 5 identidades, 5 rondas de pulido</title>
+<style>
+  :root {
+    --paper: #f4f2ec;
+    --card: #ffffff;
+    --ink: #12151a;
+    --muted: #6a6f78;
+    --line: #e2dfd5;
+    --line-strong: #d3cfc2;
+    --stage: #0a0d12;
+    --good: #1c7c4a;
+    --bad: #b23a2e;
+    --radius: 20px;
+    --max: 1180px;
+    font-family: "Inter", "SF Pro Text", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background:
+      radial-gradient(1200px 500px at 85% -10%, rgba(205, 242, 91, 0.10), transparent 60%),
+      radial-gradient(900px 420px at -10% 30%, rgba(255, 176, 32, 0.07), transparent 60%),
+      var(--paper);
+    color: var(--ink);
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: inherit; }
+  img { display: block; }
+  .wrap { max-width: var(--max); margin: 0 auto; padding: 0 clamp(18px, 4vw, 44px); }
+
+  /* ---------- top nav ---------- */
+  .topbar {
+    position: sticky; top: 0; z-index: 40;
+    backdrop-filter: blur(14px) saturate(1.2);
+    background: rgba(244, 242, 236, 0.82);
+    border-bottom: 1px solid rgba(18, 21, 26, 0.08);
+  }
+  .topbar .wrap { display: flex; align-items: center; gap: 18px; min-height: 60px; flex-wrap: wrap; }
+  .topbar strong { font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase; }
+  .nav { display: flex; gap: 6px; flex-wrap: wrap; margin-left: auto; }
+  .nav a {
+    font-size: 12px; text-decoration: none; color: var(--muted);
+    border: 1px solid transparent; border-radius: 999px; padding: 6px 10px;
+    transition: 160ms ease;
+  }
+  .nav a:hover { color: var(--ink); border-color: var(--line-strong); background: #fff; }
+
+  /* ---------- hero ---------- */
+  .hero { padding: clamp(44px, 8vw, 92px) 0 34px; }
+  .eyebrow {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase;
+    color: var(--muted); border: 1px solid var(--line-strong);
+    border-radius: 999px; padding: 6px 11px; background: rgba(255,255,255,0.6);
+  }
+  .eyebrow i { width: 7px; height: 7px; border-radius: 50%; background: #cdf25b; box-shadow: 0 0 0 3px rgba(205,242,91,0.25); }
+  h1 {
+    font-size: clamp(38px, 6.4vw, 82px);
+    line-height: 0.98; letter-spacing: -0.045em;
+    margin: 18px 0 18px; font-weight: 750; max-width: 16ch;
+  }
+  .lede { font-size: clamp(16px, 1.6vw, 20px); color: var(--muted); max-width: 68ch; margin: 0 0 26px; }
+  .brief {
+    display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 14px;
+    margin: 26px 0 0;
+  }
+  .brief-box {
+    background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 20px 22px;
+  }
+  .brief-box h3 { margin: 0 0 8px; font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+  .brief-box p { margin: 0; font-size: 14px; color: #3a3f47; }
+  .brief-box ul { margin: 0; padding-left: 18px; font-size: 14px; color: #3a3f47; }
+  .brief-box li { margin: 5px 0; }
+  .protocol { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 18px; }
+  .protocol div {
+    background: rgba(255,255,255,0.55); border: 1px dashed var(--line-strong);
+    border-radius: 14px; padding: 12px 14px; font-size: 12px; color: var(--muted);
+  }
+  .protocol b { display: block; color: var(--ink); font-size: 12px; margin-bottom: 2px; }
+
+  /* ---------- sections ---------- */
+  section { padding: 34px 0; }
+  .section-head { display: flex; align-items: baseline; gap: 16px; margin: 0 0 18px; }
+  .section-head h2 { margin: 0; font-size: clamp(24px, 3vw, 38px); letter-spacing: -0.035em; line-height: 1.05; }
+  .section-head .index { font-size: 12px; letter-spacing: 0.18em; color: var(--muted); }
+  .section-head p { margin: 0; color: var(--muted); font-size: 14px; max-width: 62ch; }
+  .rule { height: 1px; background: var(--line); margin: 0 0 22px; }
+
+  /* ---------- matrix ---------- */
+  .matrix-card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 12px 14px; text-align: left; border-bottom: 1px solid var(--line); }
+  th { font-size: 10.5px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); font-weight: 600; background: #fbfaf7; }
+  tbody tr:last-child td { border-bottom: 0; }
+  tbody tr:hover { background: #faf9f6; }
+  .swatch-line { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
+  .swatch-line i { width: 18px; height: 18px; border-radius: 6px; display: inline-block; border: 1px solid rgba(0,0,0,0.06); }
+  .total { font-variant-numeric: tabular-nums; font-weight: 700; }
+  .table-note { font-size: 12px; color: var(--muted); padding: 14px 16px; border-top: 1px solid var(--line); background: #fbfaf7; }
+
+  /* ---------- proposal ---------- */
+  .proposal { padding: clamp(38px, 6vw, 72px) 0; border-top: 1px solid var(--line-strong); }
+  .proposal-head { display: grid; grid-template-columns: 90px 1fr auto; gap: 18px; align-items: start; margin-bottom: 24px; }
+  .big-num {
+    font-size: 64px; line-height: 0.9; font-weight: 800; letter-spacing: -0.06em;
+    color: transparent; -webkit-text-stroke: 1.5px var(--line-strong);
+    font-variant-numeric: tabular-nums;
+  }
+  .proposal-head h3 { margin: 0; font-size: clamp(28px, 3.6vw, 48px); letter-spacing: -0.04em; line-height: 1; }
+  .proposal-head .tag { margin-top: 6px; color: var(--muted); font-size: 14px; }
+  .proposal-head .badge {
+    font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink);
+    background: #fff; border: 1px solid var(--line-strong); border-radius: 999px; padding: 7px 11px; white-space: nowrap;
+  }
+  .lead { font-size: clamp(15px, 1.5vw, 18px); color: #343a42; max-width: 82ch; margin: 0 0 22px; }
+  .lead strong { color: var(--ink); }
+
+  .visual-grid {
+    display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 14px; margin-bottom: 14px;
+  }
+  .stage {
+    border-radius: var(--radius); border: 1px solid var(--line);
+    display: flex; align-items: center; justify-content: center; gap: clamp(20px, 4vw, 54px);
+    min-height: 280px; padding: 26px; flex-wrap: wrap;
+    background: #fbfaf7;
+  }
+  .stage.dark { background: radial-gradient(120% 120% at 20% 0%, #151b24 0%, #07090d 70%); border-color: #171c24; }
+  .stage .hero-mark { width: clamp(120px, 15vw, 190px); height: auto; filter: drop-shadow(0 18px 34px rgba(0,0,0,0.16)); }
+  .stage.dark .hero-mark { filter: drop-shadow(0 18px 44px rgba(0,0,0,0.5)); }
+  .lockup { width: min(100%, 340px); height: auto; }
+  .lockup.on-dark { display: none; }
+  .stage.dark .lockup.on-light { display: none; }
+  .stage.dark .lockup.on-dark { display: block; }
+  .stage-label { position: relative; }
+  .caption { font-size: 11px; color: var(--muted); letter-spacing: 0.06em; margin-top: 10px; text-align: center; }
+
+  .size-ramps { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+  .ramp {
+    background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 18px 20px;
+  }
+  .ramp h4 { margin: 0 0 12px; font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+  .ramp .row { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+  .ramp figure { margin: 0; text-align: center; }
+  .ramp figcaption { font-size: 10px; color: var(--muted); margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .ramp figure img { margin: 0 auto; }
+  .ramp.dark { background: #0a0d12; border-color: #171c24; }
+  .ramp.dark h4, .ramp.dark figcaption { color: #8f99a8; }
+  .ramp.dark .row { filter: none; }
+
+  .tests { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 14px; }
+  .test {
+    background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 16px 18px;
+    display: flex; align-items: center; gap: 16px;
+  }
+  .test .demo { flex: 0 0 auto; display: flex; align-items: center; justify-content: center; width: 84px; height: 84px; border-radius: 14px; background: #f1efe9; }
+  .test .demo.dark { background: #0a0d12; }
+  .test .demo.blur img { filter: blur(2.4px); }
+  .test .demo.gray img { filter: grayscale(1) contrast(1.05); }
+  .test h4 { margin: 0 0 3px; font-size: 12px; }
+  .test p { margin: 0; font-size: 11.5px; color: var(--muted); }
+
+  .panel-grid { display: grid; grid-template-columns: 0.92fr 1.08fr; gap: 14px; margin-bottom: 14px; }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 20px 22px; }
+  .panel h4 { margin: 0 0 12px; font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+  .pal { display: grid; grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); gap: 8px; }
+  .chip { border-radius: 12px; overflow: hidden; border: 1px solid var(--line); background: #fff; }
+  .chip .c { height: 52px; }
+  .chip .m { padding: 7px 8px; font-size: 10px; line-height: 1.35; }
+  .chip .m b { display: block; font-size: 10.5px; }
+  .chip .m code { font-family: "SF Mono", ui-monospace, Menlo, monospace; font-size: 9.5px; color: var(--muted); }
+  .chip .cr { color: var(--muted); font-size: 9.5px; }
+  .spec { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 18px; font-size: 12.5px; }
+  .spec div { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px dashed var(--line); }
+  .spec span:first-child { color: var(--muted); }
+  .spec span:last-child { font-weight: 600; text-align: right; }
+
+  .rounds { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .round {
+    background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .round .thumb { display: flex; align-items: center; justify-content: center; background: #0a0d12; border-radius: 10px; padding: 12px; }
+  .round .thumb img { width: 76px; height: 76px; }
+  .round h5 { margin: 0; font-size: 12px; display: flex; align-items: center; gap: 6px; }
+  .round h5 b { font-size: 10px; letter-spacing: 0.12em; color: var(--muted); font-weight: 700; }
+  .round ul { margin: 0; padding-left: 14px; font-size: 10.5px; color: var(--muted); line-height: 1.45; }
+  .round li { margin: 2px 0; }
+
+  .psych { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 14px; margin-bottom: 14px; }
+  .psych ul { margin: 6px 0 0; padding-left: 18px; font-size: 13px; color: #3a3f47; }
+  .psych li { margin: 5px 0; }
+  .scores { display: grid; gap: 7px; }
+  .score-row { display: grid; grid-template-columns: 96px 1fr 28px; gap: 8px; align-items: center; font-size: 11px; }
+  .score-row span:first-child { color: var(--muted); }
+  .bar { display: flex; gap: 3px; }
+  .bar i { height: 8px; flex: 1; border-radius: 999px; background: #eceae3; }
+  .bar i.on { background: var(--ink); }
+  .score-row b { text-align: right; font-variant-numeric: tabular-nums; }
+
+  .dodont { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+  .do, .dont { border-radius: 18px; padding: 18px 20px; border: 1px solid; }
+  .do { background: #f2f7f0; border-color: #d5e5cf; }
+  .dont { background: #fbf1ef; border-color: #eed6d1; }
+  .do h4, .dont h4 { margin: 0 0 8px; font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; }
+  .do h4 { color: var(--good); }
+  .dont h4 { color: var(--bad); }
+  .do ul, .dont ul { margin: 0; padding-left: 18px; font-size: 12.5px; color: #3a3f47; }
+  .do li, .dont li { margin: 4px 0; }
+  .audit-note { display:inline-block; font-size:12px; color:#3a3f47; background:#fff; border:1px solid var(--line); border-left:3px solid #cdf25b; border-radius:10px; padding:8px 12px; margin:-8px 0 20px; }
+  .usage { font-size: 13px; color: #3a3f47; background: #fbfaf7; border: 1px solid var(--line); border-radius: 16px; padding: 14px 18px; }
+  .usage b { color: var(--ink); }
+
+  /* ---------- fundamentals ---------- */
+  .fund-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .fund-card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; }
+  .fund-card .n { font-size: 10px; letter-spacing: 0.16em; color: var(--muted); }
+  .fund-card h3 { margin: 6px 0; font-size: 15px; letter-spacing: -0.02em; }
+  .fund-card p { margin: 0; font-size: 12px; color: #3a3f47; }
+  .fund-card em { display: block; margin-top: 8px; font-style: normal; font-size: 11px; color: var(--muted); border-top: 1px dashed var(--line); padding-top: 7px; }
+  .message-panel { margin-top: 12px; background: #12151a; color: #f4f2ec; border-radius: 20px; padding: 22px 24px; display: grid; grid-template-columns: 1fr auto; gap: 18px; align-items: center; }
+  .message-panel .k { font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase; color: #9aa3b0; }
+  .message-panel h3 { margin: 6px 0; font-size: clamp(20px, 2.6vw, 30px); letter-spacing: -0.035em; }
+  .message-panel p { margin: 0; color: #b9c0c9; font-size: 13px; max-width: 70ch; }
+  .message-panel img { width: 110px; height: 110px; border-radius: 22px; }
+  .fund-ref { margin: 12px 0 0; font-size: 11px; color: var(--muted); }
+  @media (max-width: 980px) { .fund-grid { grid-template-columns: 1fr 1fr; } .message-panel { grid-template-columns: 1fr; } }
+
+  /* ---------- compare wall ---------- */
+  .wall { background: #0a0d12; border-radius: 24px; padding: 26px; color: #e8edf3; overflow: hidden; }
+  .browser { background: #121722; border: 1px solid #232a36; border-radius: 16px; overflow: hidden; }
+  .tabbar { display: flex; gap: 4px; padding: 10px 10px 0; }
+  .tab {
+    display: flex; align-items: center; gap: 7px; background: #1a2130; border: 1px solid #2a3241;
+    border-bottom: 0; border-radius: 10px 10px 0 0; padding: 7px 12px; font-size: 11.5px; color: #b7c1cf;
+  }
+  .tab img { width: 16px; height: 16px; }
+  .tab.active { background: #232c3d; color: #fff; }
+  .toolbar { display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: #1a2130; border-top: 1px solid #2a3241; }
+  .toolbar .dot { width: 22px; height: 22px; border-radius: 6px; background: #2a3342; }
+  .omnibox { flex: 1; display: flex; align-items: center; gap: 9px; background: #0f141d; border: 1px solid #2a3342; border-radius: 999px; padding: 7px 14px; font-size: 12px; color: #9aa6b6; }
+  .omnibox img { width: 20px; height: 20px; }
+  .dock { display: flex; gap: 14px; margin-top: 22px; padding: 16px; justify-content: center; background: #10151f; border-radius: 18px; border: 1px solid #1e2532; }
+  .dock img { width: 44px; height: 44px; border-radius: 10px; }
+  .wall-note { font-size: 11px; color: #8f9aac; margin-top: 14px; }
+
+  /* ---------- verdict ---------- */
+  .verdict-grid { display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 14px; }
+  .verdict-main { background: #12151a; color: #f4f2ec; border-radius: 24px; padding: clamp(24px, 3.5vw, 40px); }
+  .verdict-main h2 { margin: 0 0 10px; font-size: clamp(26px, 3vw, 40px); letter-spacing: -0.04em; }
+  .verdict-main p { color: #b9c0c9; margin: 0 0 20px; max-width: 60ch; }
+  .shortlist { display: grid; gap: 10px; }
+  .short { display: flex; align-items: center; gap: 12px; background: #1b1f26; border: 1px solid #2a303a; border-radius: 14px; padding: 12px 14px; }
+  .short img { width: 42px; height: 42px; border-radius: 10px; }
+  .short b { display: block; font-size: 13px; }
+  .short span { font-size: 11.5px; color: #9aa3b0; }
+  .short em { margin-left: auto; font-style: normal; font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; border: 1px solid #3a424f; padding: 4px 8px; border-radius: 999px; color: #cbd2dc; white-space: nowrap; }
+  .side { background: var(--card); border: 1px solid var(--line); border-radius: 24px; padding: 24px; }
+  .side h3 { margin: 0 0 10px; font-size: 16px; letter-spacing: -0.02em; }
+  .side ol { margin: 0; padding-left: 18px; font-size: 13px; color: #3a3f47; }
+  .side li { margin: 8px 0; }
+  .fine { font-size: 11.5px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 12px; margin-top: 14px; }
+
+  footer { padding: 34px 0 56px; color: var(--muted); font-size: 11.5px; }
+  footer .wrap { display: flex; justify-content: space-between; gap: 18px; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 18px; }
+
+  @media (max-width: 980px) {
+    .brief, .visual-grid, .panel-grid, .psych, .verdict-grid { grid-template-columns: 1fr; }
+    .protocol { grid-template-columns: 1fr 1fr; }
+    .size-ramps, .tests { grid-template-columns: 1fr; }
+    .rounds { grid-template-columns: repeat(2, 1fr); }
+    .proposal-head { grid-template-columns: 54px 1fr; }
+    .proposal-head .badge { grid-column: 2; justify-self: start; }
+    .big-num { font-size: 42px; }
+  }
+  @media (max-width: 560px) {
+    .rounds { grid-template-columns: 1fr 1fr; }
+    .dodont { grid-template-columns: 1fr; }
+    .spec { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="wrap">
+    <strong>Barry · identidad v3</strong>
+    <nav class="nav">
+      <a href="#matriz">Matriz</a>
+      <a href="#fundamentos">Fundamentos</a>
+      <a href="#p1">01 Vector</a>
+      <a href="#p2">02 Orbe</a>
+      <a href="#p3">03 Suizo</a>
+      <a href="#p4">04 Editorial</a>
+      <a href="#p5">05 Señal</a>
+      <a href="#comparativa">Comparativa</a>
+      <a href="#recomendacion">Recomendación</a>
+    </nav>
+  </div>
+</div>
+
+<header class="hero wrap">
+  <span class="eyebrow"><i></i> Barry by JUXA · propuestas 2026-12-03</span>
+  <h1>Cinco identidades.<br/>Cinco rondas cada una.</h1>
+  <p class="lede">
+    La ronda anterior usaba el degradado teal→azul de JUXA. No convenció. Esta vez
+    cada propuesta tiene una familia cromática propia, un relato distinto y cinco
+    estados de pulido reales —construcción, geometría, óptica, color y tamaño—.
+    Los SVG de cada ronda son los assets, no ilustraciones: lo que se ve es lo que
+    se instala.
+  </p>
+
+  <div class="brief">
+    <div class="brief-box">
+      <h3>Qué cambió frente a v2</h3>
+      <ul>
+        <li><strong>Se retira el teal→azul</strong> como color de marca. JUXA conserva su degradado oficial en el lockup; Barry deja de heredarlo.</li>
+        <li><strong>Cinco familias:</strong> grafito/lima, midnight/ámbar, porcelana/cobalto, ciruela/coral, bosque/esmeralda.</li>
+        <li><strong>Cinco rondas documentadas por propuesta</strong>, con el asset de cada ronda y el delta concreto.</li>
+        <li><strong>Pruebas de 16 px, squint y gris</strong> antes de cualquier recomendación.</li>
+      </ul>
+    </div>
+    <div class="brief-box">
+      <h3>Protocolo de lectura</h3>
+      <ul>
+        <li>¿Se reconoce la silueta a <strong>16 px</strong>?</li>
+        <li>¿Aguanta <strong>desenfoque</strong> (squint) sin depender del detalle?</li>
+        <li>¿Sobrevive en <strong>gris</strong> (contraste de valor)?</li>
+        <li>¿Se siente JUXA <strong>sin repetir</strong> el gradiente?</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="protocol">
+    <div><b>16 px</b>favicon y pestaña</div>
+    <div><b>20–24 px</b>toolbar y panel</div>
+    <div><b>32 px</b>dock y app switcher</div>
+    <div><b>128 px+</b>marketing y App Store</div>
+  </div>
+</header>
+
+<main class="wrap" id="root"></main>
+
+<footer>
+  <div class="wrap">
+    <span>Barry by JUXA · identidad v3 · 5 propuestas × 5 rondas · assets en <code>assets/concepts-v3/</code></span>
+    <span>Sin aplicación a producción hasta decisión del dueño · evidencia en <code>docs/barry/evidencia/logo-v3/</code></span>
+  </div>
+</footer>
+
+<script>
+const A = "../assets/concepts-v3/";
+const proposals = [
+  {
+    id: "p1", num: "01", name: "Vector", colorName: "Grafito · Lima",
+    badge: "La más escalable",
+    tag: "B cinética · velocidad contenida",
+    lead: `La marca es la B. Los dos contracorchetes se leen como flechas de avance; el rayo queda
+      implícito en la geometría, no pegado encima. Es la propuesta que mejor sobrevive a 16 px y la que
+      más se separa de Chrome, Edge, Safari y Brave. <strong>Si Barry tiene que ser un icono antes que un
+      personaje, esta es la dirección.</strong>`,
+    palette: [
+      ["Grafito 900", "#141A21", "tile / superficie", "—"],
+      ["Grafito 950", "#0C1014", "fondo profundo", "17.48:1 vs papel"],
+      ["Lima 400", "#CDF25B", "marca / acento", "14.95:1 vs grafito"],
+      ["Lima 300", "#E3FF8C", "hover / foco", "—"],
+      ["Papel", "#F3F6EE", "texto sobre oscuro", "17.48:1 vs grafito"],
+      ["Muted", "#5C6773", "texto secundario", "4.9:1 vs papel"]
+    ],
+    spec: [
+      ["viewBox", "512 × 512"],
+      ["Tile", "480 px · 93.8 %"],
+      ["Radio", "120 px · 25 %"],
+      ["Marca", "B 206 × 302"],
+      ["Clearspace", "16 px @ 64"],
+      ["Mínimo", "16 px favicon"]
+    ],
+    rounds: [
+      { t: "Construcción", d: ["Tile plano sin gradiente", "B sólida, sin contracorchetes", "Prueba de silueta pura"] },
+      { t: "Geometría", d: ["Contracorchetes en flecha", "Rejilla de 8 unidades", "Asta 64 px, waist 64 px"] },
+      { t: "Óptica", d: ["B −4 px de ancho", "Contracorchetes +2 px", "Bowl superior aligerado"] },
+      { t: "Color", d: ["Gradiente 135° grafito", "Lima 14.95:1", "Lima solo sobre oscuro"] },
+      { t: "Tamaño", d: ["Contracorchetes rectos a 16 px", "Favicon separado del maestro", "Trazo mínimo 3 px"] }
+    ],
+    psych: [
+      "Velocidad contenida: energía sin superhéroe.",
+      "Precisión técnica: se lee como herramienta, no como juguete.",
+      "Es la única con silueta de letra pura; el nombre y el icono dicen lo mismo."
+    ],
+    dos: ["Usar lima como acento de UI sobre grafito.", "Mantener el tile oscuro en light UI: ancla el icono.", "Reservar el rayo literal para campañas."],
+    donts: ["Lima sobre blanco para texto (1.32:1).", "Poner el rayo encima de la B: vuelve al ruido de v1.", "Usar la B como botón sin el tile en 16 px."],
+    scores: { "16 px": 5, "UI oscura": 5, "UI clara": 3, "Enterprise": 3, "Consumo": 4, "ADN IA": 3, "Diferenciación": 5, "Suite JUXA": 3 },
+    usage: "<b>Mejor para:</b> app icon, favicon, toolbar nativa, panel y cualquier superficie donde el tamaño manda. Es la opción de menor riesgo técnico y la más propia frente a los navegadores existentes."
+  },
+  {
+    id: "p2", num: "02", name: "Orbe", colorName: "Midnight · Ámbar",
+    badge: "La más IA",
+    tag: "Cabeza de agente · antena rayo",
+    lead: `Un navegador que te mira a los ojos. La cabeza de agente con visor y antena-rayo humaniza la IA
+      sin caer en mascota: dos ojos, una sonrisa mínima y nada más. El midnight con ámbar es cálido y
+      nocturno —la marca de un asistente que trabaja cuando tú trabajas—. <strong>Es la propuesta con
+      más relato para el consumidor y la más difícil de defender a 16 px.</strong>`,
+    palette: [
+      ["Midnight 900", "#0C1526", "tile / superficie", "—"],
+      ["Midnight 950", "#070D18", "fondo profundo", "17.28:1 vs crema"],
+      ["Ámbar 400", "#FFB020", "marca / ojos", "10.63:1 vs midnight"],
+      ["Ámbar 300", "#FFD37A", "hover / foco", "—"],
+      ["Crema", "#F7F1E4", "cara / texto", "17.28:1 vs midnight"],
+      ["Slate", "#8C9CB4", "texto secundario", "5.6:1 vs midnight"]
+    ],
+    spec: [
+      ["viewBox", "512 × 512"],
+      ["Tile", "480 px · 93.8 %"],
+      ["Radio", "128 px · 26.7 %"],
+      ["Cabeza", "216 × 196 · rx 64"],
+      ["Visor", "148 × 58 · rx 29"],
+      ["Mínimo", "24 px (favicon propio)"]
+    ],
+    rounds: [
+      { t: "Construcción", d: ["Cabeza + dos ojos", "Sin antena ni boca", "Prueba de silueta"] },
+      { t: "Geometría", d: ["Antena rayo integrada", "Visor y ojos alineados", "Boca recta mínima"] },
+      { t: "Óptica", d: ["Sonrisa curva", "Visor +2 px", "Se elimina todo rubor"] },
+      { t: "Color", d: ["Midnight 135°", "Ámbar 10.63:1", "Crema 17.28:1"] },
+      { t: "Tamaño", d: ["Ojos +50 %", "Sin boca a 16 px", "Antena más gruesa"] }
+    ],
+    psych: [
+      "Cercanía: la cara convierte una herramienta en un asistente.",
+      "Confianza cálida: el ámbar nocturno se siente humano, no corporativo.",
+      "Riesgo controlado: una línea más y se vuelve mascota; el visor lo evita."
+    ],
+    dos: ["Usar la cara completa en onboarding y estados vacíos.", "Mantener la boca solo en tamaños ≥ 32 px.", "Acompañar con el wordmark sans para no infantilizar."],
+    donts: ["Mejillas, cejas, sombras o degradados en la cara.", "Usarla como marca principal en contratos o documentos legales.", "Reducirla a 16 px sin la variante de ojos grandes."],
+    scores: { "16 px": 3, "UI oscura": 5, "UI clara": 4, "Enterprise": 2, "Consumo": 5, "ADN IA": 5, "Diferenciación": 5, "Suite JUXA": 3 },
+    usage: "<b>Mejor para:</b> el relato del navegador IA, onboarding, chat, campañas de lanzamiento y App Store. No es la marca para documentos legales ni para el favicon de 16 px sin variante óptica."
+  },
+  {
+    id: "p3", num: "03", name: "Suizo", colorName: "Porcelana · Tinta · Azul JUXA",
+    badge: "La más suite",
+    tag: "b tinta · rayo azul JUXA protagonista",
+    audit: "Auditoría en vivo: R6 quita el rayo duplicado · R7 agranda la B (+8 %) y el rayo (1.9×) y centra · R8 valida 16/32 px.",
+    lead: `La versión 3 aplica las técnicas de la sección anterior: <strong>la B crece 8 %</strong> y el
+      <strong>rayo sube a 1.9×</strong>, con un solo rayo azul JUXA en el hombro. La letra se redibuja con
+      baseline exacto y unión asta-bowl corregida, y el conjunto se centra por peso óptico. <strong>Es la
+      propuesta que mejor convive con Docs, CRM y Legal, ahora con la B más presente y el rayo como
+      remate, no como adorno.</strong>`,
+    palette: [
+      ["Porcelana", "#F8FAFF", "tile / superficie", "—"],
+      ["Azul hielo", "#DEE9FC", "tile / tinte JUXA", "—"],
+      ["Tinta", "#0E1B2E", "letra / texto", "15.83:1 vs porcelana"],
+      ["Azul JUXA", "#2A5FD9", "rayo / acento", "5.14:1 vs porcelana"],
+      ["Cobalto", "#1D4ED8", "alterno / mono azul", "6.14:1 vs porcelana"],
+      ["Hielo", "#A9C6FF", "detalle decorativo", "3.90:1 vs cobalto"]
+    ],
+    spec: [
+      ["viewBox", "512 × 512"],
+      ["Tile", "480 px · 93.8 %"],
+      ["Radio", "120 px · 25 %"],
+      ["Asta", "64 × 248"],
+      ["Bowl", "156 Ø · counter 76"],
+      ["Chispa", "~106 × 201 · 1.9×"],
+      ["Centro", "1.08× · óptico"],
+      ["Mínimo", "20 px (favicon 16)"]
+    ],
+    rounds: [
+      { t: "Silueta", d: ["b con contador redondo", "Tile blanco plano", "Prueba de silueta"] },
+      { t: "Letra", d: ["Contador rayo pequeño", "Asta 64 px", "Bowl 156 Ø"] },
+      { t: "Rayo", d: ["Contador bolt grande", "Chispa en el hombro", "Dos lecturas del rayo"] },
+      { t: "Óptica", d: ["Chispa +10 %", "Contador +4 px", "Unión asta-bowl"] },
+      { t: "Color", d: ["Porcelana + tinta", "Chispa cobalto", "Borde del tile 3 px"] },
+      { t: "Un solo rayo", d: ["Se quita el contador-bolt", "Queda la chispa azul JUXA", "Aún descentrado: se audita"] },
+      { t: "B + rayo", d: ["B +8 % de escala", "Rayo 1.9× final", "BBox centrado ópticamente"] },
+      { t: "Master", d: ["16/32 px verificados", "Contraste AA en el rayo", "Lockup + mono + favicon"] }
+    ],
+    psych: [
+      "Confianza institucional con un gesto de velocidad.",
+      "El azul JUXA vive en el rayo, no en toda la marca: tinte, no baño.",
+      "La tinta mantiene la lectura seria; el rayo aporta la energía."
+    ],
+    dos: ["Usar en superficies claras del suite.", "Mantener el rayo en azul JUXA #2A5FD9.", "Reservar la chispa para ≥ 24 px."],
+    donts: ["Pintar la b de azul y el rayo de azul: se pierde la jerarquía.", "Quitar el borde del tile en light UI.", "Usar el rayo como texto o icono de UI pequeño."],
+    scores: { "16 px": 4, "UI oscura": 4, "UI clara": 5, "Enterprise": 5, "Consumo": 3, "ADN IA": 4, "Diferenciación": 4, "Suite JUXA": 5 },
+    usage: "<b>Mejor para:</b> suite JUXA, Docs, CRM, Legal y entornos enterprise en modo claro. Es la opción si Barry debe sentirse parte del ecosistema y, a la vez, conservar el rayo como firma de velocidad."
+  },
+  {
+    id: "p4", num: "04", name: "Editorial", colorName: "Ciruela · Coral · Azul JUXA",
+    badge: "La más campaña",
+    tag: "b coral · rayo azul JUXA · wordmark serif",
+    audit: "Auditoría en vivo: R6 quita el rayo duplicado · R7 agranda la B (+8 %) y el rayo (1.9×) y centra · R8 valida 16/32 px.",
+    lead: `La versión 3 aplica las técnicas: <strong>la B crece 8 %</strong> y el <strong>rayo sube a 1.9×</strong>,
+      con un solo rayo azul JUXA en el hombro. El coral conserva la voz, la letra se redibuja con baseline
+      exacto y el conjunto se centra por peso óptico. <strong>Es la propuesta para campañas, social, merch y
+      landing; el rayo es firma, no decoración duplicada.</strong>`,
+    palette: [
+      ["Ciruela 900", "#3A1746", "tile / superficie", "—"],
+      ["Ciruela 950", "#151030", "tile / sesgo azul JUXA", "17.43:1 vs hueso"],
+      ["Coral 500", "#FF5C45", "letra / marca", "6.18:1 vs ciruela"],
+      ["Azul JUXA", "#7FA7FF", "rayo / acento", "7.98:1 vs ciruela"],
+      ["Hueso", "#FFF4EA", "texto / contraste", "17.43:1 vs ciruela"],
+      ["Rosa", "#FFB4A6", "acento suave", "—"]
+    ],
+    spec: [
+      ["viewBox", "512 × 512"],
+      ["Tile", "480 px · 93.8 %"],
+      ["Radio", "120 px · 25 %"],
+      ["Asta", "68 × 252"],
+      ["Bowl", "168 Ø · counter 80"],
+      ["Chispa", "~110 × 186 · 1.9×"],
+      ["Centro", "1.08× · óptico"],
+      ["Wordmark", "Serif · 600"]
+    ],
+    rounds: [
+      { t: "Silueta", d: ["b coral sólida", "Contador redondo", "Sin chispa"] },
+      { t: "Letra", d: ["Contador rayo pequeño", "Asta 68 px", "Bowl 168 Ø"] },
+      { t: "Rayo", d: ["Contador bolt grande", "Chispa +20 %", "El rayo es firma"] },
+      { t: "Óptica", d: ["Chispa sobre el hombro", "Contador +4 px", "Separación del borde"] },
+      { t: "Color", d: ["Ciruela + coral", "Chispa hueso", "Coral 6.18:1"] },
+      { t: "Un solo rayo", d: ["Se quita el contador-bolt", "Queda la chispa azul JUXA", "Aún descentrado: se audita"] },
+      { t: "B + rayo", d: ["B +8 % de escala", "Rayo 1.9× final", "BBox centrado ópticamente"] },
+      { t: "Master", d: ["16/32 px verificados", "Contraste AA en el rayo", "Lockup serif + mono"] }
+    ],
+    psych: [
+      "Voz propia: el serif humaniza y eleva el tono.",
+      "El rayo azul JUXA aporta tecnología sin apagar el coral.",
+      "Riesgo asumido: no es una marca neutra; es una marca con opinión."
+    ],
+    dos: ["Usar el serif en campañas y landing.", "Mantener el rayo azul JUXA como acento único.", "Dejar respirar el coral sobre ciruela."],
+    donts: ["Coral como texto sobre hueso (2.82:1).", "Pintar toda la marca de azul JUXA.", "Usar el coral en botones pequeños sobre blanco."],
+    scores: { "16 px": 4, "UI oscura": 5, "UI clara": 4, "Enterprise": 2, "Consumo": 5, "ADN IA": 4, "Diferenciación": 5, "Suite JUXA": 3 },
+    usage: "<b>Mejor para:</b> campañas, redes, merch, landing y video. Si se elige como principal, el suite necesita una versión sans y un sistema de color aparte para UI."
+  },
+  {
+    id: "p5", num: "05", name: "Señal", colorName: "Bosque · Esmeralda",
+    badge: "La más search",
+    tag: "b con anillo abierto · punto de señal",
+    lead: `La respuesta que llega. La b se convierte en un anillo abierto que emite una señal; el punto mint
+      es el pulso. Bosque y esmeralda se sienten vivos, calmados y un poco técnicos.
+      <strong>Es la propuesta que mejor cuenta “buscador que responde”, pero el anillo abierto exige una
+      variante cerrada para 16 px.</strong>`,
+    palette: [
+      ["Bosque 900", "#0A1A13", "tile / superficie", "—"],
+      ["Bosque 950", "#05100B", "fondo profundo", "17.81:1 vs hueso"],
+      ["Esmeralda 500", "#17C964", "marca / anillo", "8.82:1 vs bosque"],
+      ["Mint 300", "#A7F3CF", "punto de señal", "—"],
+      ["Hueso", "#F1F7F2", "texto sobre oscuro", "17.81:1 vs bosque"],
+      ["Musgo", "#6F8F7C", "texto secundario", "5.4:1 vs bosque"]
+    ],
+    spec: [
+      ["viewBox", "512 × 512"],
+      ["Tile", "480 px · 93.8 %"],
+      ["Radio", "120 px · 25 %"],
+      ["Asta", "68 × 248"],
+      ["Anillo", "136 Ø · trazo 56"],
+      ["Mínimo", "20 px (favicon 16)"]
+    ],
+    rounds: [
+      { t: "Construcción", d: ["b con anillo cerrado", "Sin punto", "Prueba de silueta"] },
+      { t: "Geometría", d: ["Anillo abierto 90°", "Punto de señal", "Asta 68 px"] },
+      { t: "Óptica", d: ["Apertura 100°", "Punto −1 px", "Alineado al gap"] },
+      { t: "Color", d: ["Bosque 135°", "Esmeralda 8.82:1", "Mint solo acento"] },
+      { t: "Tamaño", d: ["Anillo cerrado a 16 px", "Sin punto", "Prioriza la b"] }
+    ],
+    psych: [
+      "Movimiento y respuesta: el anillo abierto sugiere emisión.",
+      "Calma tecnológica: el bosque baja la ansiedad del verde brillante.",
+      "Promesa de search: la señal es el gesto, no un adorno."
+    ],
+    dos: ["Usar la versión abierta en ≥ 24 px.", "Mantener el punto mint alineado al gap.", "Cerrar el anillo en favicon y toolbar pequeña."],
+    donts: ["Esmeralda sobre blanco para texto (2.19:1).", "Cerrar el anillo en la versión grande: pierde el gesto.", "Añadir más ondas: se vuelve wifi."],
+    scores: { "16 px": 3, "UI oscura": 5, "UI clara": 4, "Enterprise": 3, "Consumo": 4, "ADN IA": 5, "Diferenciación": 4, "Suite JUXA": 3 },
+    usage: "<b>Mejor para:</b> Barry Search, estados de respuesta, Works y el relato de “pregunta y recibe”. Si se elige como marca principal, el favicon usa el anillo cerrado."
+  }
+];
+
+function paletteChips(p) {
+  return p.palette.map(([name, hex, role, cr]) => `
+    <div class="chip">
+      <div class="c" style="background:${hex}"></div>
+      <div class="m"><b>${name}</b><code>${hex}</code><div class="cr">${role}${cr !== "—" ? " · " + cr : ""}</div></div>
+    </div>`).join("");
+}
+
+function roundsHTML(p) {
+  return p.rounds.map((r, i) => `
+    <div class="round">
+      <div class="thumb"><img src="${A}${p.id}-r${i + 1}.svg" alt="${p.name} ronda ${i + 1}" /></div>
+      <h5><b>R${i + 1}</b>${r.t}</h5>
+      <ul>${r.d.map((d) => `<li>${d}</li>`).join("")}</ul>
+    </div>`).join("");
+}
+
+function scoresHTML(p) {
+  return Object.entries(p.scores).map(([label, v]) => `
+    <div class="score-row">
+      <span>${label}</span>
+      <div class="bar">${[1,2,3,4,5].map((n) => `<i class="${n <= v ? "on" : ""}"></i>`).join("")}</div>
+      <b>${v}/5</b>
+    </div>`).join("");
+}
+
+function proposalHTML(p) {
+  const total = Object.values(p.scores).reduce((a, b) => a + b, 0);
+  return `
+  <article class="proposal" id="${p.id}">
+    <div class="proposal-head">
+      <div class="big-num">${p.num}</div>
+      <div>
+        <h3>${p.name}</h3>
+        <div class="tag">${p.tag} · <strong>${p.colorName}</strong></div>
+      </div>
+      <span class="badge">${p.badge} · ${total}/40</span>
+    </div>
+
+    <p class="lead">${p.lead}</p>
+    ${p.audit ? `<div class="audit-note">${p.audit}</div>` : ""}
+
+    <div class="visual-grid">
+      <div class="stage">
+        <img class="hero-mark" src="${A}${p.id}-icon.svg" alt="Icono ${p.name}" />
+        <img class="lockup on-light" src="${A}${p.id}-lockup-light.svg" alt="Lockup ${p.name} claro" />
+      </div>
+      <div class="stage dark">
+        <img class="hero-mark" src="${A}${p.id}-icon.svg" alt="Icono ${p.name} oscuro" />
+        <img class="lockup on-dark" src="${A}${p.id}-lockup-dark.svg" alt="Lockup ${p.name} oscuro" />
+      </div>
+    </div>
+
+    <div class="size-ramps">
+      <div class="ramp">
+        <h4>Tamaño real · fondo claro</h4>
+        <div class="row">
+          ${[128, 64, 32, 20].map((s) => `<figure><img src="${A}${p.id}-icon.svg" width="${s}" height="${s}" alt="${s} px" /><figcaption>${s}</figcaption></figure>`).join("")}
+          <figure><img src="${A}${p.id}-favicon.svg" width="16" height="16" alt="16 px" /><figcaption>16</figcaption></figure>
+        </div>
+      </div>
+      <div class="ramp dark">
+        <h4>Tamaño real · fondo oscuro</h4>
+        <div class="row">
+          ${[128, 64, 32, 20].map((s) => `<figure><img src="${A}${p.id}-icon.svg" width="${s}" height="${s}" alt="${s} px" /><figcaption>${s}</figcaption></figure>`).join("")}
+          <figure><img src="${A}${p.id}-favicon.svg" width="16" height="16" alt="16 px" /><figcaption>16</figcaption></figure>
+        </div>
+      </div>
+    </div>
+
+    <div class="tests">
+      <div class="test"><div class="demo"><img src="${A}${p.id}-favicon.svg" width="16" height="16" alt="16" /></div><div><h4>Prueba 16 px</h4><p>El tamaño de la pestaña. Si se pierde, el icono no sirve.</p></div></div>
+      <div class="test"><div class="demo blur"><img src="${A}${p.id}-icon.svg" width="64" height="64" alt="squint" /></div><div><h4>Squint test</h4><p>Desenfoque de 2.4 px: ¿queda silueta reconocible?</p></div></div>
+      <div class="test"><div class="demo gray"><img src="${A}${p.id}-icon.svg" width="64" height="64" alt="gris" /></div><div><h4>Test de gris</h4><p>Sin color, el valor debe seguir separando marca y fondo.</p></div></div>
+    </div>
+
+    <div class="panel-grid">
+      <div class="panel">
+        <h4>Paleta y contraste</h4>
+        <div class="pal">${paletteChips(p)}</div>
+      </div>
+      <div class="panel">
+        <h4>Construcción</h4>
+        <div class="spec">${p.spec.map(([k, v]) => `<div><span>${k}</span><span>${v}</span></div>`).join("")}</div>
+        <h4 style="margin-top:16px">Rondas de pulido</h4>
+        <div class="rounds">${roundsHTML(p)}</div>
+      </div>
+    </div>
+
+    <div class="psych">
+      <div class="panel">
+        <h4>Lectura de marca</h4>
+        <ul>${p.psych.map((x) => `<li>${x}</li>`).join("")}</ul>
+      </div>
+      <div class="panel">
+        <h4>Encaje por criterio</h4>
+        <div class="scores">${scoresHTML(p)}</div>
+      </div>
+    </div>
+
+    <div class="dodont">
+      <div class="do"><h4>Sí</h4><ul>${p.dos.map((x) => `<li>${x}</li>`).join("")}</ul></div>
+      <div class="dont"><h4>No</h4><ul>${p.donts.map((x) => `<li>${x}</li>`).join("")}</ul></div>
+    </div>
+
+    <div class="usage">${p.usage}</div>
+  </article>`;
+}
+
+const fundamentos = `
+<section id="fundamentos">
+  <div class="section-head">
+    <span class="index">00.5 / FUNDAMENTOS</span>
+    <div><h2>Diseño que hace el mensaje más poderoso</h2><p>Ocho técnicas clásicas aplicadas a una sola idea: una B que lanza un rayo. No es decoración; es jerarquía, escala y significado.</p></div>
+  </div>
+  <div class="fund-grid">
+    <article class="fund-card"><span class="n">01 / ESCALA</span><h3>Escala óptica</h3><p>El ojo no mide píxeles: pesa masas. La B se ancla abajo y el rayo sube; el conjunto se centra por peso, no por caja.</p><em>Aplicado: composición +8 %, bbox centrado, bowl con baseline exacto.</em></article>
+    <article class="fund-card"><span class="n">02 / JERARQUÍA</span><h3>Peso y punto focal</h3><p>Dos masas, un orden de lectura: primero la B (ancla), después el rayo (chispa). El rayo no compite: remata.</p><em>Aplicado: B tinta/coral; rayo azul JUXA a 1.9× del original.</em></article>
+    <article class="fund-card"><span class="n">03 / TENSIÓN</span><h3>Diagonal de velocidad</h3><p>La tensión nace del eje abajo-izquierda → arriba-derecha. El rayo se posa en el hombro del bowl, no flota.</p><em>Aplicado: rayo sobre la curva del bowl, sin rotación artificial.</em></article>
+    <article class="fund-card"><span class="n">04 / FIGURA-FONDO</span><h3>Un solo rayo</h3><p>El contador es un círculo limpio; el rayo es la única forma positiva. Dos rayos compiten; uno significa.</p><em>Aplicado: se eliminó el contador-bolt; queda una chispa.</em></article>
+    <article class="fund-card"><span class="n">05 / GESTALT</span><h3>Cierre</h3><p>El rayo toca el bowl. El ojo completa una sola unidad B+chispa, no dos stickers vecinos.</p><em>Aplicado: solape mínimo en el hombro del bowl.</em></article>
+    <article class="fund-card"><span class="n">06 / CONTRASTE</span><h3>Valor, no solo color</h3><p>La marca debe sobrevivir en gris. El rayo mantiene contraste propio y la B conserva su masa.</p><em>Aplicado: 5.14:1 (03) y 7.98:1 (04) sobre el tile; test de gris.</em></article>
+    <article class="fund-card"><span class="n">07 / REDUCCIÓN</span><h3>Simplificación</h3><p>Una asta, un bowl, un contador, un rayo. Nada por debajo de 3 px; el detalle se sacrifica por la silueta.</p><em>Aplicado: variante 16 px con rayo más grueso y contador redondo.</em></article>
+    <article class="fund-card"><span class="n">08 / METÁFORA</span><h3>Una idea</h3><p>B = Barry / navegador. Rayo = la respuesta que llega. Azul JUXA = confianza. Una metáfora, no tres.</p><em>Aplicado: el azul vive en el rayo, no en toda la marca.</em></article>
+  </div>
+  <div class="message-panel">
+    <div>
+      <span class="k">Mensaje</span>
+      <h3>La B no compite con el rayo: lo lanza.</h3>
+      <p>La marca no promete velocidad: muestra la chispa. B es el navegador; el rayo es la respuesta que aparece; el azul JUXA es la confianza que la sostiene. Esa es la historia completa en dos formas.</p>
+    </div>
+    <img src="../assets/concepts-v3/p3-icon.svg" alt="B con rayo" />
+  </div>
+  <p class="fund-ref">Principios: Rand, <em>A Designer's Art</em>; Arnheim, <em>Art and Visual Perception</em>; Müller-Brockmann, <em>Grid Systems</em>; Gestalt (Wertheimer); el espacio negativo del logo FedEx como caso público de figura-fondo.</p>
+</section>`;
+
+const matrix = `
+<section id="matriz">
+  <div class="section-head">
+    <span class="index">00 / MATRIZ</span>
+    <div><h2>Las cinco, de un vistazo</h2><p>Puntaje honesto por criterio, no promedio de simpatía. El total ordena, no decide.</p></div>
+  </div>
+  <div class="matrix-card">
+    <table>
+      <thead><tr><th>Propuesta</th><th>Color</th><th>16 px</th><th>UI oscura</th><th>UI clara</th><th>Enterprise</th><th>Consumo</th><th>ADN IA</th><th>Diferenciación</th><th>Suite</th><th>Total</th></tr></thead>
+      <tbody>
+        ${proposals.map((p) => {
+          const t = Object.values(p.scores).reduce((a, b) => a + b, 0);
+          return `<tr>
+            <td><span class="swatch-line"><i style="background:${p.palette[2][1]}"></i>${p.num} ${p.name}</span></td>
+            <td>${p.colorName}</td>
+            ${Object.values(p.scores).map((v) => `<td>${v}</td>`).join("")}
+            <td class="total">${t}/40</td>
+          </tr>`;
+        }).join("")}
+      </tbody>
+    </table>
+    <div class="table-note">Escala 1–5. “Suite” mide convivencia con la marca JUXA y las superficies Docs/CRM/Legal; “Diferenciación” mide distancia frente a Chrome, Edge, Safari, Firefox y Brave. <strong>03 y 04 llevan 8 rondas:</strong> rayo protagonista y tinte azul JUXA.</div>
+  </div>
+</section>`;
+
+const compare = `
+<section id="comparativa">
+  <div class="section-head">
+    <span class="index">06 / COMPARATIVA</span>
+    <div><h2>El muro real</h2><p>Las cinco en el contexto donde de verdad se van a ver: pestaña, omnibox y dock.</p></div>
+  </div>
+  <div class="wall">
+    <div class="browser">
+      <div class="tabbar">
+        ${proposals.map((p, i) => `<div class="tab ${i === 0 ? "active" : ""}"><img src="${A}${p.id}-favicon.svg" alt="" />Barry · ${p.name}</div>`).join("")}
+      </div>
+      <div class="toolbar">
+        <span class="dot"></span><span class="dot"></span>
+        <div class="omnibox"><img src="${A}p1-favicon.svg" alt="" />barry.juxa.io — busca o escribe una dirección</div>
+      </div>
+    </div>
+    <div class="dock">
+      ${proposals.map((p) => `<img src="${A}${p.id}-icon.svg" alt="${p.name}" />`).join("")}
+    </div>
+    <div class="wall-note">Arriba: pestañas a 16 px. Abajo: dock a 44 px. La primera impresión es la pestaña; el dock es la segunda.</div>
+  </div>
+</section>`;
+
+const verdict = `
+<section id="recomendacion">
+  <div class="section-head">
+    <span class="index">07 / DECISIÓN</span>
+    <div><h2>Qué recomiendo y por qué</h2><p>Una principal, una alternativa de relato y una de suite. La decisión final es del dueño.</p></div>
+  </div>
+  <div class="verdict-grid">
+    <div class="verdict-main">
+      <h2>Vector, con Orbe como relato</h2>
+      <p>
+        Si Barry va a vivir en una pestaña, en una toolbar y en un dock, la marca tiene que
+        sobrevivir a 16 px. Vector es la única que gana ese test sin variante de emergencia y,
+        además, se separa de todos los navegadores existentes. Orbe no reemplaza el icono: es la
+        cara del producto en onboarding, chat y campaña. Suizo queda como la opción si el criterio
+        pesa más que Barry se sienta parte del suite que su propia personalidad.
+      </p>
+      <div class="shortlist">
+        <div class="short"><img src="${A}p1-icon.svg" alt="" /><div><b>01 Vector</b><span>Icono principal · favicon · toolbar</span></div><em>Recomendada</em></div>
+        <div class="short"><img src="${A}p2-icon.svg" alt="" /><div><b>02 Orbe</b><span>Cara del producto · onboarding · campaña</span></div><em>Relato</em></div>
+        <div class="short"><img src="${A}p3-icon.svg" alt="" /><div><b>03 Suizo v2</b><span>Suite y enterprise · rayo azul JUXA</span></div><em>Alternativa</em></div>
+      </div>
+    </div>
+    <div class="side">
+      <h3>Siguiente paso</h3>
+      <ol>
+        <li>Elegir una dirección (o pedir una mezcla: p. ej. B de Vector con paleta de Suizo).</li>
+        <li>Producir el paquete final: icono, favicon 16/32, lockup, mono, tokens y guía de 1 página.</li>
+        <li>Aplicar en panel, Native, micrositio y Barry Search; actualizar <code>BarryMark</code>.</li>
+        <li>Validar con 5–10 usuarios: recuerdo a 24 h y reconocimiento a 16/32 px.</li>
+        <li>Registrar la decisión y la evidencia en <code>BARRY_LOGO_ROUNDS.md</code>.</li>
+      </ol>
+      <div class="fine">Nada de esto se aplica a producción hasta que el dueño elija. Los assets v3 viven en <code>juxa-barry/assets/concepts-v3/</code>; el logo vigente no se toca.</div>
+    </div>
+  </div>
+</section>`;
+
+document.getElementById("root").innerHTML = matrix + fundamentos + proposals.map(proposalHTML).join("") + compare + verdict;
+</script>
+</body>
+</html>

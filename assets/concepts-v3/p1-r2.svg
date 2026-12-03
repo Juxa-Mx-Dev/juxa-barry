@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Vector — ronda 2">
+
+  <defs>
+    <linearGradient id="p1-tile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#242B34"/>
+      <stop offset="1" stop-color="#0C1014"/>
+    </linearGradient>
+  </defs><rect x="16" y="16" width="480" height="480" rx="120" fill="#0C1014"/><path fill-rule="evenodd" fill="#CDF25B" d="M186 128 H294 C352 128 384 154 384 202 C384 234 368 256 340 268 C376 278 396 306 396 348 C396 400 356 430 296 430 H186 Z M250 200 H292 L312 224 L292 248 H250 Z M250 312 H298 L322 340 L298 368 H250 Z"/>
+</svg>

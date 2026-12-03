@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Señal — blanco">
+<rect x="192" y="136" width="68" height="248" fill="#FFFFFF"/>
+        <path d="M312 236 A68 68 0 1 0 380 304" fill="none" stroke="#FFFFFF" stroke-width="56" stroke-linecap="round"/>
+        <circle cx="398" cy="216" r="13" fill="#FFFFFF"/>
+</svg>

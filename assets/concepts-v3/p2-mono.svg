@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Orbe — mono">
+<path d="M272 48 L220 148 H256 L236 196 L296 100 H258 Z" fill="#070D18"/>
+        <path fill-rule="evenodd" fill="#070D18" d="M212 172 H300 A64 64 0 0 1 364 236 V304 A64 64 0 0 1 300 368 H212 A64 64 0 0 1 148 304 V236 A64 64 0 0 1 212 172 Z M211 216 H301 A29 29 0 0 1 330 245 V245 A29 29 0 0 1 301 274 H211 A29 29 0 0 1 182 245 V245 A29 29 0 0 1 211 216 Z M210 245 a12 12 0 1 0 24 0 a12 12 0 1 0 -24 0 Z M278 245 a12 12 0 1 0 24 0 a12 12 0 1 0 -24 0 Z"/>
+</svg>

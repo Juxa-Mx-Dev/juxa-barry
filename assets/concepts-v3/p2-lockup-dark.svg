@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 360" width="1240" height="360" role="img" aria-label="Orbe — lockup dark">
+
+  <g transform="translate(48 62) scale(0.46)">
+  <defs>
+    <linearGradient id="p2-tile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#122038"/>
+      <stop offset="1" stop-color="#060C16"/>
+    </linearGradient>
+  </defs>
+  <defs>
+    <linearGradient id="p2-tile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#122038"/>
+      <stop offset="1" stop-color="#060C16"/>
+    </linearGradient>
+  </defs><rect x="16" y="16" width="480" height="480" rx="120" fill="url(#p2-tile)"/>
+      <path d="M272 48 L220 148 H256 L236 196 L296 100 H258 Z" fill="#FFB020"/>
+      <rect x="148" y="172" width="216" height="196" rx="64" fill="#F7F1E4"/>
+      <rect x="182" y="216" width="148" height="58" rx="29" fill="#070D18"/>
+      <circle cx="222" cy="245" r="12" fill="#FFB020"/>
+      <circle cx="290" cy="245" r="12" fill="#FFB020"/>
+      <path d="M232 310 Q254 324 276 310" fill="none" stroke="#FFB020" stroke-width="9" stroke-linecap="round"/></g>
+  <text x="300" y="232" font-family="'Inter','SF Pro Display',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" font-size="160" font-weight="700" letter-spacing="-0.035em" fill="#F7F1E4">Barry</text>
+  <text x="304" y="280" font-family="'Inter','SF Pro Display',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" font-size="28" font-weight="500" letter-spacing="0.16em" fill="#8C9CB4">BROWSER</text>
+</svg>
