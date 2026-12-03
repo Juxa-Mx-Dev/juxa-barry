@@ -1107,8 +1107,8 @@ async function iniciar() {
     if (!q) { if (findCount) findCount.textContent = ""; void api.stopFind?.(); return; }
     void api.find?.(q);
   });
-  findPrev?.addEventListener("click", () => void api.find?.(findInput.value));
-  findNext?.addEventListener("click", () => void api.find?.(findInput.value));
+  findPrev?.addEventListener("click", () => void api.find?.(findInput.value, false));
+  findNext?.addEventListener("click", () => void api.find?.(findInput.value, true));
   findClose?.addEventListener("click", cerrarFind);
   const autofillBar = $("autofill");
   const autofillUsar = $("autofill-usar");
@@ -1159,7 +1159,7 @@ async function iniciar() {
     if (event.key === "Escape" && findBar && !findBar.hidden) { event.preventDefault(); cerrarFind(); return; }
     if (mod && (event.key === "+" || event.key === "=")) { event.preventDefault(); void api.setZoom?.(0.5); return; }
     if (mod && event.key === "-") { event.preventDefault(); void api.setZoom?.(-0.5); return; }
-    if (mod && event.key === "0") { event.preventDefault(); void api.setZoom?.(-99); return; }
+    if (mod && event.key === "0") { event.preventDefault(); void api.setZoom?.("reset"); return; }
     if (mod && event.key.toLowerCase() === "p") { event.preventDefault(); void api.print?.(); return; }
     if (mod && event.key.toLowerCase() === "s") { event.preventDefault(); void api.savePage?.(); }
   });

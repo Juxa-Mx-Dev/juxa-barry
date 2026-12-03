@@ -206,8 +206,7 @@ ipcMain.handle("tabs:group", (_e, grupo) => {
 function permisoLocalPermitido(webContents, permission) {
   // Geolocalización para "Cerca de mí"; micrófono solo en la página local de
   // búsqueda (voz). El resto sigue fail-closed.
-  if (permission === "geolocation") return true;
-  if (permission !== "media") return false;
+  if (permission !== "geolocation" && permission !== "media") return false;
   try {
     const url = new URL(webContents?.getURL?.() || "");
     return url.protocol === "file:" && url.pathname.endsWith("/search.html");
@@ -317,10 +316,10 @@ function enviarTema() {
 
 nativeTheme.on("updated", enviarTema);
 
-ipcMain.handle("find:start", (_e, texto) => {
+ipcMain.handle("find:start", (_e, texto, forward = true) => {
   const t = tabActiva();
   if (!t) return false;
-  t.view.webContents.findInPage(String(texto || ""), { forward: true, findNext: true });
+  t.view.webContents.findInPage(String(texto || ""), { forward: forward !== false, findNext: true });
   return true;
 });
 ipcMain.handle("find:stop", () => {
@@ -331,6 +330,10 @@ ipcMain.handle("zoom:set", (_e, delta) => {
   const t = tabActiva();
   if (!t) return false;
   const wc = t.view.webContents;
+  if (delta === "reset") {
+    wc.setZoomLevel(0);
+    return 0;
+  }
   const nivel = Math.max(-3, Math.min(3, wc.getZoomLevel() + (Number(delta) || 0)));
   wc.setZoomLevel(nivel);
   return nivel;
@@ -878,9 +881,10 @@ function crearVentana() {
     shellView = null;
   });
 
-  historyStore = new HistoryStore(path.join(app.getPath("userData"), "history.json"));
-  settingsStore = new SettingsStore(path.join(app.getPath("userData"), "settings.json"));
-  bookmarksStore = new BookmarksStore(path.join(app.getPath("userData"), "bookmarks.json"));
+  const perfilActivo = profileStore?.active()?.id || "principal";
+  historyStore = new HistoryStore(path.join(app.getPath("userData"), `history-${perfilActivo}.json`));
+  settingsStore = new SettingsStore(path.join(app.getPath("userData"), `settings-${perfilActivo}.json`));
+  bookmarksStore = new BookmarksStore(path.join(app.getPath("userData"), `bookmarks-${perfilActivo}.json`));
   const motorGuardado = settingsStore.get("searchEngine", "barry");
   searchEngine = Object.prototype.hasOwnProperty.call(SEARCH_ENGINES, motorGuardado)
     ? motorGuardado
@@ -1000,7 +1004,9 @@ ipcMain.handle("privacy:clear", async () => {
     cancelId: 0,
   });
   if (respuesta.response !== 1) return false;
-  await session.fromPartition(PARTITION).clearStorageData();
+  await session.fromPartition(PARTITION).clearStorageData({
+    storages: ["cachestorage", "indexdb", "localstorage", "shadercache", "websql", "serviceworkers"],
+  });
   historyStore?.clear();
   return true;
 });
@@ -1603,7 +1609,8 @@ app.commandLine.appendSwitch("enable-features", "BackForwardCache");
 app.whenReady().then(() => {
   profileStore = new ProfileStore(path.join(app.getPath("userData"), "profiles.json"));
   PARTITION = profileStore.partitionFor(profileStore.active().id);
-  passwordStore = new PasswordStore(path.join(app.getPath("userData"), "passwords.json"), safeStorage);
+  const perfilPw = profileStore?.active()?.id || "principal";
+  passwordStore = new PasswordStore(path.join(app.getPath("userData"), `passwords-${perfilPw}.json`), safeStorage);
   nativeTheme.themeSource = "system";
   try {
     const icono = nativeImage.createFromPath(

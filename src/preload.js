@@ -52,7 +52,7 @@ contextBridge.exposeInMainWorld("barry", {
     ipcRenderer.on("cuenta:update", listener);
     return () => ipcRenderer.removeListener("cuenta:update", listener);
   },
-  find: (texto) => ipcRenderer.invoke("find:start", texto),
+  find: (texto, forward) => ipcRenderer.invoke("find:start", texto, forward),
   autofill: {
     list: () => ipcRenderer.invoke("autofill:list"),
     fill: (id) => ipcRenderer.invoke("autofill:fill", id),
