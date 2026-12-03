@@ -741,3 +741,8 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 }
 .tab-menu button:hover, .tab-menu button:focus-visible { background: var(--accent-soft, #e8f0fe); }
 .tab-mute { font-size: 10px; margin-left: 4px; }
+
+.barry-pw-form { display:grid; gap:8px; margin-top:10px; padding:12px; border:1px solid var(--line, #d9d5cd); border-radius:10px; }
+.barry-pw-form label { display:grid; gap:4px; font-size:11px; color:var(--muted, #55514a); }
+.barry-pw-form input { height:30px; border:1px solid var(--line, #d9d5cd); border-radius:7px; padding:0 8px; background:var(--bg, #fff); color:inherit; font:inherit; font-size:12px; }
+.barry-pw-actions { display:flex; gap:8px; justify-content:flex-end; }
