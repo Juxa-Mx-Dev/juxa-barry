@@ -1090,6 +1090,8 @@ async function buscarWeb(q, count = 10, vertical = "web") {
           total: ranked.resultados.length,
           intencion: ranked.intencion,
           oficial: ranked.oficial ?? null,
+          tipos: Array.isArray(data.tipos) ? data.tipos : [],
+          relacionadas: Array.isArray(data.relacionadas) ? data.relacionadas : [],
         };
         busquedasCache.set(claveCache, { expira: Date.now() + BUSQUEDA_TTL_MS, data: resultado });
         return resultado;

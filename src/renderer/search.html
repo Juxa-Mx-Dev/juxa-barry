@@ -1292,17 +1292,16 @@
         instant.hidden = true;
       }
 
-      function pintarRelacionadas(consulta) {
+      function pintarRelacionadas(consulta, delMotor) {
         if (!relacionadas || !relacionadasChips) return;
         const q = String(consulta || "").trim();
         if (q.length < 3) { relacionadas.hidden = true; return; }
-        const variantes = [
-          `qué es ${q}`,
-          `${q} precio`,
-          `${q} vs alternativas`,
-          `cómo funciona ${q}`,
-          `${q} 2026`,
-        ];
+        const delBackend = Array.isArray(delMotor)
+          ? delMotor.map((x) => (typeof x === "string" ? x : x?.titulo || x?.query || "")).filter(Boolean)
+          : [];
+        const variantes = delBackend.length
+          ? delBackend
+          : [`qué es ${q}`, `${q} precio`, `${q} vs alternativas`, `cómo funciona ${q}`, `${q} 2026`];
         relacionadasChips.textContent = "";
         for (const v of variantes) {
           const b = document.createElement("button");
@@ -1393,6 +1392,17 @@
           return;
         }
         const respuesta = await window.barryStart.webSearch({ query: consulta, count, vertical });
+        if (respuesta?.ok) {
+          const tiposOfrecidos = Array.isArray(respuesta.tipos) && respuesta.tipos.length
+            ? new Set(respuesta.tipos.map((x) => String(x).toLowerCase()))
+            : null;
+          for (const t of tabsVertical) {
+            const v = t.dataset.vertical || "web";
+            const soportada = !tiposOfrecidos || v === "web" || tiposOfrecidos.has(v);
+            t.disabled = !soportada;
+            t.title = soportada ? t.title : "El motor no declara este tipo";
+          }
+        }
         if (miGeneracion !== generacion) return;
         if (!respuesta?.ok) {
           estado(mensaje(respuesta?.error), true);
@@ -1407,7 +1417,7 @@
         void cargarOverview(consulta, respuesta.resultados || [], miGeneracion);
         void cargarAd(consulta, miGeneracion);
         resultadosActuales = respuesta.resultados || [];
-        pintarRelacionadas(consulta);
+        pintarRelacionadas(consulta, respuesta.relacionadas);
         if (mas) {
           mas.hidden = resultadosActuales.length < count;
           mas.disabled = false;
