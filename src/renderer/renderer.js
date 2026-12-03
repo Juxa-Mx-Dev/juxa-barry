@@ -6,6 +6,29 @@ const api = window.barry;
 const $ = (id) => document.getElementById(id);
 const JXMAIL_URL = "https://jxmail-web-staging-an44q7h2fq-uc.a.run.app";
 
+function pintarCuentaJxmail(cuenta) {
+  const boton = $("account");
+  if (!boton) return;
+  const avatar = boton.querySelector(".barry-avatar");
+  const etiqueta = boton.querySelector(".barry-account-label");
+  if (cuenta?.email) {
+    const inicial = (cuenta.nombre || cuenta.email).trim().charAt(0).toUpperCase() || "J";
+    if (avatar) avatar.textContent = inicial;
+    if (etiqueta) {
+      etiqueta.textContent = cuenta.plan
+        ? `${cuenta.email} · ${cuenta.plan}`
+        : cuenta.email;
+    }
+    boton.title = `Cuenta JXMail: ${cuenta.email} (${cuenta.plan || "free"})`;
+    boton.dataset.cuenta = "activa";
+  } else {
+    if (avatar) avatar.textContent = "JX";
+    if (etiqueta) etiqueta.textContent = "Entrar";
+    boton.title = "Iniciar sesión en JXMail";
+    delete boton.dataset.cuenta;
+  }
+}
+
 function temaGuardado() {
   try {
     const tema = localStorage.getItem("barry-theme") || "system";
@@ -552,7 +575,9 @@ async function iniciar() {
   $("history").addEventListener("click", () => void abrirDrawer("history"));
   $("downloads").addEventListener("click", () => void abrirDrawer("downloads"));
   $("settings").addEventListener("click", () => void abrirAjustesModal());
-  $("account").addEventListener("click", () => void api.tabs.new(JXMAIL_URL));
+  $("account").addEventListener("click", () =>
+    void (api.login ? api.login() : api.tabs.new(JXMAIL_URL)),
+  );
   $("menu").addEventListener("click", () => void api.menu.open());
   $("theme").addEventListener("click", () => {
     aplicarTema(temaEfectivo() === "dark" ? "light" : "dark");
@@ -561,6 +586,8 @@ async function iniciar() {
   document.querySelectorAll("[data-settings-close]").forEach((el) => {
     el.addEventListener("click", () => void cerrarAjustes());
   });
+  if (api.cuenta) void api.cuenta().then(pintarCuentaJxmail).catch(() => {});
+  api.onCuenta?.(pintarCuentaJxmail);
   api.panel.onOpenRequest((kind) => {
     if (kind === "settings") void abrirAjustesModal();
     else void abrirDrawer(kind);

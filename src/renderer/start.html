@@ -250,8 +250,8 @@
     </style>
   </head>
   <body>
-    <a class="signin" href="https://jxmail-web-staging-an44q7h2fq-uc.a.run.app" data-open aria-label="Iniciar sesión en JXMail">
-      <span class="avatar" aria-hidden="true">JX</span><span>Iniciar sesión</span>
+    <a class="signin" href="https://jxmail-web-staging-an44q7h2fq-uc.a.run.app" data-open id="signin" aria-label="Iniciar sesión en JXMail">
+      <span class="avatar" id="signin-avatar" aria-hidden="true">JX</span><span id="signin-label">Iniciar sesión</span>
     </a>
 
     <main>
@@ -330,6 +330,31 @@
           form.requestSubmit();
         });
       });
+
+      function pintarCuentaStart(cuenta) {
+        const signin = document.getElementById("signin");
+        const avatar = document.getElementById("signin-avatar");
+        const label = document.getElementById("signin-label");
+        if (!signin || !avatar || !label) return;
+        if (cuenta?.email) {
+          const inicial = (cuenta.nombre || cuenta.email).trim().charAt(0).toUpperCase() || "J";
+          avatar.textContent = inicial;
+          label.textContent = cuenta.plan
+            ? `${cuenta.email} · ${cuenta.plan}`
+            : cuenta.email;
+          signin.title = "Cuenta JXMail";
+          signin.setAttribute("aria-label", `Cuenta JXMail ${cuenta.email}`);
+        } else {
+          avatar.textContent = "JX";
+          label.textContent = "Iniciar sesión";
+          signin.title = "Iniciar sesión en JXMail";
+          signin.setAttribute("aria-label", "Iniciar sesión en JXMail");
+        }
+      }
+      if (window.barryStart?.cuenta) {
+        void window.barryStart.cuenta().then(pintarCuentaStart).catch(() => {});
+        window.barryStart.onCuenta?.(pintarCuentaStart);
+      }
 
       document.querySelectorAll("[data-open]").forEach((link) => {
         link.addEventListener("click", (event) => {

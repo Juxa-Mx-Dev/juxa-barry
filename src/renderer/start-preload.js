@@ -16,5 +16,12 @@ if (esPaginaLocal) {
     settings: () => ipcRenderer.invoke("start:settings"),
     webSearch: (query) => ipcRenderer.invoke("start:web-search", query),
     webOverview: (payload) => ipcRenderer.invoke("start:web-overview", payload),
+    cuenta: () => ipcRenderer.invoke("start:cuenta"),
+    login: () => ipcRenderer.invoke("start:login"),
+    onCuenta: (cb) => {
+      const listener = (_event, data) => cb(data);
+      ipcRenderer.on("cuenta:update", listener);
+      return () => ipcRenderer.removeListener("cuenta:update", listener);
+    },
   });
 }

@@ -34,6 +34,13 @@ contextBridge.exposeInMainWorld("barry", {
       return () => ipcRenderer.removeListener("panel:open-request", listener);
     },
   },
+  cuenta: () => ipcRenderer.invoke("start:cuenta"),
+  login: () => ipcRenderer.invoke("start:login"),
+  onCuenta: (cb) => {
+    const listener = (_event, data) => cb(data);
+    ipcRenderer.on("cuenta:update", listener);
+    return () => ipcRenderer.removeListener("cuenta:update", listener);
+  },
   settings: {
     get: () => ipcRenderer.invoke("settings:get"),
     setSearch: (engine) => ipcRenderer.invoke("settings:set-search", engine),

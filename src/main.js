@@ -53,6 +53,7 @@ const OVERVIEW_TIMEOUT_MS = 45_000;
 // Alias opaco JX-1: el id real del motor nunca se muestra en la UI.
 const OVERVIEW_MODEL = process.env.BARRY_OVERVIEW_MODEL || "deepseek-flash";
 const JXMAIL_URL = "https://jxmail-web-staging-an44q7h2fq-uc.a.run.app";
+const JXMAIL_ME = `${JXMAIL_URL}/api/me`;
 const HARNESS_URL = "https://juxa-harness-staging-571188952452.us-central1.run.app";
 const SEARCH_ENGINES = { barry: "" };
 let searchEngine = "barry";
@@ -68,6 +69,8 @@ let activeId = null;
 let seq = 0;
 /** @type {"history" | "downloads" | "settings" | "favorites" | null} */
 let panelKind = null;
+// Cuenta JXMail real (SSO JUXA Login → cookie de sesión en la partición Barry).
+let cuentaJxmail = null;
 
 let historyStore = null;
 let settingsStore = null;
@@ -192,6 +195,52 @@ function registrarDescargas() {
   });
 }
 
+function normalizarCuentaJxmail(data) {
+  const raiz = data && typeof data === "object" ? data : {};
+  const usuario = raiz.user ?? raiz.usuario ?? raiz.data?.user ?? raiz.data ?? raiz;
+  const email = String(usuario?.email ?? "").trim();
+  if (!email) return null;
+  const nombre = String(usuario?.name ?? usuario?.nombre ?? "").trim() || null;
+  const plan = String(usuario?.plan ?? usuario?.planCanonico ?? "free").trim() || "free";
+  const workspaceId =
+    String(
+      usuario?.workspaceId ?? usuario?.tenantId ?? usuario?.workspace?.id ?? "",
+    ).trim() || null;
+  return { email, nombre, plan, workspaceId };
+}
+
+async function leerCuentaJxmail() {
+  try {
+    const ses = session.fromPartition(PARTITION);
+    const respuesta = await ses.fetch(JXMAIL_ME, {
+      headers: { accept: "application/json" },
+    });
+    if (!respuesta.ok) return null;
+    return normalizarCuentaJxmail(await respuesta.json());
+  } catch {
+    return null;
+  }
+}
+
+function enviarCuentaJxmail() {
+  const destinos = [];
+  if (shellView?.webContents && !shellView.webContents.isDestroyed()) {
+    destinos.push(shellView.webContents);
+  }
+  for (const tab of tabs.values()) {
+    if (tab.view.webContents && !tab.view.webContents.isDestroyed()) {
+      destinos.push(tab.view.webContents);
+    }
+  }
+  for (const destino of destinos) destino.send("cuenta:update", cuentaJxmail);
+}
+
+async function actualizarCuentaJxmail() {
+  cuentaJxmail = await leerCuentaJxmail();
+  enviarCuentaJxmail();
+  return cuentaJxmail;
+}
+
 function crearTab(url = START_URL) {
   const id = `tab_${++seq}`;
   const view = new WebContentsView({
@@ -218,6 +267,11 @@ function crearTab(url = START_URL) {
     if (historyStore && /^https?:\/\//i.test(destino)) historyStore.add({ url: destino, title: t.title });
     enviarTabs();
     enviarPanel();
+  });
+
+  view.webContents.on("did-finish-load", () => {
+    if (!view.webContents.getURL().startsWith(JXMAIL_URL)) return;
+    void actualizarCuentaJxmail();
   });
 
   view.webContents.on("page-title-updated", (_e, title) => {
@@ -831,6 +885,16 @@ ipcMain.handle("start:web-overview", async (_e, payload) => {
   return resultado;
 });
 
+ipcMain.handle("start:cuenta", async () => {
+  if (cuentaJxmail === null) await actualizarCuentaJxmail();
+  return cuentaJxmail;
+});
+
+ipcMain.handle("start:login", () => {
+  abrirEnTab(JXMAIL_URL);
+  return true;
+});
+
 ipcMain.handle("start:search", async (_e, texto) => {
   const url = normalizarEntrada(texto);
   const tab = activeId ? tabs.get(activeId) : null;
@@ -919,6 +983,7 @@ app.commandLine.appendSwitch("enable-features", "BackForwardCache");
 
 app.whenReady().then(() => {
   crearVentana();
+  void actualizarCuentaJxmail();
   app.on("activate", () => {
     if (!win) crearVentana();
   });
