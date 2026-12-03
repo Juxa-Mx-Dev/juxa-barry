@@ -28,17 +28,16 @@ const TOOLBAR_HEIGHT = 88;
 const PARTITION = "persist:barry";
 const START_URL = pathToFileURL(path.join(__dirname, "renderer", "start.html")).href;
 const ERROR_URL = pathToFileURL(path.join(__dirname, "renderer", "error.html")).href;
+const SEARCH_PAGE_URL = pathToFileURL(path.join(__dirname, "renderer", "search.html")).href;
+// BARRY Search es propia: el navegador no busca en Google/Bing/DuckDuckGo.
+// El BFF del harness exige la sesión del panel o esta llave S2S para Native.
+const BARRY_SEARCH_URL = (process.env.BARRY_SEARCH_URL || "http://127.0.0.1:3100").replace(/\/+$/, "");
+const BARRY_SEARCH_KEY = process.env.BARRY_SEARCH_KEY || "";
 const JXMAIL_URL = "https://jxmail-web-staging-an44q7h2fq-uc.a.run.app";
 const HARNESS_URL = "https://juxa-harness-staging-571188952452.us-central1.run.app";
-const SEARCH_ENGINES = {
-  barry: "https://barry.juxa.io/search?q=",
-  google: "https://www.google.com/search?q=",
-  bing: "https://www.bing.com/search?q=",
-  brave: "https://search.brave.com/search?q=",
-  duckduckgo: "https://duckduckgo.com/?q=",
-};
-let searchEngine = "duckduckgo";
-let searchTemplate = SEARCH_ENGINES.duckduckgo;
+const SEARCH_ENGINES = { barry: "" };
+let searchEngine = "barry";
+let searchTemplate = "";
 
 /** @type {BaseWindow | null} */
 let win = null;
@@ -75,6 +74,7 @@ function normalizarEntrada(texto) {
   if (!t) return null;
   if (/^https?:\/\//i.test(t)) return t;
   if (/^[\w-]+(\.[\w-]+)+([/?#].*)?$/.test(t)) return `https://${t}`;
+  if (searchEngine === "barry") return `${SEARCH_PAGE_URL}?q=${encodeURIComponent(t)}`;
   return `${searchTemplate}${encodeURIComponent(t)}`;
 }
 
@@ -491,14 +491,11 @@ function crearVentana() {
   historyStore = new HistoryStore(path.join(app.getPath("userData"), "history.json"));
   settingsStore = new SettingsStore(path.join(app.getPath("userData"), "settings.json"));
   bookmarksStore = new BookmarksStore(path.join(app.getPath("userData"), "bookmarks.json"));
-  const motorGuardado = settingsStore.get("searchEngine", "duckduckgo");
-  if (Object.prototype.hasOwnProperty.call(SEARCH_ENGINES, motorGuardado)) {
-    searchEngine = motorGuardado;
-    searchTemplate = SEARCH_ENGINES[motorGuardado];
-  } else {
-    searchEngine = "duckduckgo";
-    searchTemplate = SEARCH_ENGINES.duckduckgo;
-  }
+  const motorGuardado = settingsStore.get("searchEngine", "barry");
+  searchEngine = Object.prototype.hasOwnProperty.call(SEARCH_ENGINES, motorGuardado)
+    ? motorGuardado
+    : "barry";
+  searchTemplate = SEARCH_ENGINES[searchEngine];
   registrarDescargas();
   construirMenu();
   const inicial = crearTab(START_URL);
@@ -599,6 +596,40 @@ ipcMain.handle("privacy:clear", async () => {
   await session.fromPartition(PARTITION).clearStorageData();
   historyStore?.clear();
   return true;
+});
+
+ipcMain.handle("start:web-search", async (_e, texto) => {
+  const q = String(texto || "").trim();
+  if (!q) return { ok: false, error: "empty" };
+  if (!BARRY_SEARCH_KEY) return { ok: false, error: "no_key" };
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15000);
+  try {
+    const respuesta = await fetch(`${BARRY_SEARCH_URL}/api/v1/web/native/search`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-barry-search-key": BARRY_SEARCH_KEY,
+      },
+      body: JSON.stringify({ query: q, count: 10 }),
+      signal: controller.signal,
+    });
+    if (respuesta.status === 401) return { ok: false, error: "unauthorized" };
+    if (respuesta.status === 404) return { ok: false, error: "disabled" };
+    if (respuesta.status === 429) return { ok: false, error: "quota" };
+    if (respuesta.status === 503) return { ok: false, error: "no_engine" };
+    if (!respuesta.ok) return { ok: false, error: `http_${respuesta.status}` };
+    const data = await respuesta.json();
+    return {
+      ok: true,
+      resultados: Array.isArray(data.resultados) ? data.resultados : [],
+      total: Number(data.total) || 0,
+    };
+  } catch (error) {
+    return { ok: false, error: error?.name === "AbortError" ? "timeout" : "network" };
+  } finally {
+    clearTimeout(timer);
+  }
 });
 
 ipcMain.handle("start:search", async (_e, texto) => {

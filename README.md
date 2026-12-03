@@ -1,55 +1,35 @@
-# Barry by JUXA — navegador independiente (scaffold)
+# Barry by JUXA — navegador Native (Electron)
 
-Barry by JUXA es un navegador de trabajo con IA. Este repo es el scaffold del
-**BARRY Native**: Electron + Chromium, sin motor propio.
+Navegador de trabajo de JX Labs. **Búsqueda propia JUXA Search** (no Google/Bing/
+DuckDuckGo), tabs, historial persistente, favoritos, ajustes, descargas, tema
+día/noche, menú nativo y página de error propia.
 
-## Estado
+## Arranque con búsqueda propia
 
-- [x] Ventana Electron con tabs y URL bar.
-- [x] Atrás/adelante/recargar.
-- [x] Drawer de historial/descargas (N1; verificación visual del drawer pendiente).
-  Evidencia de toolbar: `docs/evidence/n1-toolbar.png`.
-- [x] Marca “el rayo que avanza”: logo, isotipo, favicon, mono y brand kit
-  (`assets/`, `brand/index.html`, `assets/brand-tokens.json`).
-- [ ] Perfiles JXMail, vault y sesiones guardadas.
-- [ ] Bridge Native ↔ Panel/Agent (CDP + input).
-- [ ] PDF/media/auth completa, firma/notarización.
-- [ ] Productización, MCP/API y marketplace.
-
-## Correr
+El BFF de búsqueda vive en el harness (`/api/v1/web/native/search`) y exige
+sesión del panel o una llave S2S para Native (`x-barry-search-key`).
 
 ```bash
-npm install
-npm start
+# En el harness (con el motor configurado):
+BARRY_SEARCH_KEY=<secreto> JUXA_HARNESS_NATIVE_WEB=on \
+DEEPSEEK_BASE_URL=... DEEPSEEK_API_KEY=... npm run server
+
+# En Barry Native:
+BARRY_SEARCH_URL=http://127.0.0.1:3100 BARRY_SEARCH_KEY=<secreto> npm start
 ```
 
-Requiere Node 20+ y una versión de Electron compatible con `WebContentsView`.
-El `package.json` declara `electron ^33`; fija la versión exacta al instalar.
+Sin llave, la página de búsqueda muestra un estado honesto (“JUXA Search no está
+conectado”); nunca cae a un buscador externo.
 
-**Nota de entorno:** si `ELECTRON_RUN_AS_NODE=1` está definido (como en este
-sandbox), Electron arranca como Node y `ipcMain` queda indefinido. El script
-`start` usa `env -u ELECTRON_RUN_AS_NODE electron .` para limpiarlo.
+## Pruebas
 
-### Primera ejecución verificada (N0)
+```bash
+node --test src/history-store.test.js src/settings-store.test.js src/bookmarks-store.test.js
+```
+15 tests de stores (historial, settings, favoritos). El resto se verifica con la
+app en vivo y la auditoría de staging.
 
-- Evidencia: `docs/evidence/n0-first-run.png`.
-- Abre ventana “Barry by JUXA”, toolbar, omnibox, pestaña “Nueva pestaña” y
-  página `about:blank`.
-- Pendiente de pulido: el menú de macOS muestra “Electron” en modo dev; el
-  empaquetado fijará “Barry by JUXA”. Revisar tema claro/oscuro del chrome vs.
-  página en N1.
+## Límites (siguiente slice)
 
-## Seguridad
-
-- `contextIsolation: true`, `sandbox: true`, sin `nodeIntegration`.
-- La página web no tiene acceso a Node.
-- El shell habla por `preload` + IPC validado.
-- Solo URLs `http(s)`; el resto se normaliza a búsqueda o se bloquea.
-
-## Pendiente crítico
-
-- `SEARCH_URL` apunta a `https://barry.juxa.io/search?q=` como placeholder;
-  debe conectarse a **Barry Search (JUXA Search)** real.
-- El historial es en memoria; falta persistencia cifrada y sync por JXMail.
-- La UI de historial/descargas y el bridge con el panel están en el plan
-  (`docs/` del programa en el harness).
+JXMail auth/sesión real, perfiles/sync/passwords/private/find/zoom/print,
+extensiones/plugins runtime, firma/notarización y empaquetado.

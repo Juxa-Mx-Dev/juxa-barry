@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>JUXA Search — Barry</title>
+    <script>
+      (() => {
+        try {
+          const t = localStorage.getItem("barry-theme") || "system";
+          if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+        } catch { /* sin storage */ }
+      })();
+    </script>
+    <style>
+      :root, :root[data-theme="light"] {
+        color-scheme: light;
+        --bg:#fafaf9; --surface:#f2f0ec; --elevated:#e9e6e0; --ink:#14120f;
+        --muted:#55514a; --line:#d9d5cd; --line-strong:#bdb7ad;
+        --accent:#0b57d0; --accent-hover:#0a4cb8; --accent-ink:#fff; --accent-soft:#e8f0fe;
+        --focus:#4176e6; --shadow:0 1px 0 rgba(255,255,255,.7) inset, 0 18px 44px -30px rgba(20,18,15,.45);
+        --font: Inter, "SF Pro Text", system-ui, -apple-system, "Segoe UI", sans-serif;
+        --motion: 150ms;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) {
+          color-scheme: dark;
+          --bg:#0f0e0d; --surface:#171615; --elevated:#1f1e1c; --ink:#fafaf9;
+          --muted:#a8a29a; --line:#2a2825; --line-strong:#3b3833;
+          --accent:#a8c7fa; --accent-hover:#c3d7fb; --accent-ink:#0b1220; --accent-soft:#1b2b45;
+          --focus:#7aaaff; --shadow:0 1px 0 rgba(255,255,255,.04) inset, 0 28px 70px -34px rgba(0,0,0,.95);
+        }
+      }
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+        --bg:#0f0e0d; --surface:#171615; --elevated:#1f1e1c; --ink:#fafaf9;
+        --muted:#a8a29a; --line:#2a2825; --line-strong:#3b3833;
+        --accent:#a8c7fa; --accent-hover:#c3d7fb; --accent-ink:#0b1220; --accent-soft:#1b2b45;
+        --focus:#7aaaff; --shadow:0 1px 0 rgba(255,255,255,.04) inset, 0 28px 70px -34px rgba(0,0,0,.95);
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin:0; min-height:100vh; display:grid; grid-template-rows:auto 1fr auto;
+        background:
+          radial-gradient(760px 400px at 50% -12%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 70%),
+          var(--bg);
+        color:var(--ink); font-family:var(--font); -webkit-font-smoothing:antialiased;
+      }
+      header {
+        display:flex; align-items:center; gap:10px; padding:14px 22px;
+        border-bottom:1px solid var(--line); background:color-mix(in srgb, var(--bg) 78%, transparent);
+        backdrop-filter: blur(10px); position:sticky; top:0; z-index:2;
+      }
+      .brand-mark { width:28px; height:28px; border-radius:8px; }
+      .brand { display:flex; align-items:center; gap:8px; font-weight:700; letter-spacing:-.02em; }
+      .brand .juxa { height:12px; width:auto; opacity:.9; margin-left:2px; }
+      .brand .divider { width:1px; height:16px; background:var(--line-strong); margin:0 4px; }
+      .brand .product { color:var(--muted); font-size:11px; letter-spacing:.1em; text-transform:uppercase; font-weight:600; }
+      header .settings { margin-left:auto; color:var(--muted); text-decoration:none; font-size:11px; }
+      header .settings:hover { color:var(--ink); }
+      main { width:min(760px, calc(100% - 44px)); margin:0 auto; padding:30px 0 40px; }
+      form {
+        display:flex; gap:8px; background:var(--surface); border:1px solid var(--line);
+        border-radius:16px; padding:5px 5px 5px 14px; box-shadow:var(--shadow);
+        transition:border-color var(--motion) ease, box-shadow var(--motion) ease;
+      }
+      form:focus-within { border-color:color-mix(in srgb, var(--accent) 55%, var(--line)); box-shadow:0 0 0 3px color-mix(in srgb, var(--focus) 16%, transparent), var(--shadow); }
+      form svg { color:var(--muted); flex:0 0 auto; align-self:center; }
+      input {
+        flex:1; min-width:0; border:0; outline:0; background:transparent;
+        color:var(--ink); font:inherit; font-size:15px; height:38px;
+      }
+      input::placeholder { color:var(--muted); }
+      form button {
+        border:0; border-radius:12px; height:38px; padding:0 16px;
+        background:var(--accent); color:var(--accent-ink); font-weight:650; font-size:13px; cursor:pointer;
+      }
+      form button:hover { background:var(--accent-hover); }
+      button:focus-visible, a:focus-visible { outline:2px solid var(--focus); outline-offset:2px; }
+      .meta { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:16px 0 12px; color:var(--muted); font-size:11.5px; flex-wrap:wrap; }
+      .meta strong { color:var(--ink); font-weight:600; }
+      .status { padding:14px 0; color:var(--muted); font-size:13px; }
+      .status.error { color:var(--ink); }
+      .status.error code { background:var(--elevated); border-radius:5px; padding:1px 5px; font-size:11px; }
+      .result {
+        padding:14px 0; border-bottom:1px solid var(--line);
+      }
+      .result:first-of-type { border-top:1px solid var(--line); }
+      .result .site { display:flex; align-items:center; gap:6px; color:var(--muted); font-size:11px; margin-bottom:3px; }
+      .result .site .dot { width:5px; height:5px; border-radius:50%; background:var(--accent); opacity:.7; }
+      .result h2 { margin:0 0 3px; font-size:16px; line-height:1.3; letter-spacing:-.02em; }
+      .result h2 a { color:var(--ink); text-decoration:none; }
+      .result h2 a:hover { text-decoration:underline; text-underline-offset:2px; }
+      .result p { margin:0; color:var(--muted); font-size:12.5px; line-height:1.55; }
+      .result .url { display:block; margin-top:5px; color:var(--muted); font-size:11px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+      .result .open { display:inline-block; margin-top:7px; color:var(--accent); font-size:11px; font-weight:600; text-decoration:none; }
+      .result .open:hover { text-decoration:underline; }
+      footer { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 22px; border-top:1px solid var(--line); color:var(--muted); font-size:10.5px; }
+      footer a { color:inherit; text-decoration:none; }
+      footer a:hover { color:var(--ink); }
+      @media (prefers-reduced-motion: reduce) { * { transition:none !important; } }
+      @media (max-width:560px) { main { width:calc(100% - 28px); padding-top:20px; } .brand .divider, .brand .product { display:none; } }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <img class="brand-mark" src="../../assets/barry-mark.svg" alt="" />
+        <span>Barry</span>
+        <span class="divider" aria-hidden="true"></span>
+        <img class="juxa" src="../../assets/juxa-logo.png" alt="JUXA" />
+        <span class="product">JUXA Search</span>
+      </div>
+      <a class="settings" href="#" id="ajustes">Ajustes</a>
+    </header>
+
+    <main>
+      <form id="search" role="search">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="7" /><path d="m20 20-3.2-3.2" />
+        </svg>
+        <input id="q" type="search" placeholder="Busca en JUXA Search" aria-label="Busca en JUXA Search" autocomplete="off" spellcheck="false" autofocus />
+        <button type="submit">Buscar</button>
+      </form>
+
+      <div class="meta">
+        <span id="resumen">Resultados de JUXA Search</span>
+        <span id="contador"></span>
+      </div>
+      <div id="resultados" aria-live="polite"></div>
+    </main>
+
+    <footer>
+      <span>Barry by JUXA · búsqueda propia</span>
+      <a href="#" id="ajustes-footer">Ajustes</a>
+    </footer>
+
+    <script>
+      const q = new URLSearchParams(location.search).get("q") || "";
+      const input = document.getElementById("q");
+      const form = document.getElementById("search");
+      const resultados = document.getElementById("resultados");
+      const resumen = document.getElementById("resumen");
+      const contador = document.getElementById("contador");
+
+      input.value = q;
+      document.title = q ? `${q} — JUXA Search` : "JUXA Search — Barry";
+
+      function estado(texto, error = false) {
+        resultados.textContent = "";
+        const p = document.createElement("p");
+        p.className = error ? "status error" : "status";
+        p.textContent = texto;
+        resultados.appendChild(p);
+      }
+
+      function mensaje(error) {
+        switch (error) {
+          case "no_key":
+            return "JUXA Search no está conectado en este equipo. Configura BARRY_SEARCH_URL y BARRY_SEARCH_KEY al arrancar Barry.";
+          case "unauthorized":
+            return "La búsqueda requiere autorización. Inicia sesión en JUXA/JXMail.";
+          case "disabled":
+            return "La búsqueda web está deshabilitada en este entorno.";
+          case "no_engine":
+            return "JUXA Search no está configurado en el servidor (falta el motor).";
+          case "quota":
+            return "Se alcanzó el límite de búsquedas de esta cuenta.";
+          case "timeout":
+          case "network":
+            return "No se pudo conectar con JUXA Search. Revisa la red y reintenta.";
+          default:
+            return "La búsqueda falló. Reintenta en un momento.";
+        }
+      }
+
+      function urlSegura(valor) {
+        try {
+          const u = new URL(String(valor));
+          return u.protocol === "http:" || u.protocol === "https:" ? u.href : null;
+        } catch {
+          return null;
+        }
+      }
+
+      function pintar(items) {
+        resultados.textContent = "";
+        if (!items.length) {
+          estado(`Sin resultados en JUXA Search para “${q}”.`);
+          contador.textContent = "";
+          return;
+        }
+        resumen.textContent = `Resultados de JUXA Search para “${q}”`;
+        contador.textContent = `${items.length} ${items.length === 1 ? "resultado" : "resultados"}`;
+        for (const item of items) {
+          const url = urlSegura(item.url);
+          if (!url) continue;
+          const article = document.createElement("article");
+          article.className = "result";
+
+          const site = document.createElement("div");
+          site.className = "site";
+          const dot = document.createElement("span");
+          dot.className = "dot";
+          site.appendChild(dot);
+          site.appendChild(document.createTextNode(item.sitio || new URL(url).hostname));
+
+          const h2 = document.createElement("h2");
+          const enlace = document.createElement("a");
+          enlace.href = url;
+          enlace.textContent = item.titulo || url;
+          h2.appendChild(enlace);
+
+          const p = document.createElement("p");
+          p.textContent = item.extracto || item.resumen || "";
+
+          const dir = document.createElement("span");
+          dir.className = "url";
+          dir.textContent = url;
+
+          const abrir = document.createElement("a");
+          abrir.className = "open";
+          abrir.href = url;
+          abrir.textContent = "Abrir en Barry";
+
+          article.append(site, h2, p, dir, abrir);
+          resultados.appendChild(article);
+        }
+      }
+
+      async function buscar(texto) {
+        const consulta = String(texto || "").trim();
+        if (!consulta) {
+          estado("Escribe una búsqueda.");
+          return;
+        }
+        estado("Buscando en JUXA Search…");
+        resumen.textContent = "Buscando en JUXA Search";
+        contador.textContent = "";
+        if (!window.barryStart?.webSearch) {
+          estado("JUXA Search no está conectado a la app. Reinicia Barry.", true);
+          return;
+        }
+        const respuesta = await window.barryStart.webSearch(consulta);
+        if (!respuesta?.ok) {
+          estado(mensaje(respuesta?.error), true);
+          return;
+        }
+        pintar(respuesta.resultados || []);
+      }
+
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        const texto = input.value.trim();
+        if (!texto) return;
+        location.href = `./search.html?q=${encodeURIComponent(texto)}`;
+      });
+
+      document.getElementById("ajustes")?.addEventListener("click", (event) => {
+        event.preventDefault();
+        window.barryStart?.settings?.();
+      });
+      document.getElementById("ajustes-footer")?.addEventListener("click", (event) => {
+        event.preventDefault();
+        window.barryStart?.settings?.();
+      });
+
+      if (q) void buscar(q);
+      else estado("Escribe una búsqueda para consultar JUXA Search.");
+    </script>
+  </body>
+</html>
