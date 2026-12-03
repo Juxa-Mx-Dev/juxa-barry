@@ -25,6 +25,8 @@ const {
   clipboard,
   safeStorage,
 } = require("electron");
+// Nombre de producto antes de menús/ventanas: nunca "Electron".
+app.setName("Barry by JUXA");
 const QRCode = require("qrcode");
 const { ProfileStore } = require("./profile-store");
 const { cargarPoliticaUrl, evaluarUrl } = require("./url-policy");
