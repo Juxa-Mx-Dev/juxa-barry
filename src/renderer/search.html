@@ -683,8 +683,48 @@
         overviewDislike.setAttribute("aria-pressed", activo ? "true" : "false");
         overviewLike?.setAttribute("aria-pressed", "false");
       });
+      // Identificador estable de sesión para ADS (sin PII); el servidor lo
+      // hashea con HMAC. No se comparte entre perfiles.
+      function idSesionAds() {
+        try {
+          let id = localStorage.getItem("barry-session-id");
+          if (!id) {
+            id = (crypto.randomUUID?.() || `s_${Date.now()}_${Math.random().toString(16).slice(2)}`);
+            localStorage.setItem("barry-session-id", id);
+          }
+          return id;
+        } catch {
+          return undefined;
+        }
+      }
+      function eventoAd(tipo, ad) {
+        if (!ad) return;
+        void window.barryStart?.adEvent?.({
+          type: tipo,
+          adId: ad.adId,
+          campaignId: ad.campaignId,
+          trackingToken: ad.trackingToken,
+          sessionId: idSesionAds(),
+        });
+      }
+      let vistoAd = null;
+      function observarVisto(ad, nodo) {
+        if (!nodo || !("IntersectionObserver" in window)) return;
+        vistoAd = ad;
+        const obs = new IntersectionObserver(
+          (entradas) => {
+            const visible = entradas.some((e) => e.isIntersecting && e.intersectionRatio >= 0.5);
+            if (!visible || vistoAd !== ad) return;
+            obs.disconnect();
+            eventoAd("ad_viewable", ad);
+          },
+          { threshold: [0.5] },
+        );
+        obs.observe(nodo);
+      }
       function ocultarAd() {
         adActual = null;
+        vistoAd = null;
         if (sponsor) sponsor.hidden = true;
       }
       async function cargarAd(consulta, miGeneracion) {
@@ -692,7 +732,11 @@
         if (!window.barryStart?.webAds) return;
         if ((cuenta?.plan || "free") !== "free") return;
         if (!consentimientoAds()) return;
-        const ad = await window.barryStart.webAds({ query: consulta, consent: true });
+        const ad = await window.barryStart.webAds({
+          query: consulta,
+          consent: true,
+          sessionId: idSesionAds(),
+        });
         if (miGeneracion !== generacion || !ad?.ok) return;
         adActual = ad;
         sponsor.hidden = false;
@@ -701,18 +745,9 @@
         document.getElementById("sponsor-desc").textContent = ad.creative.description;
         const enlace = document.getElementById("sponsor-link");
         enlace.href = ad.creative.url;
-        enlace.onclick = () => {
-          void window.barryStart.adEvent({
-            type: "ad_click",
-            adId: ad.adId,
-            campaignId: ad.campaignId,
-          });
-        };
-        void window.barryStart.adEvent({
-          type: "ad_impression",
-          adId: ad.adId,
-          campaignId: ad.campaignId,
-        });
+        enlace.onclick = () => eventoAd("ad_click", ad);
+        eventoAd("ad_impression", ad);
+        observarVisto(ad, sponsor);
       }
       adsConsent?.addEventListener("click", () => {
         const nuevo = !consentimientoAds();

@@ -2084,7 +2084,10 @@ ipcMain.handle("start:web-ads", async (_e, payload) => {
 
 ipcMain.handle("start:web-ad-event", async (_e, payload) => {
   const evento = payload && typeof payload === "object" ? payload : {};
-  if (!evento.adId || !evento.campaignId || !evento.type) return false;
+  const TIPOS = new Set(["ad_impression", "ad_click", "ad_viewable"]);
+  if (!evento.adId || !evento.campaignId || !TIPOS.has(String(evento.type))) {
+    return { ok: false, error: "invalid" };
+  }
   try {
     const respuesta = await fetch(`${BARRY_ADS_URL}/api/v1/ads/events`, {
       method: "POST",
@@ -2094,13 +2097,21 @@ ipcMain.handle("start:web-ad-event", async (_e, payload) => {
         type: String(evento.type),
         adId: String(evento.adId),
         campaignId: String(evento.campaignId),
+        surface: "barry",
         sessionId: evento.sessionId ? String(evento.sessionId) : undefined,
+        trackingToken: evento.trackingToken ? String(evento.trackingToken) : undefined,
         consent: { ads: true },
       }),
     });
-    return respuesta.ok;
+    if (!respuesta.ok) return { ok: false, http: respuesta.status };
+    const data = await respuesta.json().catch(() => ({}));
+    return {
+      ok: true,
+      billingStatus: data.billingStatus ?? null,
+      chargedMicros: Number(data.chargedMicros ?? 0),
+    };
   } catch {
-    return false;
+    return { ok: false, error: "network" };
   }
 });
 
