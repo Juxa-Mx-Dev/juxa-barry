@@ -14,6 +14,7 @@ if (esPaginaLocal) {
     search: (texto) => ipcRenderer.invoke("start:search", texto),
     open: (url) => ipcRenderer.invoke("start:open", url),
     settings: () => ipcRenderer.invoke("start:settings"),
+    recent: () => ipcRenderer.invoke("start:recent"),
     webSearch: (query) => ipcRenderer.invoke("start:web-search", query),
     webOverview: (payload) => ipcRenderer.invoke("start:web-overview", payload),
     webAI: (payload) => ipcRenderer.invoke("start:web-ai", payload),

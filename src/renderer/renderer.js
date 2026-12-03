@@ -904,8 +904,21 @@ function pintarSettings(data) {
     if (!r?.ok) notaPw.textContent = "No se pudo guardar (cifrado o datos incompletos).";
     void cargarPasswordsLive();
   });
+  const generarPw = document.createElement("button");
+  generarPw.type = "button";
+  generarPw.className = "barry-secondary";
+  generarPw.textContent = "Generar contraseña";
+  generarPw.addEventListener("click", async () => {
+    const r = await api.passwords?.generate?.({ longitud: 20 });
+    if (!r?.ok || !r.password) {
+      notaPw.textContent = "No se pudo generar la contraseña.";
+      return;
+    }
+    try { await navigator.clipboard.writeText(r.password); } catch { /* sin portapapeles */ }
+    notaPw.textContent = `Contraseña copiada (${r.fuerza?.nivel || "fuerte"}, ${r.fuerza?.bits || "?"} bits). Pégala al añadir la entrada.`;
+  });
   void cargarPasswordsLive();
-  passwords.append(notaPw, listaPw, agregarPw);
+  passwords.append(notaPw, listaPw, agregarPw, generarPw);
 
   const idioma = tarjetaSettings("Idioma");
   const selectIdioma = document.createElement("select");

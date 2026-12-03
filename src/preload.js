@@ -61,6 +61,7 @@ contextBridge.exposeInMainWorld("barry", {
     list: () => ipcRenderer.invoke("passwords:list"),
     save: (input) => ipcRenderer.invoke("passwords:save", input),
     remove: (id) => ipcRenderer.invoke("passwords:remove", id),
+    generate: (opciones) => ipcRenderer.invoke("password:generate", opciones),
   },
   profiles: {
     list: () => ipcRenderer.invoke("profile:list"),

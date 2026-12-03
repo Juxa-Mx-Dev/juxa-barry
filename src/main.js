@@ -33,6 +33,7 @@ const { cargarPoliticaUrl, evaluarUrl } = require("./url-policy");
 const { PasswordStore } = require("./password-store");
 const { destinoDeepLink } = require("./deep-link");
 const { SafeBrowsing } = require("./safe-browsing");
+const { generarPassword, generarPassphrase, fuerza } = require("./password-generator");
 let safeBrowsing = null;
 let profileStore = null;
 let politicaUrlCache = null;
@@ -401,7 +402,8 @@ function enviarTabs() {
     activeId,
     tabs: [...tabs.values()].map((t) => ({
       id: t.id,
-      url: t.url,
+      // La página local (nueva pestaña/error/búsqueda) no muestra la ruta file://.
+      url: String(t.url || "").startsWith("file:") ? "" : t.url,
       title: t.title,
       grupo: t.grupo || null,
       privada: Boolean(t.privada),
@@ -593,6 +595,24 @@ function redactarPII(texto) {
     .replace(/\b[A-Z]{4}\d{6}[A-Z0-9]{0,3}\b/gi, "[RFC]")
     .replace(/\b\d{3}[- ]?\d{2}[- ]?\d{4}\b/g, "[SSN]");
 }
+
+ipcMain.handle("password:generate", (_e, opciones = {}) => {
+  try {
+    const password = opciones?.passphrase
+      ? generarPassphrase({ palabras: opciones.palabras, separador: opciones.separador })
+      : generarPassword({
+          longitud: opciones?.longitud,
+          mayusculas: opciones?.mayusculas !== false,
+          minusculas: opciones?.minusculas !== false,
+          numeros: opciones?.numeros !== false,
+          simbolos: opciones?.simbolos !== false,
+          evitarAmbiguos: opciones?.evitarAmbiguos !== false,
+        });
+    return { ok: true, password, fuerza: fuerza(password) };
+  } catch (error) {
+    return { ok: false, error: String(error?.message || "error") };
+  }
+});
 
 ipcMain.handle("safe:permitir", (_e, host) => {
   const limpio = String(host || "").trim();
@@ -2446,6 +2466,16 @@ ipcMain.handle("pairing:copy", () => {
 });
 
 ipcMain.handle("history:list", () => (historyStore ? historyStore.list({ limit: 200 }) : []));
+
+// Nueva pestaña: recientes reales del perfil (sin salir del proceso).
+ipcMain.handle("start:recent", (_e, limite = 6) => {
+  if (!historyStore) return [];
+  const tope = Number.isFinite(Number(limite)) ? Math.min(12, Math.max(1, Math.floor(Number(limite)))) : 6;
+  return historyStore
+    .list({ limit: tope })
+    .filter((item) => /^https?:\/\//i.test(item.url))
+    .map((item) => ({ url: item.url, title: item.title || item.url, visitado: item.visitedAt || item.updatedAt || null }));
+});
 ipcMain.handle("bookmarks:list", () => (bookmarksStore ? bookmarksStore.list() : []));
 ipcMain.handle("bookmarks:has", (_e, url) => (bookmarksStore ? bookmarksStore.has(String(url || "")) : false));
 ipcMain.handle("bookmarks:toggle", (_e, input) => {

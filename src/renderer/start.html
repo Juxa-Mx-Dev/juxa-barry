@@ -230,6 +230,8 @@
       .link span { display: block; color: var(--muted); font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
       .recent { margin-top: 24px; color: var(--muted); font-size: 10.5px; text-align: center; line-height: 1.5; }
+      .recent a { color: var(--muted); text-decoration: none; border-bottom: 1px dotted var(--line-strong); }
+      .recent a:hover { color: var(--ink); border-color: var(--ink); }
       footer {
         position: relative;
         display: flex; align-items: center; justify-content: space-between; gap: 12px;
@@ -261,7 +263,7 @@
 
     <main>
       <div class="brand">
-        <img class="mark" src="../../assets/barry-mark.svg" alt="" width="64" height="64" />
+        <img class="mark" src="../../assets/identity/barry-icon.svg" alt="" width="64" height="64" />
         <div class="brand-word">Barry</div>
         <div class="brand-sub">
           <span>by</span>
@@ -387,14 +389,32 @@
         });
       });
 
-      function pintarRecientes() {
+      async function pintarRecientes() {
         const contenedor = document.querySelector(".recent");
-        if (!contenedor) return;
-        const recientes = (window.barryStart?.recent?.() ? [] : []);
-        if (!recientes.length) return;
-        contenedor.textContent = "Recientes: " + recientes.slice(0, 3).join(" · ");
+        if (!contenedor || !window.barryStart?.recent) return;
+        const recientes = (await window.barryStart.recent().catch(() => [])) || [];
+        if (!recientes.length) {
+          contenedor.textContent = "";
+          return;
+        }
+        contenedor.textContent = "";
+        const etiqueta = document.createElement("span");
+        etiqueta.textContent = "Recientes: ";
+        contenedor.appendChild(etiqueta);
+        for (const [i, r] of recientes.slice(0, 4).entries()) {
+          if (i > 0) contenedor.appendChild(document.createTextNode(" · "));
+          const enlace = document.createElement("a");
+          enlace.href = r.url;
+          enlace.textContent = r.title || r.url;
+          enlace.title = r.url;
+          enlace.addEventListener("click", (event) => {
+            event.preventDefault();
+            window.barryStart.open(r.url);
+          });
+          contenedor.appendChild(enlace);
+        }
       }
-      pintarRecientes();
+      void pintarRecientes();
 
       document.getElementById("ajustes")?.addEventListener("click", (event) => {
         event.preventDefault();
