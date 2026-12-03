@@ -62,6 +62,8 @@ const OVERVIEW_TTL_MS = 5 * 60_000;
 const OVERVIEW_TIMEOUT_MS = 45_000;
 // Alias opaco JX-1: el id real del motor nunca se muestra en la UI.
 const OVERVIEW_MODEL = process.env.BARRY_OVERVIEW_MODEL || "deepseek-flash";
+const fs = require("node:fs");
+const SESION_PATH = () => path.join(app.getPath("userData"), "session-restore.json");
 const JXMAIL_URL = "https://jxmail-web-staging-an44q7h2fq-uc.a.run.app";
 const JXMAIL_ME = `${JXMAIL_URL}/api/me`;
 const HARNESS_URL = "https://juxa-harness-staging-571188952452.us-central1.run.app";
@@ -157,6 +159,22 @@ const GRUPOS_TAB = {
   rojo: "#ff3b30", morado: "#af52de", gris: "#8e8e93",
 };
 
+function guardarSesion() {
+  try {
+    const urls = [...tabs.values()]
+      .filter((t) => !t.privada && /^https?:|^file:/i.test(t.url))
+      .map((t) => t.url);
+    fs.writeFileSync(SESION_PATH(), JSON.stringify({ urls, activeIndex: [...tabs.keys()].indexOf(activeId) }, null, 2));
+  } catch { /* best effort */ }
+}
+
+function leerSesion() {
+  try {
+    const data = JSON.parse(fs.readFileSync(SESION_PATH(), "utf8"));
+    return Array.isArray(data?.urls) ? data : null;
+  } catch { return null; }
+}
+
 function enviarTabs() {
   if (!shellView || shellView.webContents.isDestroyed()) return;
   shellView.webContents.send("tabs:update", {
@@ -169,6 +187,7 @@ function enviarTabs() {
       privada: Boolean(t.privada),
     })),
   });
+  guardarSesion();
 }
 
 ipcMain.handle("tabs:group", (_e, grupo) => {
@@ -757,7 +776,16 @@ function crearVentana() {
   searchTemplate = SEARCH_ENGINES[searchEngine];
   registrarDescargas();
   construirMenu();
-  const inicial = crearTab(START_URL);
+  const sesion = leerSesion();
+  const inicial = sesion?.urls?.length
+    ? crearTab(sesion.urls[0])
+    : crearTab(START_URL);
+  if (sesion?.urls?.length) {
+    for (const url of sesion.urls.slice(1)) crearTab(url);
+    const idx = Number.isInteger(sesion.activeIndex) ? sesion.activeIndex : 0;
+    const ids = [...tabs.keys()];
+    if (ids[idx]) activarTab(ids[idx]);
+  }
   activarTab(inicial.id);
   actualizarBounds();
 }
