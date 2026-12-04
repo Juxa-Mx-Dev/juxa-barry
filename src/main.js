@@ -817,6 +817,37 @@ ipcMain.handle("passwords:bloquear", () => {
   bloquearBovedaAhora();
   return { ok: true };
 });
+
+// Autoguardado de contraseña: HITL antes de persistir (nunca en silencio).
+ipcMain.on("tab:password-candidate", async (_evento, dato) => {
+  if (!passwordStore || !dato) return;
+  const origen = String(dato.origin || "");
+  const usuario = String(dato.username || "").trim();
+  const clave = String(dato.password || "");
+  if (!/^https?:\/\//i.test(origen) || !usuario || !clave) return;
+  let host = origen;
+  try { host = new URL(origen).host; } catch { return; }
+  try {
+    const { dialog } = require("electron");
+    const existentes = typeof passwordStore.list === "function" ? passwordStore.list() : [];
+    const ya = existentes.find((p) => p.origin === origen && p.username === usuario);
+    const { response } = await dialog.showMessageBox(win ?? undefined, {
+      type: "question",
+      buttons: ya ? ["Actualizar", "Ahora no"] : ["Guardar", "Ahora no"],
+      defaultId: 0,
+      cancelId: 1,
+      noLink: true,
+      message: ya ? `¿Actualizar la contraseña de ${host}?` : `¿Guardar la contraseña de ${host}?`,
+      detail: usuario,
+    });
+    if (response !== 0) return;
+    tocarBoveda();
+    passwordStore.save({ origin: origen, username: usuario, password: clave });
+  } catch {
+    /* si la bóveda no está disponible, no se guarda nada */
+  }
+});
+
 ipcMain.handle("passwords:touch", () => {
   const ok = passwordStore?.touch?.() === true;
   if (ok) programarBloqueoBoveda();
