@@ -106,6 +106,7 @@ const {
 } = require("./search-overview");
 const { BookmarksStore } = require("./bookmarks-store");
 const { NotesStore } = require("./notes-store");
+const { NamedSessionsStore } = require("./named-sessions-store");
 const { UpdateManager, feedDesdeEnv } = require("./update-manager");
 const { LocalFilesStore } = require("./local-files");
 const { SchedulerStore } = require("./scheduler");
@@ -179,6 +180,7 @@ let historyStore = null;
 let settingsStore = null;
 let bookmarksStore = null;
 let notesStore = null;
+let namedSessionsStore = null;
 let localFilesStore = null;
 let schedulerStore = null;
 let schedulerTimer = null;
@@ -2077,6 +2079,7 @@ function crearVentana() {
   settingsStore = new SettingsStore(path.join(app.getPath("userData"), `settings-${perfilActivo}.json`));
   bookmarksStore = new BookmarksStore(path.join(app.getPath("userData"), `bookmarks-${perfilActivo}.json`));
   notesStore = new NotesStore(path.join(app.getPath("userData"), `notes-${perfilActivo}.json`));
+  namedSessionsStore = new NamedSessionsStore(path.join(app.getPath("userData"), `named-sessions-${perfilActivo}.json`));
   cwvStore = new CWVStore(path.join(app.getPath("userData"), `cwv-${perfilActivo}.json`));
   const motorGuardado = settingsStore.get("searchEngine", "barry");
   searchEngine = Object.prototype.hasOwnProperty.call(SEARCH_ENGINES, motorGuardado)
@@ -2949,6 +2952,22 @@ ipcMain.handle("notes:remove", (_e, id) => {
   enviarPanel();
   return ok;
 });
+ipcMain.handle("sessions:list", () => (namedSessionsStore ? namedSessionsStore.list() : []));
+ipcMain.handle("sessions:save", (_e, nombre) => {
+  if (!namedSessionsStore) return null;
+  const lista = [...tabs.values()].map((t) => ({
+    id: t.id, url: t.url, privada: t.privada, pinned: t.pinned, grupo: t.grupo, muted: t.muted,
+  }));
+  const activeId = tabActiva()?.id || null;
+  return namedSessionsStore.guardarSesion(nombre, lista, activeId);
+});
+ipcMain.handle("sessions:load", (_e, nombre) => {
+  const s = namedSessionsStore?.cargarSesion(nombre);
+  if (!s) return false;
+  for (const t of s.tabs) void abrirEnTab(t.url);
+  return true;
+});
+ipcMain.handle("sessions:remove", (_e, nombre) => (namedSessionsStore ? namedSessionsStore.eliminar(String(nombre || "")) : false));
 ipcMain.handle("bookmarks:has", (_e, url) => (bookmarksStore ? bookmarksStore.has(String(url || "")) : false));
 ipcMain.handle("bookmarks:toggle", (_e, input) => {
   if (!bookmarksStore) return { active: false, changed: false };
