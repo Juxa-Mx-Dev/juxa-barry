@@ -752,6 +752,22 @@ ipcMain.handle("page:save", async () => {
   return true;
 });
 
+async function capturarPagina() {
+  const t = tabActiva();
+  if (!t) return false;
+  const imagen = await t.view.webContents.capturePage();
+  const nombre = (t.title || "barry-captura").replace(/[^a-z0-9-_ ]/gi, "").trim().slice(0, 60) || "barry-captura";
+  const { canceled, filePath } = await dialog.showSaveDialog(win, {
+    title: "Guardar captura de pantalla",
+    defaultPath: path.join(app.getPath("downloads"), `${nombre}.png`),
+    filters: [{ name: "PNG", extensions: ["png"] }],
+  });
+  if (canceled || !filePath) return false;
+  await fs.promises.writeFile(filePath, imagen.toPNG());
+  return true;
+}
+ipcMain.handle("capture:page", () => capturarPagina());
+
 // El contexto de página viaja al BFF/IA: se redactan identificadores directos
 // antes de salir del proceso main. No sustituye a la redacción server-side.
 function redactarPII(texto) {
@@ -1769,6 +1785,7 @@ function abrirMenuBarry() {
     { label: "Buscar en página", accelerator: "CmdOrCtrl+F", click: () => shellView?.webContents.send("find:open") },
     { label: "Guardar página…", accelerator: "CmdOrCtrl+S", click: () => { const t = tabActiva(); if (t) void t.view.webContents.savePage(path.join(app.getPath("downloads"), `${(t.title||"pagina").replace(/[^a-z0-9-_ ]/gi,"").slice(0,60)||"pagina"}.html`), "HTMLComplete"); } },
     { label: "Imprimir…", accelerator: "CmdOrCtrl+P", click: () => tabActiva()?.view.webContents.print({}) },
+    { label: "Capturar página…", accelerator: "CmdOrCtrl+Shift+S", click: () => void capturarPagina() },
     { type: "separator" },
     { label: "Acercar", accelerator: "CmdOrCtrl+Plus", click: () => ajustarZoom(0.5) },
     { label: "Alejar", accelerator: "CmdOrCtrl+-", click: () => ajustarZoom(-0.5) },
