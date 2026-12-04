@@ -123,7 +123,7 @@ const SEARCH_PAGE_URL = pathToFileURL(path.join(__dirname, "renderer", "search.h
 const BLOCKED_URL = pathToFileURL(path.join(__dirname, "renderer", "blocked.html")).href;
 // BARRY Search es propia: el navegador no busca en Google/Bing/DuckDuckGo.
 // El BFF del harness exige la sesión del panel o esta llave S2S para Native.
-const BARRY_SEARCH_URL = (process.env.BARRY_SEARCH_URL || "https://juxa-harness-staging-an44q7h2fq-uc.a.run.app").replace(/\/+$/, "");
+const BARRY_SEARCH_URL = (process.env.BARRY_SEARCH_URL || "https://barry.juxa.io").replace(/\/+$/, "");
 const BARRY_SEARCH_KEY = process.env.BARRY_SEARCH_KEY || "";
 // Fallback directo al motor (JUXA Search) para desarrollo sin el BFF:
 // la llave vive solo en el proceso main, nunca en el renderer.
@@ -2082,7 +2082,7 @@ async function buscarWeb(q, count = 10, vertical = "web") {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 15000);
     try {
-      const respuesta = await fetch(`${BARRY_SEARCH_URL}/api/v1/web/native/search`, {
+      const respuesta = await fetch(`${BARRY_SEARCH_URL}/api/v1/search`, {
         method: "POST",
         headers: {
           "content-type": "application/json",
@@ -2173,7 +2173,7 @@ async function iaDesdeBff(q, historial, pageContext) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 65_000);
   try {
-    const respuesta = await fetch(`${BARRY_SEARCH_URL}/api/v1/web/native/ai`, {
+    const respuesta = await fetch(`${BARRY_SEARCH_URL}/api/v1/ai`, {
       method: "POST",
       headers: {
         "content-type": "application/json",
@@ -2339,7 +2339,7 @@ async function overviewDesdeBff(q, fuentes) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), OVERVIEW_TIMEOUT_MS);
   try {
-    const respuesta = await fetch(`${BARRY_SEARCH_URL}/api/v1/web/native/overview`, {
+    const respuesta = await fetch(`${BARRY_SEARCH_URL}/api/v1/overview`, {
       method: "POST",
       headers: {
         "content-type": "application/json",
