@@ -4,7 +4,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { PasswordVault } = require("./password-vault");
+const { PasswordVault, generarContrasena, fortalezaContrasena } = require("./password-vault");
 const { PasswordStore } = require("./password-store");
 const { importarCSV } = require("./csv-vault");
 
@@ -229,4 +229,25 @@ test("estado, bloqueo manual y borrado de entradas", () => {
   assert.equal(vault.list().length, 0);
   assert.equal(vault.bloquear(), true);
   assert.equal(vault.estado().bloqueada, true);
+});
+
+test("genera contraseñas fuertes (longitud, clases, unicidad y sin ambiguos)", () => {
+  const p = generarContrasena({ longitud: 20 });
+  assert.equal(p.length, 20);
+  assert.match(p, /[a-z]/);
+  assert.match(p, /[A-Z]/);
+  assert.match(p, /[0-9]/);
+  assert.match(p, /[^a-zA-Z0-9]/);
+  assert.ok(!/[0O1lI]/.test(p), "sin caracteres ambiguos 0/O/1/l/I");
+  assert.notEqual(p, generarContrasena({ longitud: 20 }));
+  assert.equal(generarContrasena({ longitud: 100 }).length, 64);
+  assert.equal(generarContrasena({ longitud: 4 }).length, 8);
+  assert.ok(!/[^a-zA-Z0-9]/.test(generarContrasena({ simbolos: false })));
+});
+
+test("fortaleza estima la entropía", () => {
+  assert.equal(fortalezaContrasena("abc"), "débil");
+  assert.equal(fortalezaContrasena("Abcd1234!"), "media");
+  assert.equal(fortalezaContrasena(generarContrasena({ longitud: 16 })), "fuerte");
+  assert.equal(fortalezaContrasena(generarContrasena({ longitud: 20 })), "muy fuerte");
 });
