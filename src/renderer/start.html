@@ -4,6 +4,9 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Nueva pestaña — Barry</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="../../assets/identity/barry-favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="../../assets/identity/barry-favicon-16.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="../../assets/identity/barry-icon-180.png" />
     <script>
       (() => {
         try {
@@ -102,7 +105,7 @@
         mask-image: linear-gradient(to bottom, #000 0%, transparent 62%);
         pointer-events: none;
       }
-      main { position: relative; width: min(680px, calc(100% - 48px)); margin: auto; padding: 46px 0 28px; }
+      main { position: relative; width: min(680px, calc(100% - 48px)); margin: 0 auto; padding: 18px 0 20px; }
 
       .signin {
         position: fixed; top: 16px; right: 18px; z-index: 2;
@@ -120,23 +123,17 @@
         font-size: 9px; font-weight: 800;
       }
 
-      .brand { display: flex; flex-direction: column; align-items: center; gap: 9px; margin-bottom: 18px; }
-      .brand .mark {
-        width: 64px; height: 64px; display: block; border-radius: 18px;
-        box-shadow: 0 18px 40px -24px rgba(0, 0, 0, 0.6), 0 0 0 1px color-mix(in srgb, var(--line-strong) 45%, transparent);
-      }
-      .brand-word { font-size: 30px; line-height: 1; font-weight: 730; letter-spacing: -0.045em; }
-      .brand-sub { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 10px; }
-      .juxa { height: 12px; width: auto; opacity: 0.9; display: block; }
-      .juxa-dark { display: none; }
+      .brand { display: flex; justify-content: center; margin-bottom: 20px; }
+      .brand-lockup { display: block; width: 300px; max-width: 72vw; height: auto; }
+      .brand-lockup.juxa-dark { display: none; }
       @media (prefers-color-scheme: dark) {
-        :root:not([data-theme="light"]) .juxa-light { display: none; }
-        :root:not([data-theme="light"]) .juxa-dark { display: block; }
+        :root:not([data-theme="light"]) .brand-lockup.juxa-light { display: none; }
+        :root:not([data-theme="light"]) .brand-lockup.juxa-dark { display: block; }
       }
-      :root[data-theme="dark"] .juxa-light { display: none; }
-      :root[data-theme="dark"] .juxa-dark { display: block; }
-      :root[data-theme="light"] .juxa-light { display: block; }
-      :root[data-theme="light"] .juxa-dark { display: none; }
+      :root[data-theme="dark"] .brand-lockup.juxa-light { display: none; }
+      :root[data-theme="dark"] .brand-lockup.juxa-dark { display: block; }
+      :root[data-theme="light"] .brand-lockup.juxa-light { display: block; }
+      :root[data-theme="light"] .brand-lockup.juxa-dark { display: none; }
 
       h1 {
         text-align: center; font-size: clamp(28px, 3.4vw, 38px); line-height: 1.04;
@@ -227,6 +224,8 @@
       .link span { display: block; color: var(--muted); font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
       .recent { margin-top: 24px; color: var(--muted); font-size: 10.5px; text-align: center; line-height: 1.5; }
+      .recent a { color: var(--muted); text-decoration: none; border-bottom: 1px dotted var(--line-strong); }
+      .recent a:hover { color: var(--ink); border-color: var(--ink); }
       footer {
         position: relative;
         display: flex; align-items: center; justify-content: space-between; gap: 12px;
@@ -243,41 +242,46 @@
       @media (max-width: 560px) {
         main { width: calc(100% - 32px); padding-top: 34px; }
         .links { grid-template-columns: 1fr; }
-        .brand .mark { width: 56px; height: 56px; border-radius: 16px; }
-        .brand-word { font-size: 26px; }
+        .brand-lockup { width: 240px; }
         .signin span:last-child { display: none; }
       }
-    </style>
+          .sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+</style>
   </head>
   <body>
-    <a class="signin" href="https://jxmail-web-staging-an44q7h2fq-uc.a.run.app" data-open aria-label="Iniciar sesión en JXMail">
-      <span class="avatar" aria-hidden="true">JX</span><span>Iniciar sesión</span>
-    </a>
+    <header class="start-top">
+      <a class="signin" href="https://jxmail-web-staging-an44q7h2fq-uc.a.run.app" data-open id="signin">
+        <span class="avatar" id="signin-avatar" aria-hidden="true">JX</span><span id="signin-label">Iniciar sesión</span>
+      </a>
+    </header>
 
     <main>
       <div class="brand">
-        <img class="mark" src="../../assets/barry-mark.svg" alt="" width="64" height="64" />
-        <div class="brand-word">Barry</div>
-        <div class="brand-sub">
-          <span>by</span>
-          <img class="juxa juxa-light" src="../../assets/juxa-logo.png" alt="JUXA" />
-          <img class="juxa juxa-dark" src="../../assets/juxa-logo-white.png" alt="JUXA" />
-        </div>
+        <img class="brand-lockup juxa-light" src="../../assets/barry-logo.svg" alt="Barry by JUXA" width="300" height="53" />
+        <img class="brand-lockup juxa-dark" src="../../assets/barry-logo-dark.svg" alt="Barry by JUXA" width="300" height="53" />
       </div>
 
       <h1>Nueva pestaña</h1>
-      <p class="tagline">Busca en la web o escribe una dirección.</p>
+      <p class="tagline">Busca sin que te rastreen. Pregunta con fuentes. Sigue en tu navegador.</p>
 
       <form id="search" role="search">
         <svg class="glyph" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
           <circle cx="11" cy="11" r="7" /><path d="m20 20-3.2-3.2" />
         </svg>
         <input id="q" type="text" placeholder="Busca o escribe una dirección" aria-label="Busca o escribe una dirección" autocomplete="off" spellcheck="false" autofocus />
-        <button type="submit" aria-label="Buscar">→</button>
+        <button type="submit"><span class="sr-only">Buscar</span><span aria-hidden="true">→</span></button>
       </form>
 
       <div class="after">
         <span class="hint"><kbd>Enter</kbd> buscar · <kbd>⌘L</kbd> enfocar</span>
+      </div>
+
+      <div class="chips" aria-label="Búsquedas rápidas">
+        <button class="chip" type="button" data-q="youtube">YouTube</button>
+        <button class="chip" type="button" data-q="whatsapp web">WhatsApp Web</button>
+        <button class="chip" type="button" data-q="gmail">Gmail</button>
+        <button class="chip" type="button" data-q="clima hoy">Clima</button>
+        <button class="chip" type="button" data-q="tipo de cambio">Tipo de cambio</button>
       </div>
 
       <div class="links">
@@ -287,8 +291,11 @@
         <a class="link" href="https://juxa.io" data-open>
           <span class="dot">JX</span><span class="txt"><strong>JUXA</strong><span>La suite</span></span>
         </a>
-        <a class="link" href="https://juxa-harness-staging-571188952452.us-central1.run.app" data-open>
-          <span class="dot">H</span><span class="txt"><strong>Harness</strong><span>Espacio de trabajo</span></span>
+        <a class="link" href="https://docs.juxa.io" data-open>
+          <span class="dot">D</span><span class="txt"><strong>Docs</strong><span>Guías y ayuda</span></span>
+        </a>
+        <a class="link" href="https://barry.juxa.io/search/?ia=1" data-open>
+          <span class="dot">J</span><span class="txt"><strong>Juxy</strong><span>Asistente IA</span></span>
         </a>
       </div>
 
@@ -320,7 +327,7 @@
           window.barryStart.search(texto);
           return;
         }
-        location.href = `https://barry.juxa.io/search?q=${encodeURIComponent(texto)}`;
+        location.href = `https://barry.juxa.io/search/?q=${encodeURIComponent(texto)}`;
       });
 
       document.querySelectorAll("[data-q]").forEach((chip) => {
@@ -331,6 +338,39 @@
         });
       });
 
+      function pintarCuentaStart(cuenta) {
+        const signin = document.getElementById("signin");
+        const avatar = document.getElementById("signin-avatar");
+        const label = document.getElementById("signin-label");
+        if (!signin || !avatar || !label) return;
+        if (cuenta?.email) {
+          const inicial = (cuenta.nombre || cuenta.email).trim().charAt(0).toUpperCase() || "J";
+          avatar.textContent = inicial;
+          label.textContent = cuenta.plan
+            ? `${cuenta.email} · ${cuenta.plan}`
+            : cuenta.email;
+          signin.title = "Cuenta JXMail";
+          signin.setAttribute("title", `Cuenta JXMail ${cuenta.email}`);
+        } else {
+          avatar.textContent = "JX";
+          label.textContent = "Iniciar sesión";
+          signin.title = "Iniciar sesión en JXMail";
+          signin.removeAttribute("title");
+        }
+      }
+      if (window.barryStart?.theme) {
+        void window.barryStart.theme().then((t) => {
+          document.documentElement.dataset.theme = t?.dark ? "dark" : "light";
+        }).catch(() => {});
+        window.barryStart.onTheme?.((t) => {
+          document.documentElement.dataset.theme = t?.dark ? "dark" : "light";
+        });
+      }
+      if (window.barryStart?.cuenta) {
+        void window.barryStart.cuenta().then(pintarCuentaStart).catch(() => {});
+        window.barryStart.onCuenta?.(pintarCuentaStart);
+      }
+
       document.querySelectorAll("[data-open]").forEach((link) => {
         link.addEventListener("click", (event) => {
           const href = link.getAttribute("href");
@@ -340,6 +380,33 @@
           }
         });
       });
+
+      async function pintarRecientes() {
+        const contenedor = document.querySelector(".recent");
+        if (!contenedor || !window.barryStart?.recent) return;
+        const recientes = (await window.barryStart.recent().catch(() => [])) || [];
+        if (!recientes.length) {
+          contenedor.textContent = "";
+          return;
+        }
+        contenedor.textContent = "";
+        const etiqueta = document.createElement("span");
+        etiqueta.textContent = "Recientes: ";
+        contenedor.appendChild(etiqueta);
+        for (const [i, r] of recientes.slice(0, 4).entries()) {
+          if (i > 0) contenedor.appendChild(document.createTextNode(" · "));
+          const enlace = document.createElement("a");
+          enlace.href = r.url;
+          enlace.textContent = r.title || r.url;
+          enlace.title = r.url;
+          enlace.addEventListener("click", (event) => {
+            event.preventDefault();
+            window.barryStart.open(r.url);
+          });
+          contenedor.appendChild(enlace);
+        }
+      }
+      void pintarRecientes();
 
       document.getElementById("ajustes")?.addEventListener("click", (event) => {
         event.preventDefault();

@@ -16,38 +16,150 @@ const {
   session,
   shell,
   Menu,
+  Tray,
+  Notification,
+  globalShortcut,
   dialog,
+  nativeImage,
+  nativeTheme,
+  clipboard,
+  safeStorage,
 } = require("electron");
+// Nombre de producto antes de menús/ventanas: nunca "Electron".
+app.setName("Barry by JUXA");
+const QRCode = require("qrcode");
+const { ProfileStore } = require("./profile-store");
+const { cargarPoliticaUrl, evaluarUrl } = require("./url-policy");
+const { PasswordVault, LOCK_MS_DEFECTO } = require("./password-vault");
+const { importarCSV } = require("./csv-vault");
+const { consultarHIBP } = require("./hibp");
+const { destinoDeepLink } = require("./deep-link");
+const { SafeBrowsing } = require("./safe-browsing");
+const { generarPassword, generarPassphrase, fuerza } = require("./password-generator");
+let safeBrowsing = null;
+let profileStore = null;
+let politicaUrlCache = null;
+function politicaUrlActiva() {
+  if (politicaUrlCache) return politicaUrlCache;
+  politicaUrlCache = cargarPoliticaUrl(process.env, () => {
+    try {
+      return JSON.parse(fs.readFileSync(path.join(app.getPath("userData"), "barry-policy.json"), "utf8"));
+    } catch {
+      return null;
+    }
+  });
+  return politicaUrlCache;
+}
+let passwordStore = null;
+let bloqueoBovedaTimer = null;
+
+function avisarBovedaBloqueada() {
+  if (!shellView || shellView.webContents.isDestroyed()) return;
+  shellView.webContents.send("passwords:locked");
+}
+
+function bloquearBovedaAhora() {
+  if (bloqueoBovedaTimer) {
+    clearTimeout(bloqueoBovedaTimer);
+    bloqueoBovedaTimer = null;
+  }
+  const estabaDesbloqueada = passwordStore?.estaDesbloqueada?.() === true;
+  passwordStore?.bloquear?.();
+  if (estabaDesbloqueada) avisarBovedaBloqueada();
+}
+
+function programarBloqueoBoveda() {
+  if (bloqueoBovedaTimer) {
+    clearTimeout(bloqueoBovedaTimer);
+    bloqueoBovedaTimer = null;
+  }
+  if (!passwordStore?.estaDesbloqueada?.()) return;
+  const restante = passwordStore.msHastaBloqueo();
+  if (restante <= 0) {
+    bloquearBovedaAhora();
+    return;
+  }
+  bloqueoBovedaTimer = setTimeout(() => {
+    bloqueoBovedaTimer = null;
+    if (!passwordStore?.estaDesbloqueada?.()) return;
+    if (passwordStore.msHastaBloqueo() <= 0) bloquearBovedaAhora();
+    else programarBloqueoBoveda();
+  }, restante + 50);
+  bloqueoBovedaTimer.unref?.();
+}
+
+function tocarBoveda() {
+  if (passwordStore?.touch?.() === true) programarBloqueoBoveda();
+}
+
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { HistoryStore } = require("./history-store");
 const { SettingsStore } = require("./settings-store");
 const { rankearResultados } = require("./search-ranking");
+const {
+  fuentesParaOverview,
+  construirMensajesOverview,
+  limpiarOverview,
+  citasUsadas,
+  esPendiente,
+} = require("./search-overview");
 const { BookmarksStore } = require("./bookmarks-store");
+const { UpdateManager, feedDesdeEnv } = require("./update-manager");
+const { LocalFilesStore } = require("./local-files");
+const { SchedulerStore } = require("./scheduler");
+const { DevicePairingStore } = require("./device-pairing");
+const { ExtensionStore } = require("./extensions/store");
+const { ExtensionInstaller, ExtensionError } = require("./extensions/installer");
+const { seleccionarParaUrl } = require("./extensions/runtime");
+const { describirPermiso } = require("./extensions/permisos");
+const { indiceTab } = require("./tab-shortcuts");
+const { serializar: serializarSesion, normalizar: normalizarSesion } = require("./tab-session");
+const { evaluarSubrecurso: evaluarSubrecursoAd } = require("./adblock");
+const { extraerArticulo: extraerArticuloLector } = require("./reader-mode");
+const { CWVStore, parsearMuestra: parsearMuestraCwv, origenDeUrl: origenCwv, MEDICION_SRC: MEDICION_CWV } = require("./cwv");
+const { PermissionsStore, normalizarOrigen, nombrePermiso, PERMISOS } = require("./permissions-store");
 
 const TOOLBAR_HEIGHT = 88;
-const PARTITION = "persist:barry";
+const SUGGEST_HEIGHT = 320;
+let PARTITION = "persist:barry";
 const START_URL = pathToFileURL(path.join(__dirname, "renderer", "start.html")).href;
 const ERROR_URL = pathToFileURL(path.join(__dirname, "renderer", "error.html")).href;
-const SEARCH_PAGE_URL = pathToFileURL(path.join(__dirname, "renderer", "search.html")).href;
+// Paridad con la web: los resultados viven en la página web avanzada.
+const SEARCH_PAGE_URL = `${(process.env.BARRY_SEARCH_URL || "https://barry.juxa.io").replace(/\/+$/, "")}/search/`;
+const BLOCKED_URL = pathToFileURL(path.join(__dirname, "renderer", "blocked.html")).href;
 // BARRY Search es propia: el navegador no busca en Google/Bing/DuckDuckGo.
 // El BFF del harness exige la sesión del panel o esta llave S2S para Native.
-const BARRY_SEARCH_URL = (process.env.BARRY_SEARCH_URL || "http://127.0.0.1:3100").replace(/\/+$/, "");
+const BARRY_SEARCH_URL = (process.env.BARRY_SEARCH_URL || "https://barry.juxa.io").replace(/\/+$/, "");
 const BARRY_SEARCH_KEY = process.env.BARRY_SEARCH_KEY || "";
 // Fallback directo al motor (JUXA Search) para desarrollo sin el BFF:
 // la llave vive solo en el proceso main, nunca en el renderer.
 const DEEPSEEK_BASE_URL = (process.env.DEEPSEEK_BASE_URL || "https://api.deepseek.com").replace(/\/+$/, "");
 const DEEPSEEK_API_KEY = process.env.DEEPSEEK_API_KEY || "";
+// JUXA ADS: serving real, separado de la respuesta; solo free con consentimiento.
+const BARRY_ADS_URL = (process.env.BARRY_ADS_URL || "https://juxa-ads-staging-571188952452.us-central1.run.app").replace(/\/+$/, "");
+const BARRY_ADS_TENANT = process.env.BARRY_ADS_TENANT || "barry-native";
+const adsCache = new Map();
+const ADS_TTL_MS = 60_000;
 const busquedasCache = new Map();
 const BUSQUEDA_TTL_MS = 60_000;
-const JXMAIL_URL = "https://jxmail-web-staging-an44q7h2fq-uc.a.run.app";
-const HARNESS_URL = "https://juxa-harness-staging-571188952452.us-central1.run.app";
+const overviewsCache = new Map();
+const OVERVIEW_TTL_MS = 5 * 60_000;
+const OVERVIEW_TIMEOUT_MS = 45_000;
+// Alias opaco JX-1: el id real del motor nunca se muestra en la UI.
+const OVERVIEW_MODEL = process.env.BARRY_OVERVIEW_MODEL || "deepseek-flash";
+const fs = require("node:fs");
+const SESION_PATH = () => path.join(app.getPath("userData"), "session-restore.json");
+const JXMAIL_URL = process.env.BARRY_JXMAIL_URL || "https://jxmail-web-staging-an44q7h2fq-uc.a.run.app";
+const JXMAIL_ME = `${JXMAIL_URL}/api/me`;
+const HARNESS_URL = process.env.BARRY_HARNESS_URL || "https://juxa-harness-staging-an44q7h2fq-uc.a.run.app";
 const SEARCH_ENGINES = { barry: "" };
 let searchEngine = "barry";
 let searchTemplate = "";
 
 /** @type {BaseWindow | null} */
 let win = null;
+const vistasPrivadas = new Set();
 /** @type {WebContentsView | null} */
 let shellView = null;
 /** @type {Map<string, {id:string,url:string,title:string,view:WebContentsView}>} */
@@ -56,15 +168,207 @@ let activeId = null;
 let seq = 0;
 /** @type {"history" | "downloads" | "settings" | "favorites" | null} */
 let panelKind = null;
+// El autocomplete del omnibox vive en el shell, que tiene altura propia:
+// mientras está abierto se le da espacio para el listbox (sin invadir la página).
+let omniboxAbierto = false;
+// Cuenta JXMail real (SSO JUXA Login → cookie de sesión en la partición Barry).
+let cuentaJxmail = null;
 
 let historyStore = null;
 let settingsStore = null;
 let bookmarksStore = null;
+let localFilesStore = null;
+let schedulerStore = null;
+let schedulerTimer = null;
+let devicePairingStore = null;
+let extensionStore = null;
+let extensionInstaller = null;
+let extensionWorldSeq = 0;
+let permissionsStore = null;
+const extensionErrors = new Map();
+let updateManager = null;
+let cwvStore = null;
 const downloads = [];
+const downloadItems = new Map();
+
+const HOTKEY_MOSTRAR = "CommandOrControl+Shift+J";
+const IDENTITY_DIR = path.join(__dirname, "..", "assets", "identity");
+const ES_MAC = process.platform === "darwin";
+const ES_WIN = process.platform === "win32";
+/** @type {Tray | null} */
+let tray = null;
+let saliendo = false;
+/** @type {{action: "open" | "search", url?: string, query?: string} | null} */
+let deepLinkPendiente = null;
+const notificacionesActivas = new Set();
+
+/** Icono oficial desde assets/identity (app, dock y bandeja). */
+function iconoBarry(tamano = 512) {
+  try {
+    for (const nombre of [`barry-icon-${tamano}.png`, "barry-icon-512.png"]) {
+      const icono = nativeImage.createFromPath(path.join(IDENTITY_DIR, nombre));
+      if (!icono.isEmpty()) return icono;
+    }
+  } catch {
+    /* icono best-effort */
+  }
+  return nativeImage.createEmpty();
+}
+
+function recorte(texto, max = 160) {
+  const limpio = String(texto || "").replace(/\s+/g, " ").trim();
+  if (limpio.length <= max) return limpio;
+  return `${limpio.slice(0, Math.max(0, max - 1))}…`;
+}
+
+/** Una sola notificación por evento completado, nunca por token. */
+function notificar(titulo, cuerpo, alHacerClic, extra = null) {
+  try {
+    if (!Notification.isSupported()) return null;
+    const opciones = { title: String(titulo || "Barry by JUXA"), body: recorte(cuerpo, 180) };
+    const icono = iconoBarry(256);
+    if (!icono.isEmpty()) opciones.icon = icono;
+    // Acciones nativas solo existen en macOS; en el resto el clic es la acción.
+    const acciones = Array.isArray(extra?.actions) ? extra.actions : [];
+    if (ES_MAC && acciones.length > 0) opciones.actions = acciones;
+    const aviso = new Notification(opciones);
+    notificacionesActivas.add(aviso);
+    const limpiar = () => notificacionesActivas.delete(aviso);
+    aviso.on("close", limpiar);
+    aviso.on("click", () => {
+      limpiar();
+      try {
+        alHacerClic?.();
+      } catch {
+        /* notificación best-effort */
+      }
+    });
+    aviso.on("action", () => {
+      limpiar();
+      try {
+        extra?.onAction?.();
+      } catch {
+        /* notificación best-effort */
+      }
+    });
+    aviso.show();
+    return aviso;
+  } catch {
+    return null;
+  }
+}
+
+function avisarRespuestaIA(resultado) {
+  if (resultado?.ok !== true) return;
+  notificar(
+    "Barry terminó la respuesta",
+    recorte(resultado.answer, 160) || "Tu respuesta está lista.",
+    () => mostrarVentana(),
+  );
+}
+
+function mostrarVentana() {
+  if (!app.isReady() || !profileStore) return;
+  if (!win || win.isDestroyed()) {
+    crearVentana();
+    return;
+  }
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+}
+
+function ocultarVentana() {
+  if (win && !win.isDestroyed()) win.hide();
+}
+
+function alternarVentana() {
+  if (win && !win.isDestroyed() && win.isVisible() && win.isFocused()) ocultarVentana();
+  else mostrarVentana();
+}
+
+function crearTray() {
+  if (tray) return tray;
+  let icono = iconoBarry(ES_MAC ? 64 : 32);
+  if (ES_MAC && !icono.isEmpty()) icono = icono.resize({ width: 18, height: 18 });
+  try {
+    tray = new Tray(icono);
+  } catch {
+    tray = null;
+    return null;
+  }
+  tray.setToolTip("Barry by JUXA");
+  tray.setContextMenu(
+    Menu.buildFromTemplate([
+      { label: "Mostrar Barry", click: () => mostrarVentana() },
+      { label: "Ocultar", click: () => ocultarVentana() },
+      { type: "separator" },
+      {
+        label: "Nueva pestaña",
+        click: () => {
+          mostrarVentana();
+          abrirEnTab(START_URL);
+        },
+      },
+      {
+        label: "Incógnito",
+        click: () => {
+          const privada = crearVentanaPrivada();
+          privada?.focus();
+        },
+      },
+      { type: "separator" },
+      {
+        label: "Salir",
+        click: () => {
+          saliendo = true;
+          app.quit();
+        },
+      },
+    ]),
+  );
+  if (ES_WIN) tray.on("click", () => mostrarVentana());
+  return tray;
+}
+
+function registrarAtajoGlobal() {
+  try {
+    return globalShortcut.register(HOTKEY_MOSTRAR, alternarVentana) === true;
+  } catch {
+    return false;
+  }
+}
+
+function enlaceEnArgv(argv) {
+  return (Array.isArray(argv) ? argv : []).find((arg) => /^juxa:\/\//i.test(String(arg))) || null;
+}
+
+function abrirRutaDeepLink(ruta) {
+  if (!ruta || !win) return false;
+  const url =
+    ruta.action === "search"
+      ? `${SEARCH_PAGE_URL}?q=${encodeURIComponent(ruta.query)}`
+      : ruta.url;
+  if (!url) return false;
+  mostrarVentana();
+  abrirEnTab(url);
+  return true;
+}
+
+function manejarDeepLink(raw) {
+  const ruta = destinoDeepLink(raw);
+  if (!ruta) return false;
+  if (!win && app.isReady() && profileStore) mostrarVentana();
+  if (!win) {
+    deepLinkPendiente = ruta;
+    return true;
+  }
+  return abrirRutaDeepLink(ruta);
+}
 
 function altoSuperior() {
-  if (!panelKind) return TOOLBAR_HEIGHT;
-  return panelKind === "settings" ? 430 : 360;
+  if (panelKind) return panelKind === "settings" ? 430 : 360;
+  return TOOLBAR_HEIGHT + (omniboxAbierto ? SUGGEST_HEIGHT : 0);
 }
 
 function esUrlSegura(texto) {
@@ -79,6 +383,10 @@ function esUrlSegura(texto) {
 function normalizarEntrada(texto) {
   const t = String(texto || "").trim();
   if (!t) return null;
+  // HTTPS-only por defecto: una URL http:// se intenta por https.
+  if (/^http:\/\//i.test(t) && process.env.BARRY_HTTPS_ONLY !== "0") {
+    return t.replace(/^http:\/\//i, "https://");
+  }
   if (/^https?:\/\//i.test(t)) return t;
   if (/^[\w-]+(\.[\w-]+)+([/?#].*)?$/.test(t)) return `https://${t}`;
   if (searchEngine === "barry") return `${SEARCH_PAGE_URL}?q=${encodeURIComponent(t)}`;
@@ -100,9 +408,9 @@ function boundsPagina() {
 function actualizarBounds() {
   if (!win || !shellView) return;
   const [width, height] = win.getContentSize();
-  // Ajustes es un modal de ventana completa: el shell ocupa todo y la página
-  // se oculta; al cerrar se restaura la geometría normal.
-  if (panelKind === "settings") {
+  // Ajustes y modo lectura son modales de ventana completa: el shell ocupa
+  // todo y la página se oculta; al cerrar se restaura la geometría normal.
+  if (panelKind === "settings" || panelKind === "reader") {
     shellView.setBounds({ x: 0, y: 0, width, height });
     const activa = activeId ? tabs.get(activeId) : null;
     if (activa) activa.view.setBounds({ x: 0, y: 0, width, height: 0 });
@@ -124,18 +432,163 @@ function enviarPanel() {
   });
 }
 
+const GRUPOS_TAB = {
+  azul: "#2A5FD9", verde: "#34c759", amarillo: "#ffcc00",
+  rojo: "#ff3b30", morado: "#af52de", gris: "#8e8e93",
+};
+
+function guardarSesion() {
+  try {
+    const lista = [...tabs.values()].map((t) => ({
+      id: t.id,
+      url: t.url,
+      privada: Boolean(t.privada),
+      pinned: Boolean(t.pinned),
+      grupo: t.grupo || null,
+      muted: t.view.webContents.isAudioMuted(),
+    }));
+    fs.writeFileSync(SESION_PATH(), JSON.stringify(serializarSesion(lista, activeId), null, 2));
+  } catch { /* best effort */ }
+}
+
+function leerSesion() {
+  try {
+    const data = JSON.parse(fs.readFileSync(SESION_PATH(), "utf8"));
+    return normalizarSesion(data);
+  } catch { return null; }
+}
+
+// Crea una pestaña y le reaplica el estado persistido de la sesión anterior.
+function restaurarTabSesion(entrada) {
+  const tab = crearTab(entrada.url);
+  if (entrada.pinned) tab.pinned = true;
+  if (entrada.grupo) tab.grupo = entrada.grupo;
+  if (entrada.muted) tab.view.webContents.setAudioMuted(true);
+  return tab;
+}
+
+// Core Web Vitals de campo: consentimiento explícito + agregación local.
+function cwvHabilitado() {
+  return settingsStore?.get("cwvEnabled", false) === true && cwvStore != null;
+}
+
+async function capturarCwvSiCorresponde(tab) {
+  if (!cwvHabilitado() || tab?.privada) return;
+  const origen = origenCwv(tab.url || "");
+  if (!origen) return;
+  try {
+    const crudo = await tab.view.webContents.executeJavaScript(MEDICION_CWV);
+    const muestra = parsearMuestraCwv(crudo);
+    if (muestra) cwvStore.registrar(origen, muestra);
+  } catch {
+    /* medición best-effort: nunca bloquea la navegación */
+  }
+}
+
+// Forma pública de una pestaña para el shell (sin file:// ni objetos internos).
+function tabPublico(t) {
+  return {
+    id: t.id,
+    url: String(t.url || "").startsWith("file:") ? "" : t.url,
+    title: t.title,
+    grupo: t.grupo || null,
+    privada: Boolean(t.privada),
+    muted: t.view.webContents.isAudioMuted(),
+    pinned: Boolean(t.pinned),
+  };
+}
+
 function enviarTabs() {
   if (!shellView || shellView.webContents.isDestroyed()) return;
   shellView.webContents.send("tabs:update", {
     activeId,
-    tabs: [...tabs.values()].map((t) => ({ id: t.id, url: t.url, title: t.title })),
+    tabs: [...tabs.values()].map(tabPublico),
   });
+  guardarSesion();
+}
+
+ipcMain.handle("tabs:group", (_e, grupo) => {
+  const t = tabActiva();
+  if (!t) return false;
+  t.grupo = Object.hasOwn(GRUPOS_TAB, grupo) ? grupo : null;
+  enviarTabs();
+  return true;
+});
+
+function permisoLocalPermitido(webContents, permission) {
+  // Geolocalización para "Cerca de mí"; micrófono solo en la página local de
+  // búsqueda (voz). El resto sigue fail-closed.
+  if (permission !== "geolocation" && permission !== "media") return false;
+  try {
+    const url = new URL(webContents?.getURL?.() || "");
+    return url.protocol === "file:" && url.pathname.endsWith("/search.html");
+  } catch {
+    return false;
+  }
+}
+
+function origenDeWebContents(wc) {
+  try {
+    const u = new URL(wc?.getURL?.() || "");
+    if (u.protocol !== "http:" && u.protocol !== "https:") return null;
+    return u.origin;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Permisos por sitio (HITL): si ya hay decisión guardada se aplica; si no, se
+ * pregunta con un diálogo nativo y se recuerda. Sin origen http(s) o sin store,
+ * fail-closed. Nunca se concede en silencio.
+ */
+function resolverPermiso(wc, permission, callback) {
+  if (permisoLocalPermitido(wc, permission)) {
+    callback(true);
+    return;
+  }
+  const origen = origenDeWebContents(wc);
+  if (!origen || !PERMISOS.includes(permission)) {
+    callback(false);
+    return;
+  }
+  const guardada = permissionsStore?.decision?.(origen, permission);
+  if (typeof guardada === "boolean") {
+    callback(guardada);
+    return;
+  }
+  if (!permissionsStore || !win || win.isDestroyed()) {
+    callback(false);
+    return;
+  }
+  const host = origen.replace(/^https?:\/\//, "");
+  void dialog
+    .showMessageBox(win, {
+      type: "question",
+      title: "Permiso del sitio",
+      message: `¿Permitir que ${host} use ${nombrePermiso(permission)}?`,
+      detail: "Barry guarda tu decisión para este sitio. Puedes revocarla en Ajustes → Permisos de sitios.",
+      buttons: ["Permitir", "Bloquear"],
+      defaultId: 1,
+      cancelId: 1,
+      noLink: true,
+    })
+    .then(({ response }) => {
+      const permitido = response === 0;
+      permissionsStore.registrar(origen, permission, permitido);
+      callback(wc.isDestroyed() ? false : permitido);
+    })
+    .catch(() => callback(false));
 }
 
 function registrarDescargas() {
   const ses = session.fromPartition(PARTITION);
+  ses.setPermissionRequestHandler((wc, permission, callback) => {
+    resolverPermiso(wc, permission, callback);
+  });
   ses.on("will-download", (_event, item) => {
     const id = `dl_${++seq}`;
+    downloadItems.set(id, item);
     const entrada = {
       id,
       fileName: item.getFilename(),
@@ -152,6 +605,9 @@ function registrarDescargas() {
     } catch {
       /* el diálogo nativo decide si no se puede fijar */
     }
+    // Ruta de guardado para abrir/mostrar la descarga terminada.
+    entrada.path = destino;
+    let ultimoEnvio = 0;
     item.on("updated", (_e, state) => {
       entrada.receivedBytes = item.getReceivedBytes();
       entrada.totalBytes = item.getTotalBytes() || null;
@@ -159,14 +615,32 @@ function registrarDescargas() {
         entrada.status = "failed";
         entrada.error = "Descarga interrumpida";
       }
+      // Progreso en vivo, limitado a ~4/s para no saturar el shell.
+      const ahora = Date.now();
+      if (ahora - ultimoEnvio > 250 && shellView && !shellView.webContents.isDestroyed()) {
+        ultimoEnvio = ahora;
+        shellView.webContents.send("downloads:update", downloads);
+        enviarPanel();
+      }
     });
     item.once("done", (_e, state) => {
+      downloadItems.delete(id);
       entrada.receivedBytes = item.getReceivedBytes();
       if (state === "completed") entrada.status = "completed";
       else if (state === "cancelled") entrada.status = "cancelled";
       else {
         entrada.status = "failed";
         entrada.error = "La descarga no se completó";
+      }
+      if (entrada.status === "completed" || entrada.status === "failed") {
+        notificar(
+          entrada.status === "completed" ? "Descarga completada" : "Descarga fallida",
+          entrada.fileName,
+          () => {
+            mostrarVentana();
+            mostrarPanel("downloads");
+          },
+        );
       }
       if (shellView && !shellView.webContents.isDestroyed()) {
         shellView.webContents.send("downloads:update", downloads);
@@ -180,11 +654,476 @@ function registrarDescargas() {
   });
 }
 
-function crearTab(url = START_URL) {
+function normalizarCuentaJxmail(data) {
+  const raiz = data && typeof data === "object" ? data : {};
+  const usuario = raiz.user ?? raiz.usuario ?? raiz.data?.user ?? raiz.data ?? raiz;
+  const email = String(usuario?.email ?? "").trim();
+  if (!email) return null;
+  const nombre = String(usuario?.name ?? usuario?.nombre ?? "").trim() || null;
+  const plan = String(usuario?.plan ?? usuario?.planCanonico ?? "free").trim() || "free";
+  const workspaceId =
+    String(
+      usuario?.workspaceId ?? usuario?.tenantId ?? usuario?.workspace?.id ?? "",
+    ).trim() || null;
+  return { email, nombre, plan, workspaceId };
+}
+
+async function leerCuentaJxmail() {
+  try {
+    const ses = session.fromPartition(PARTITION);
+    const respuesta = await ses.fetch(JXMAIL_ME, {
+      headers: { accept: "application/json" },
+    });
+    if (!respuesta.ok) return null;
+    return normalizarCuentaJxmail(await respuesta.json());
+  } catch {
+    return null;
+  }
+}
+
+function temaActual() {
+  return {
+    source: nativeTheme.themeSource,
+    dark: nativeTheme.shouldUseDarkColors,
+  };
+}
+
+function enviarTema() {
+  const t = temaActual();
+  const destinos = [];
+  if (shellView?.webContents && !shellView.webContents.isDestroyed()) {
+    destinos.push(shellView.webContents);
+  }
+  for (const tab of tabs.values()) {
+    if (tab.view.webContents && !tab.view.webContents.isDestroyed()) {
+      destinos.push(tab.view.webContents);
+    }
+  }
+  for (const destino of destinos) destino.send("theme:update", t);
+}
+
+nativeTheme.on("updated", enviarTema);
+
+ipcMain.handle("find:start", (_e, texto, forward = true) => {
+  const t = tabActiva();
+  if (!t) return false;
+  t.view.webContents.findInPage(String(texto || ""), { forward: forward !== false, findNext: true });
+  return true;
+});
+ipcMain.handle("find:stop", () => {
+  tabActiva()?.view.webContents.stopFindInPage("clearSelection");
+  return true;
+});
+ipcMain.handle("zoom:set", (_e, delta) => {
+  const t = tabActiva();
+  if (!t) return false;
+  const wc = t.view.webContents;
+  if (delta === "reset") {
+    wc.setZoomLevel(0);
+    return 0;
+  }
+  const nivel = Math.max(-3, Math.min(3, wc.getZoomLevel() + (Number(delta) || 0)));
+  wc.setZoomLevel(nivel);
+  return nivel;
+});
+ipcMain.handle("page:print", () => {
+  const t = tabActiva();
+  if (!t) return false;
+  t.view.webContents.print({});
+  return true;
+});
+ipcMain.handle("page:save", async () => {
+  const t = tabActiva();
+  if (!t) return false;
+  const nombre = (t.title || "barry-pagina").replace(/[^a-z0-9-_ ]/gi, "").trim().slice(0, 60) || "barry-pagina";
+  const { canceled, filePath } = await dialog.showSaveDialog(win, {
+    title: "Guardar página",
+    defaultPath: path.join(app.getPath("downloads"), `${nombre}.html`),
+    filters: [{ name: "HTML", extensions: ["html"] }],
+  });
+  if (canceled || !filePath) return false;
+  await t.view.webContents.savePage(filePath, "HTMLComplete");
+  return true;
+});
+
+// El contexto de página viaja al BFF/IA: se redactan identificadores directos
+// antes de salir del proceso main. No sustituye a la redacción server-side.
+function redactarPII(texto) {
+  return String(texto || "")
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[correo]")
+    .replace(/\b(?:\+?52\s?)?(?:\d[\s-]?){10}\b/g, "[teléfono]")
+    .replace(/\b(?:\d[ -]?){13,19}\b/g, "[número]")
+    .replace(/\b[A-Z]{4}\d{6}[A-Z0-9]{0,3}\b/gi, "[RFC]")
+    .replace(/\b\d{3}[- ]?\d{2}[- ]?\d{4}\b/g, "[SSN]");
+}
+
+ipcMain.handle("password:generate", (_e, opciones = {}) => {
+  try {
+    const password = opciones?.passphrase
+      ? generarPassphrase({ palabras: opciones.palabras, separador: opciones.separador })
+      : generarPassword({
+          longitud: opciones?.longitud,
+          mayusculas: opciones?.mayusculas !== false,
+          minusculas: opciones?.minusculas !== false,
+          numeros: opciones?.numeros !== false,
+          simbolos: opciones?.simbolos !== false,
+          evitarAmbiguos: opciones?.evitarAmbiguos !== false,
+        });
+    return { ok: true, password, fuerza: fuerza(password) };
+  } catch (error) {
+    return { ok: false, error: String(error?.message || "error") };
+  }
+});
+
+ipcMain.handle("safe:permitir", (_e, host) => {
+  const limpio = String(host || "").trim();
+  if (!limpio) return false;
+  safeBrowsing?.permitir(limpio);
+  return true;
+});
+
+ipcMain.handle("safe:estado", () => (safeBrowsing ? safeBrowsing.estado : null));
+
+ipcMain.handle("page:context", async () => {
+  const t = tabActiva();
+  if (!t) return null;
+  try {
+    const contexto = await t.view.webContents.executeJavaScript(`({
+      title: document.title,
+      url: location.href,
+      text: (document.body?.innerText || "").slice(0, 6000),
+    })`);
+    return contexto ? { ...contexto, text: redactarPII(contexto.text) } : null;
+  } catch {
+    return null;
+  }
+});
+
+ipcMain.handle("share:qr", async () => {
+  const t = tabActiva();
+  if (!t) return null;
+  try {
+    return await QRCode.toDataURL(t.url, { margin: 1, width: 240 });
+  } catch {
+    return null;
+  }
+});
+
+ipcMain.handle("profile:list", () => ({
+  activeId: profileStore?.active()?.id ?? "principal",
+  profiles: profileStore?.list() ?? [],
+}));
+ipcMain.handle("profile:create", (_e, nombre) => {
+  const creado = profileStore?.create(nombre);
+  return creado ?? null;
+});
+ipcMain.handle("profile:set", (_e, id) => {
+  const ok = profileStore?.setActive(id) === true;
+  if (ok) {
+    app.relaunch();
+    setTimeout(() => app.quit(), 80);
+  }
+  return ok;
+});
+
+// Permisos por sitio: listado para Ajustes y revocación.
+ipcMain.handle("permissions:list", () => ({
+  ok: true,
+  permisos: permissionsStore ? permissionsStore.listar() : [],
+}));
+ipcMain.handle("permissions:revoke", (_e, entrada) => {
+  const origen = String(entrada?.origin || "");
+  const permiso = String(entrada?.permission || "");
+  if (!origen || !permiso) return { ok: false, error: "incompleto" };
+  const ok = permissionsStore?.revocar?.(origen, permiso) === true;
+  return { ok };
+});
+
+ipcMain.handle("autofill:list", () => {
+  const t = tabActiva();
+  if (!t) return [];
+  let origin = "";
+  try { origin = new URL(t.url).origin; } catch { return []; }
+  return (passwordStore?.list() || []).filter((e) => {
+    try { return new URL(e.origin).origin === origin; } catch { return false; }
+  });
+});
+
+ipcMain.handle("autofill:fill", async (_e, id) => {
+  const t = tabActiva();
+  if (!t || !passwordStore) return false;
+  const entrada = passwordStore.list().find((e) => e.id === id);
+  if (!entrada) return false;
+  let origen = "";
+  try { origen = new URL(t.url).origin; } catch { return false; }
+  let origenEntrada = "";
+  try { origenEntrada = new URL(entrada.origin).origin; } catch { return false; }
+  if (origen !== origenEntrada) return false;
+  const credencial = passwordStore?.obtener?.(id);
+  const password = credencial?.password || "";
+  if (!password) return false;
+  tocarBoveda();
+  try {
+    await t.view.webContents.executeJavaScript(`(() => {
+      const user = document.querySelector('input[type="email"], input[name*="user" i], input[autocomplete="username"]');
+      const pass = document.querySelector('input[type="password"]');
+      const set = (el, v) => {
+        if (!el) return;
+        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+        setter.call(el, v);
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+        el.dispatchEvent(new Event("change", { bubbles: true }));
+      };
+      set(user, ${JSON.stringify(entrada.username)});
+      set(pass, ${JSON.stringify(password)});
+      return Boolean(user || pass);
+    })()`);
+    return true;
+  } catch { return false; }
+});
+
+function estadoBovedaParaUI() {
+  const estado = passwordStore?.estado?.() ?? {
+    existe: false,
+    bloqueada: true,
+    desbloqueada: false,
+    entradas: [],
+    lockMs: LOCK_MS_DEFECTO,
+    legadoEntradas: 0,
+    migracionPendiente: false,
+    legadoPendiente: false,
+  };
+  return { disponible: true, cifrado: "aes-256-gcm", ...estado };
+}
+
+function resultadoBoveda(fn) {
+  try {
+    const resultado = fn();
+    return resultado && typeof resultado === "object" && "ok" in resultado
+      ? resultado
+      : { ok: true, ...(resultado && typeof resultado === "object" ? resultado : {}) };
+  } catch (error) {
+    return { ok: false, error: error?.code || "error", detail: error?.message || String(error) };
+  }
+}
+
+function fechaArchivo() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+ipcMain.handle("passwords:status", () => estadoBovedaParaUI());
+ipcMain.handle("passwords:list", () => {
+  const estado = estadoBovedaParaUI();
+  if (estado.desbloqueada) tocarBoveda();
+  return { ...estado, entradas: estado.entradas };
+});
+ipcMain.handle("passwords:crear", (_e, password) => resultadoBoveda(() => {
+  const resultado = passwordStore.crear(password);
+  programarBloqueoBoveda();
+  return resultado;
+}));
+ipcMain.handle("passwords:desbloquear", (_e, password) => resultadoBoveda(() => {
+  const resultado = passwordStore.desbloquear(password);
+  programarBloqueoBoveda();
+  return resultado;
+}));
+ipcMain.handle("passwords:bloquear", () => {
+  bloquearBovedaAhora();
+  return { ok: true };
+});
+
+// Autoguardado de contraseña: HITL antes de persistir (nunca en silencio).
+ipcMain.on("tab:password-candidate", async (_evento, dato) => {
+  if (!passwordStore || !dato) return;
+  const origen = String(dato.origin || "");
+  const usuario = String(dato.username || "").trim();
+  const clave = String(dato.password || "");
+  if (!/^https?:\/\//i.test(origen) || !usuario || !clave) return;
+  let host = origen;
+  try { host = new URL(origen).host; } catch { return; }
+  try {
+    const { dialog } = require("electron");
+    const existentes = typeof passwordStore.list === "function" ? passwordStore.list() : [];
+    const ya = existentes.find((p) => p.origin === origen && p.username === usuario);
+    const { response } = await dialog.showMessageBox(win ?? undefined, {
+      type: "question",
+      buttons: ya ? ["Actualizar", "Ahora no"] : ["Guardar", "Ahora no"],
+      defaultId: 0,
+      cancelId: 1,
+      noLink: true,
+      message: ya ? `¿Actualizar la contraseña de ${host}?` : `¿Guardar la contraseña de ${host}?`,
+      detail: usuario,
+    });
+    if (response !== 0) return;
+    tocarBoveda();
+    passwordStore.save({ origin: origen, username: usuario, password: clave });
+  } catch {
+    /* si la bóveda no está disponible, no se guarda nada */
+  }
+});
+
+ipcMain.handle("passwords:touch", () => {
+  const ok = passwordStore?.touch?.() === true;
+  if (ok) programarBloqueoBoveda();
+  return ok;
+});
+ipcMain.handle("passwords:save", (_e, input) => {
+  tocarBoveda();
+  return resultadoBoveda(() => passwordStore.save(input));
+});
+ipcMain.handle("passwords:remove", (_e, id) => {
+  tocarBoveda();
+  try {
+    const eliminada = passwordStore.remove(id);
+    return eliminada ? { ok: true } : { ok: false, error: "no_encontrada" };
+  } catch (error) {
+    return { ok: false, error: error?.code || "error" };
+  }
+});
+ipcMain.handle("passwords:totp", (_e, id) => {
+  tocarBoveda();
+  return resultadoBoveda(() => passwordStore.codigoTOTP(id));
+});
+ipcMain.handle("passwords:hibp", (_e, password) => consultarHIBP(password));
+ipcMain.handle("passwords:migrar-legado", () => {
+  tocarBoveda();
+  return resultadoBoveda(() => passwordStore.migrarLegado());
+});
+ipcMain.handle("passwords:import-csv", async () => {
+  if (!passwordStore?.estaDesbloqueada?.()) return { ok: false, error: "bloqueada" };
+  tocarBoveda();
+  const seleccion = await dialog.showOpenDialog(win, {
+    title: "Importar contraseñas (CSV)",
+    properties: ["openFile"],
+    filters: [{ name: "CSV", extensions: ["csv"] }],
+  });
+  if (seleccion.canceled || !seleccion.filePaths[0]) return { ok: false, error: "cancelado" };
+  try {
+    const ruta = seleccion.filePaths[0];
+    const info = fs.statSync(ruta);
+    if (!info.isFile()) return { ok: false, error: "archivo_invalido" };
+    if (info.size > 20 * 1024 * 1024) return { ok: false, error: "archivo_grande" };
+    const texto = fs.readFileSync(ruta, "utf8");
+    const parsed = importarCSV(texto);
+    if (!parsed.ok) return parsed;
+    const resumen = passwordStore.importar(parsed.entradas);
+    return {
+      ok: true,
+      formato: parsed.formato,
+      invalidasCsv: parsed.invalidas,
+      ignoradasCsv: parsed.ignoradas,
+      ...resumen,
+    };
+  } catch (error) {
+    return { ok: false, error: error?.code || "lectura" };
+  }
+});
+ipcMain.handle("passwords:export-csv", async (_e, formato) => {
+  if (!passwordStore?.estaDesbloqueada?.()) return { ok: false, error: "bloqueada" };
+  tocarBoveda();
+  try {
+    const normalizado = formato === "bitwarden" ? "bitwarden" : "chrome";
+    const seleccion = await dialog.showSaveDialog(win, {
+      title: `Exportar contraseñas (${normalizado === "bitwarden" ? "Bitwarden" : "Chrome"})`,
+      defaultPath: path.join(app.getPath("downloads"), `barry-contrasenas-${normalizado}-${fechaArchivo()}.csv`),
+      filters: [{ name: "CSV", extensions: ["csv"] }],
+    });
+    if (seleccion.canceled || !seleccion.filePath) return { ok: false, error: "cancelado" };
+    if (!passwordStore?.estaDesbloqueada?.()) return { ok: false, error: "bloqueada" };
+    const contenido = passwordStore.exportarCSV(normalizado);
+    fs.mkdirSync(path.dirname(seleccion.filePath), { recursive: true });
+    fs.writeFileSync(seleccion.filePath, contenido, { mode: 0o600 });
+    return { ok: true, path: seleccion.filePath, formato: normalizado };
+  } catch (error) {
+    return { ok: false, error: error?.code || "no_guardado" };
+  }
+});
+ipcMain.handle("passwords:export-encrypted", async () => {
+  if (!passwordStore?.estaDesbloqueada?.()) return { ok: false, error: "bloqueada" };
+  tocarBoveda();
+  try {
+    const seleccion = await dialog.showSaveDialog(win, {
+      title: "Exportar bóveda cifrada",
+      defaultPath: path.join(app.getPath("downloads"), `barry-contrasenas-${fechaArchivo()}.barryvault`),
+      filters: [{ name: "Bóveda Barry", extensions: ["barryvault"] }],
+    });
+    if (seleccion.canceled || !seleccion.filePath) return { ok: false, error: "cancelado" };
+    if (!passwordStore?.estaDesbloqueada?.()) return { ok: false, error: "bloqueada" };
+    const contenido = passwordStore.exportarCifrado();
+    fs.mkdirSync(path.dirname(seleccion.filePath), { recursive: true });
+    fs.writeFileSync(seleccion.filePath, contenido, { mode: 0o600 });
+    return { ok: true, path: seleccion.filePath };
+  } catch (error) {
+    return { ok: false, error: error?.code || "no_guardado" };
+  }
+});
+ipcMain.handle("passwords:import-encrypted", async (_e, password) => {
+  if (!passwordStore?.estaDesbloqueada?.()) return { ok: false, error: "bloqueada" };
+  tocarBoveda();
+  const seleccion = await dialog.showOpenDialog(win, {
+    title: "Importar bóveda cifrada",
+    properties: ["openFile"],
+    filters: [{ name: "Bóveda Barry", extensions: ["barryvault"] }],
+  });
+  if (seleccion.canceled || !seleccion.filePaths[0]) return { ok: false, error: "cancelado" };
+  try {
+    const ruta = seleccion.filePaths[0];
+    const info = fs.statSync(ruta);
+    if (!info.isFile()) return { ok: false, error: "archivo_invalido" };
+    if (info.size > 50 * 1024 * 1024) return { ok: false, error: "archivo_grande" };
+    const texto = fs.readFileSync(ruta, "utf8");
+    return { ok: true, ...passwordStore.importarCifrado(texto, password) };
+  } catch (error) {
+    return { ok: false, error: error?.code || "archivo_invalido" };
+  }
+});
+
+ipcMain.handle("policy:get", () => politicaUrlActiva());
+ipcMain.handle("policy:set", async (_e, input) => {
+  const allowlist = Array.isArray(input?.allowlist) ? input.allowlist : [];
+  const blocklist = Array.isArray(input?.blocklist) ? input.blocklist : [];
+  const ruta = path.join(app.getPath("userData"), "barry-policy.json");
+  try {
+    fs.mkdirSync(path.dirname(ruta), { recursive: true });
+    fs.writeFileSync(ruta, JSON.stringify({ allowlist, blocklist }, null, 2));
+    politicaUrlCache = null;
+    return politicaUrlActiva();
+  } catch {
+    return null;
+  }
+});
+
+ipcMain.handle("start:theme", () => temaActual());
+ipcMain.handle("start:set-theme", (_e, source) => {
+  nativeTheme.themeSource = ["system", "light", "dark"].includes(source) ? source : "system";
+  enviarTema();
+  return temaActual();
+});
+
+function enviarCuentaJxmail() {
+  const destinos = [];
+  if (shellView?.webContents && !shellView.webContents.isDestroyed()) {
+    destinos.push(shellView.webContents);
+  }
+  for (const tab of tabs.values()) {
+    if (tab.view.webContents && !tab.view.webContents.isDestroyed()) {
+      destinos.push(tab.view.webContents);
+    }
+  }
+  for (const destino of destinos) destino.send("cuenta:update", cuentaJxmail);
+}
+
+async function actualizarCuentaJxmail() {
+  cuentaJxmail = await leerCuentaJxmail();
+  enviarCuentaJxmail();
+  return cuentaJxmail;
+}
+
+function crearTab(url = START_URL, privada = false) {
   const id = `tab_${++seq}`;
   const view = new WebContentsView({
     webPreferences: {
-      partition: PARTITION,
+      partition: privada ? "incognito" : PARTITION,
       preload: path.join(__dirname, "renderer", "start-preload.js"),
       contextIsolation: true,
       sandbox: true,
@@ -192,20 +1131,73 @@ function crearTab(url = START_URL) {
     },
   });
 
+  const tab = {
+    id,
+    url: START_URL,
+    title: "Nueva pestaña",
+    view,
+    privada: Boolean(privada),
+    extensionCss: new Map(),
+    extensionWorlds: new Map(),
+  };
+  tabs.set(id, tab);
   view.webContents.setWindowOpenHandler(({ url: destino }) => {
-    if (esUrlSegura(destino)) crearTab(destino);
+    const politica = politicaUrlActiva();
+    const permiso = evaluarUrl(destino, politica);
+    if (!permiso.permitido) {
+      shellView?.webContents.send("policy:blocked", { url: destino, motivo: permiso.motivo });
+      return { action: "deny" };
+    }
+    if (esUrlSegura(destino)) crearTab(destino, tab.privada);
     return { action: "deny" };
+  });
+
+  view.webContents.on("will-navigate", (evento, destino) => {
+    const sb = safeBrowsing?.evaluar(destino);
+    if (sb && sb.veredicto !== "permitido") {
+      evento.preventDefault();
+      const motivo = encodeURIComponent(sb.motivo || sb.veredicto);
+      const host = encodeURIComponent(sb.host || "");
+      void view.webContents.loadURL(`${BLOCKED_URL}?reason=${motivo}&host=${host}&url=${encodeURIComponent(destino)}`);
+      return;
+    }
+    if (String(destino).startsWith("file:") || String(destino).startsWith(ERROR_URL)) return;
+    const permiso = evaluarUrl(destino, politicaUrlActiva());
+    if (!permiso.permitido) {
+      evento.preventDefault();
+      shellView?.webContents.send("policy:blocked", { url: destino, motivo: permiso.motivo });
+    }
   });
 
   view.webContents.on("did-navigate", (_e, destino) => {
     const t = tabs.get(id);
     if (!t) return;
+    // Las hojas insertadas por insertCSS mueren con la navegación.
+    t.extensionCss = new Map();
     // La página de error es local: el omnibox conserva la URL que falló.
     if (destino.startsWith(ERROR_URL)) return;
     t.url = destino;
-    if (historyStore && /^https?:\/\//i.test(destino)) historyStore.add({ url: destino, title: t.title });
+    if (historyStore && !t.privada && /^https?:\/\//i.test(destino)) historyStore.add({ url: destino, title: t.title });
     enviarTabs();
     enviarPanel();
+  });
+
+  view.webContents.on("dom-ready", () => {
+    void inyectarContentScriptsEnTab(tab, "document_end");
+  });
+
+  view.webContents.on("did-finish-load", () => {
+    void inyectarContentScriptsEnTab(tab, "document_idle");
+    void capturarCwvSiCorresponde(tab);
+    if (!view.webContents.getURL().startsWith(JXMAIL_URL)) return;
+    void actualizarCuentaJxmail();
+  });
+
+  view.webContents.on("found-in-page", (_e, resultado) => {
+    shellView?.webContents.send("find:result", {
+      activo: resultado.activeMatchOrdinal || 0,
+      total: resultado.matches || 0,
+    });
   });
 
   view.webContents.on("page-title-updated", (_e, title) => {
@@ -228,10 +1220,21 @@ function crearTab(url = START_URL) {
     void view.webContents.loadURL(errorUrl);
   });
 
-  const tab = { id, url, title: "Nueva pestaña", view };
-  tabs.set(id, tab);
-  if (esUrlSegura(url) || String(url).startsWith("file:")) view.webContents.loadURL(url);
-  else view.webContents.loadURL("about:blank");
+  if (esUrlSegura(url) || String(url).startsWith("file:")) {
+    if (/^https?:/i.test(url)) {
+      const permiso = evaluarUrl(url, politicaUrlActiva());
+      if (!permiso.permitido) {
+        shellView?.webContents.send("policy:blocked", { url, motivo: permiso.motivo });
+        view.webContents.loadURL("about:blank");
+      } else {
+        view.webContents.loadURL(url);
+      }
+    } else {
+      view.webContents.loadURL(url);
+    }
+  } else {
+    view.webContents.loadURL("about:blank");
+  }
   return tab;
 }
 
@@ -246,9 +1249,16 @@ function activarTab(id) {
   enviarTabs();
 }
 
+const closedTabs = [];
+const MAX_CLOSED = 20;
+
 function cerrarTab(id) {
   const tab = tabs.get(id);
   if (!tab) return;
+  if (/^https?:\/\//i.test(tab.url || "")) {
+    closedTabs.push({ url: tab.url, title: tab.title || tab.url, privada: Boolean(tab.privada) });
+    if (closedTabs.length > MAX_CLOSED) closedTabs.shift();
+  }
   if (activeId === id) win?.contentView.removeChildView(tab.view);
   tab.view.webContents.close();
   tabs.delete(id);
@@ -259,6 +1269,17 @@ function cerrarTab(id) {
     activarTab([...tabs.keys()][0]);
   }
   enviarTabs();
+}
+
+function reabrirTabCerrada() {
+  while (closedTabs.length) {
+    const ultima = closedTabs.pop();
+    if (!ultima || !/^https?:\/\//i.test(ultima.url)) continue;
+    const tab = crearTab(ultima.url, ultima.privada);
+    activarTab(tab.id);
+    return tab.id;
+  }
+  return null;
 }
 
 function tabActiva() {
@@ -282,6 +1303,225 @@ function mostrarPanel(kind) {
   shellView.webContents.send("panel:open-request", kind);
 }
 
+function esContextoShell(evento) {
+  return Boolean(
+    shellView &&
+      !shellView.webContents.isDestroyed() &&
+      evento?.sender?.id === shellView.webContents.id,
+  );
+}
+
+function extensionPublica(registro) {
+  const matches = [...new Set(registro.contentScripts.flatMap((script) => script.matches))];
+  return {
+    key: registro.id,
+    id: registro.id,
+    name: registro.name,
+    version: registro.version,
+    description: registro.description,
+    manifestVersion: 3,
+    permissions: [...registro.permissions],
+    permissionDetails: registro.permissions.map((id) => describirPermiso(id)).filter(Boolean),
+    hostPermissions: matches,
+    matches,
+    warnings: [],
+    enabled: registro.enabled,
+    loaded: registro.enabled,
+    managed: true,
+    status: registro.enabled ? "active" : "disabled",
+    error: extensionErrors.get(registro.id) || null,
+    actionTitle: registro.action?.defaultTitle || null,
+    installedAt: registro.installedAt,
+    updatedAt: registro.updatedAt,
+    source: registro.source,
+  };
+}
+
+function estadoExtensiones() {
+  if (!extensionStore) {
+    return { ok: true, ready: false, empty: true, active: 0, developerMode: false, extensions: [] };
+  }
+  const extensiones = extensionStore.list().map(extensionPublica);
+  return {
+    ok: true,
+    ready: true,
+    empty: extensiones.length === 0,
+    active: extensiones.filter((extension) => extension.enabled).length,
+    developerMode: extensionStore.developerMode(),
+    extensions: extensiones,
+  };
+}
+
+function registrarErrorExtension(id, error) {
+  const mensaje = recorte(String(error?.message || error || "error_desconocido"), 400);
+  extensionErrors.set(id, mensaje);
+}
+
+function limpiarErrorExtension(id) {
+  extensionErrors.delete(id);
+}
+
+function mundoExtension(tab, id) {
+  if (!tab.extensionWorlds) tab.extensionWorlds = new Map();
+  if (!tab.extensionWorlds.has(id)) {
+    extensionWorldSeq += 1;
+    tab.extensionWorlds.set(id, 1000 + (extensionWorldSeq % 100000000));
+  }
+  return tab.extensionWorlds.get(id);
+}
+
+async function insertarCssExtension(tab, extension, ruta) {
+  const wc = tab.view.webContents;
+  if (!wc || wc.isDestroyed()) return;
+  if (!tab.extensionCss) tab.extensionCss = new Map();
+  const porExtension = tab.extensionCss.get(extension.id) || new Map();
+  if (porExtension.has(ruta)) return;
+  const css = extensionInstaller.leerArchivo(extension.id, ruta);
+  const key = await wc.insertCSS(css, { cssOrigin: "author" });
+  porExtension.set(ruta, key);
+  tab.extensionCss.set(extension.id, porExtension);
+}
+
+async function inyectarContentScriptsEnTab(tab, runAt) {
+  if (!extensionStore || !extensionInstaller || !tab || tab.privada) return;
+  const wc = tab.view.webContents;
+  if (!wc || wc.isDestroyed()) return;
+  const url = wc.getURL();
+  const seleccion = seleccionarParaUrl(extensionStore.list(), url, {
+    privada: tab.privada,
+    politica: politicaUrlActiva(),
+    runAt,
+  });
+  for (const { extension, contentScripts } of seleccion) {
+    for (const script of contentScripts) {
+      for (const ruta of script.css) {
+        try {
+          await insertarCssExtension(tab, extension, ruta);
+        } catch (error) {
+          registrarErrorExtension(extension.id, `${ruta}: ${error?.message || error}`);
+        }
+      }
+      for (const ruta of script.js) {
+        if (wc.isDestroyed()) return;
+        try {
+          const codigo = extensionInstaller.leerArchivo(extension.id, ruta);
+          await wc.executeJavaScriptInIsolatedWorld(mundoExtension(tab, extension.id), [{ code: codigo }], false);
+        } catch (error) {
+          registrarErrorExtension(extension.id, `${ruta}: ${error?.message || error}`);
+        }
+      }
+    }
+  }
+}
+
+async function retirarCssExtension(extensionId) {
+  for (const tab of tabs.values()) {
+    const porExtension = tab.extensionCss?.get(extensionId);
+    if (!porExtension) continue;
+    for (const key of porExtension.values()) {
+      try {
+        await tab.view.webContents.removeInsertedCSS(key);
+      } catch {
+        /* la pestaña pudo navegar o cerrarse */
+      }
+    }
+    tab.extensionCss.delete(extensionId);
+  }
+}
+
+async function aplicarExtensionEnTabs(registro) {
+  if (!registro?.enabled) return;
+  for (const tab of [...tabs.values()]) {
+    if (tab.privada) continue;
+    await inyectarContentScriptsEnTab(tab, "document_end");
+    await inyectarContentScriptsEnTab(tab, "document_idle");
+  }
+}
+
+function detalleErrorExtension(error) {
+  if (error instanceof ExtensionError) {
+    return {
+      ok: false,
+      error: error.codigo,
+      detail: error.message,
+      errors: error.errores.map((item) => item?.mensaje || item?.codigo).filter(Boolean),
+    };
+  }
+  return { ok: false, error: "instalacion_fallida", detail: String(error?.message || error || "error_desconocido") };
+}
+
+function resultadoInstalacion(registro) {
+  return { ok: true, extension: extensionPublica(registro), warnings: [] };
+}
+
+async function instalarExtension(tipo) {
+  if (!extensionStore || !extensionInstaller) return { ok: false, error: "extension_manager_no_disponible" };
+  if (tipo === "folder" && !extensionStore.developerMode()) {
+    return {
+      ok: false,
+      error: "developer_mode_requerido",
+      detail: "Activa el modo desarrollador en Ajustes → Extensiones para instalar carpetas sin empaquetar.",
+    };
+  }
+  const opciones = tipo === "folder"
+    ? { properties: ["openDirectory"], title: "Instalar extensión desde carpeta" }
+    : { properties: ["openFile"], filters: [{ name: "Extensión ZIP", extensions: ["zip"] }], title: "Instalar extensión desde ZIP" };
+  const seleccion = await dialog.showOpenDialog(win, opciones);
+  if (seleccion.canceled || !seleccion.filePaths[0]) return { ok: false, error: "cancelado" };
+  try {
+    let registro;
+    if (tipo === "folder") {
+      registro = extensionInstaller.instalarDesdeCarpeta(seleccion.filePaths[0]);
+    } else {
+      const ruta = seleccion.filePaths[0];
+      const info = fs.statSync(ruta);
+      if (!info.isFile()) return { ok: false, error: "zip_no_encontrado" };
+      if (info.size > extensionInstaller.limites.maxZipComprimido) {
+        return { ok: false, error: "zip_grande", detail: `El ZIP supera ${extensionInstaller.limites.maxZipComprimido} bytes.` };
+      }
+      registro = extensionInstaller.instalarDesdeZip(fs.readFileSync(ruta));
+    }
+    limpiarErrorExtension(registro.id);
+    await aplicarExtensionEnTabs(registro);
+    notificar("Extensión instalada", `${registro.name} · v${registro.version}`, () => abrirAjustes());
+    return resultadoInstalacion(registro);
+  } catch (error) {
+    return detalleErrorExtension(error);
+  }
+}
+
+async function instalarExtensionDesdeCarpeta() {
+  const resultado = await instalarExtension("folder");
+  if (resultado.ok) {
+    abrirAjustes();
+    return;
+  }
+  if (resultado.error === "cancelado") return;
+  await dialog.showMessageBox(win, {
+    type: "error",
+    title: "No se pudo instalar la extensión",
+    message: String(resultado.error || "error"),
+    detail: [resultado.detail, ...(resultado.errors || [])].filter(Boolean).join("\n") || "Revisa el manifest.",
+  });
+  abrirAjustes();
+}
+
+async function instalarExtensionDesdeZip() {
+  const resultado = await instalarExtension("zip");
+  if (resultado.ok) {
+    abrirAjustes();
+    return;
+  }
+  if (resultado.error === "cancelado") return;
+  await dialog.showMessageBox(win, {
+    type: "error",
+    title: "No se pudo instalar la extensión",
+    message: String(resultado.error || "error"),
+    detail: [resultado.detail, ...(resultado.errors || [])].filter(Boolean).join("\n") || "Revisa el manifest.",
+  });
+  abrirAjustes();
+}
+
 function irAInicio() {
   tabActiva()?.view.webContents.loadURL(START_URL);
 }
@@ -295,10 +1535,190 @@ function mostrarAcercaDe() {
   });
 }
 
-function abrirEnTab(url) {
-  const tab = crearTab(url);
+/** Muestra el device_id local y permite copiarlo; no hay secreto ni red. */
+function mostrarIdDispositivo() {
+  if (!devicePairingStore) return;
+  const deviceId = devicePairingStore.id();
+  const opciones = {
+    type: "info",
+    title: "Emparejar dispositivo",
+    message: "ID de este dispositivo",
+    detail: `${deviceId}\n\nEste identificador es local y no contiene secretos. Úsalo para emparejar Barry con tu cuenta o panel.`,
+    buttons: ["Copiar ID", "Cerrar"],
+    defaultId: 0,
+    cancelId: 1,
+  };
+  const promesa = win && !win.isDestroyed()
+    ? dialog.showMessageBox(win, opciones)
+    : dialog.showMessageBox(opciones);
+  void promesa.then((respuesta) => {
+    if (respuesta.response !== 0) return;
+    clipboard.writeText(deviceId);
+    notificar("ID de dispositivo copiado", deviceId, () => mostrarVentana());
+  });
+}
+
+/** Ejecuta solo las acciones declarativas permitidas por el scheduler. */
+async function ejecutarTareaProgramada(tarea) {
+  if (tarea.type === "open_url") {
+    abrirEnTab(tarea.payload.url);
+    return;
+  }
+  if (tarea.type === "search") {
+    abrirEnTab(`${SEARCH_PAGE_URL}?q=${encodeURIComponent(tarea.payload.query)}`);
+    return;
+  }
+  if (tarea.type === "notify") {
+    notificar("Recordatorio de Barry", tarea.payload.message, () => mostrarVentana());
+    return;
+  }
+  throw new Error("tipo_no_soportado");
+}
+
+async function tickScheduler() {
+  if (!schedulerStore) return;
+  try {
+    const resultado = await schedulerStore.processDue(Date.now(), ejecutarTareaProgramada);
+    for (const tarea of resultado.resultados) {
+      // El recordatorio ya mostró su propia notificación.
+      if (tarea.type === "notify") continue;
+      notificar(
+        tarea.ok ? "Tarea programada completada" : "Tarea programada fallida",
+        tarea.ok ? tarea.label : `${tarea.label}: ${tarea.error}`,
+        () => {
+          mostrarVentana();
+          abrirAjustes();
+        },
+      );
+    }
+    if (resultado.resultados.length && shellView && !shellView.webContents.isDestroyed()) {
+      shellView.webContents.send("scheduler:update", schedulerStore.list());
+    }
+  } catch {
+    /* el tick no debe tumbar el navegador */
+  }
+}
+
+function iniciarScheduler() {
+  if (schedulerTimer || !schedulerStore) return;
+  schedulerTimer = setInterval(() => {
+    void tickScheduler();
+  }, 30_000);
+  schedulerTimer.unref?.();
+  const arranque = setTimeout(() => {
+    void tickScheduler();
+  }, 4_000);
+  arranque.unref?.();
+}
+
+/**
+ * Inicializa electron-updater solo con feed propio. Sin feed no se importa el
+ * paquete ni se consulta la red; no existe fallback a GitHub.
+ */
+function crearActualizador() {
+  const feed = feedDesdeEnv();
+  let autoUpdater = null;
+  if (feed) {
+    try {
+      ({ autoUpdater } = require("electron-updater"));
+    } catch {
+      autoUpdater = null;
+    }
+  }
+  updateManager = new UpdateManager({
+    feed,
+    autoUpdater,
+    appIsPackaged: app.isPackaged,
+    onNotify: (aviso) => {
+      if (aviso?.kind === "available") {
+        notificar(aviso.title, aviso.body, () => abrirAjustes());
+        return;
+      }
+      if (aviso?.kind === "ready") {
+        const reiniciarEInstalar = () => {
+          if (updateManager?.install() !== true) abrirAjustes();
+        };
+        notificar(aviso.title, aviso.body, reiniciarEInstalar, {
+          actions: [{ type: "button", text: "Reiniciar e instalar" }],
+          onAction: reiniciarEInstalar,
+        });
+      }
+    },
+    onStatus: (estado) => {
+      if (shellView && !shellView.webContents.isDestroyed()) {
+        shellView.webContents.send("updates:update", estado);
+      }
+    },
+  });
+  updateManager.scheduleAutoCheck();
+  return updateManager;
+}
+
+function abrirEnTab(url, privada = false) {
+  const tab = crearTab(url, privada);
   activarTab(tab.id);
   return tab.id;
+}
+
+/**
+ * Traducción con disclosure HITL: Barry no tiene traductor propio todavía, así
+ * que el usuario confirma antes de enviar la URL a un servicio externo (Google
+ * Translate). Nunca se envía la URL en silencio.
+ */
+function traducirPagina() {
+  const t = tabActiva();
+  if (!t) return;
+  let destino;
+  try {
+    const u = new URL(t.url);
+    const host = u.hostname.replace(/\./g, "-");
+    destino = `https://${host}.translate.goog${u.pathname}${u.search ? `${u.search}&` : "?"}_x_tr_sl=auto&_x_tr_tl=es&_x_tr_hl=es`;
+  } catch {
+    destino = `https://translate.google.com/?sl=auto&tl=es&text=${encodeURIComponent(t.url)}&op=translate`;
+  }
+  void dialog
+    .showMessageBox(win, {
+      type: "question",
+      title: "Traducción externa",
+      message: "¿Abrir esta página en un traductor externo?",
+      detail: "La traducción usa un servicio externo de Google y envía la URL fuera de Barry. JUXA no procesa ni conserva el contenido.",
+      buttons: ["Abrir traductor", "Cancelar"],
+      defaultId: 1,
+      cancelId: 1,
+      noLink: true,
+    })
+    .then(({ response }) => {
+      if (response === 0) abrirEnTab(destino);
+    })
+    .catch(() => {});
+}
+
+/**
+ * Modo lectura: extrae el artículo de la página activa (heurística propia,
+ * clean-room) y lo muestra como overlay del shell. La página original sigue
+ * abierta en su pestaña; el modo lectura no navega ni persiste nada.
+ */
+async function abrirModoLectura() {
+  const tab = tabActiva();
+  if (!tab || !shellView || shellView.webContents.isDestroyed()) return;
+  const url = tab.url || "";
+  panelKind = "reader";
+  actualizarBounds();
+  if (!/^https?:\/\//i.test(url)) {
+    shellView.webContents.send("reader:show", { titulo: "", autor: "", html: "", texto: "", host: "", url, noDisponible: true });
+    return;
+  }
+  try {
+    const html = await tab.view.webContents.executeJavaScript("document.documentElement.outerHTML");
+    const articulo = extraerArticuloLector(String(html || ""), { url });
+    if (!articulo.texto) {
+      shellView.webContents.send("reader:show", { ...articulo, sinContenido: true });
+      return;
+    }
+    shellView.webContents.send("reader:show", articulo);
+  } catch {
+    shellView.webContents.send("reader:show", { titulo: "", autor: "", html: "", texto: "", host: "", url, error: true });
+  }
 }
 
 /**
@@ -313,32 +1733,47 @@ function abrirMenuBarry() {
     { label: "Cuenta y sesiones…", click: abrirAjustes },
     { type: "separator" },
     { label: "Nueva pestaña", accelerator: "CmdOrCtrl+T", click: () => abrirEnTab(START_URL) },
+    { label: "Nueva pestaña de incógnito", accelerator: "CmdOrCtrl+Shift+N", click: () => abrirEnTab(START_URL, true) },
+    { label: "Nueva ventana de incógnito", click: () => { crearVentanaPrivada(); } },
+    {
+      label: "Agrupar pestaña",
+      submenu: [
+        ...Object.entries(GRUPOS_TAB).map(([nombre, color]) => ({
+          label: nombre.charAt(0).toUpperCase() + nombre.slice(1),
+          click: () => {
+            const t = tabActiva();
+            if (!t) return;
+            t.grupo = nombre;
+            void color;
+            enviarTabs();
+          },
+        })),
+        { type: "separator" },
+        { label: "Quitar grupo", click: () => { const t = tabActiva(); if (t) { t.grupo = null; enviarTabs(); } } },
+      ],
+    },
+    { label: "Instalar extensión desde carpeta…", click: () => void instalarExtensionDesdeCarpeta() },
+    { label: "Instalar extensión desde ZIP…", click: () => void instalarExtensionDesdeZip() },
+    { label: "Copiar vínculo", click: () => { const t = tabActiva(); if (t) clipboard.writeText(t.url); } },
+    { label: "Compartir QR", click: () => shellView?.webContents.send("qr:open") },
+    { label: "Traducir página (servicio externo)…", click: traducirPagina },
+    { label: "Modo lectura", click: () => void abrirModoLectura() },
+    { label: "Buscar en página", accelerator: "CmdOrCtrl+F", click: () => shellView?.webContents.send("find:open") },
+    { label: "Guardar página…", accelerator: "CmdOrCtrl+S", click: () => { const t = tabActiva(); if (t) void t.view.webContents.savePage(path.join(app.getPath("downloads"), `${(t.title||"pagina").replace(/[^a-z0-9-_ ]/gi,"").slice(0,60)||"pagina"}.html`), "HTMLComplete"); } },
+    { label: "Imprimir…", accelerator: "CmdOrCtrl+P", click: () => tabActiva()?.view.webContents.print({}) },
+    { type: "separator" },
     { label: "Historial", click: () => mostrarPanel("history") },
     { label: "Favoritos", click: () => mostrarPanel("favorites") },
     { label: "Descargas", click: () => mostrarPanel("downloads") },
-    {
-      label: "Extensiones",
-      click: () => {
-        void dialog
-          .showMessageBox(win, {
-            type: "info",
-            title: "Extensiones",
-            message: "Las extensiones se gestionan en el panel Barry del harness.",
-            detail: "El runtime de extensiones requiere BARRY Native/Companion; esta app abre el panel para gestionarlas.",
-            buttons: ["Abrir Harness", "Cancelar"],
-            defaultId: 0,
-            cancelId: 1,
-          })
-          .then((r) => {
-            if (r.response === 0) abrirEnTab(HARNESS_URL);
-          });
-      },
-    },
+    { label: "Extensiones…", click: abrirAjustes },
     { type: "separator" },
     { label: "Abrir JUXA", click: () => abrirEnTab("https://juxa.io") },
     { label: "Abrir Harness", click: () => abrirEnTab(HARNESS_URL) },
     { label: "Abrir JXMail", click: () => abrirEnTab(JXMAIL_URL) },
     { type: "separator" },
+    { label: "Archivos locales…", click: abrirAjustes },
+    { label: "Tareas programadas…", click: abrirAjustes },
+    { label: "ID de dispositivo…", click: mostrarIdDispositivo },
     { label: "Ajustes…", accelerator: "CmdOrCtrl+,", click: abrirAjustes },
     { label: "Acerca de Barry", click: mostrarAcercaDe },
     { type: "separator" },
@@ -361,7 +1796,7 @@ function construirMenu() {
           {
             label: app.name,
             submenu: [
-              { label: "Acerca de Barry", click: about },
+              { label: "Acerca de Barry by JUXA", click: about },
               { label: "Ajustes…", accelerator: "Cmd+,", click: abrirAjustes },
               { type: "separator" },
               { role: "services" },
@@ -385,6 +1820,11 @@ function construirMenu() {
             const t = crearTab(START_URL);
             activarTab(t.id);
           },
+        },
+        {
+          label: "Reabrir pestaña cerrada",
+          accelerator: "CmdOrCtrl+Shift+T",
+          click: reabrirTabCerrada,
         },
         {
           label: "Cerrar pestaña",
@@ -454,19 +1894,83 @@ function construirMenu() {
       ],
     },
     {
+      label: "Herramientas",
+      submenu: [
+        { label: "Buscar en Barry", accelerator: "CmdOrCtrl+K", click: () => { const t = crearTab(SEARCH_PAGE_URL); activarTab(t.id); } },
+        { label: "Barry Safe", click: () => shell.openExternal("https://juxa.io/barry/seguridad") },
+        { type: "separator" },
+        { role: "toggleDevTools" },
+      ],
+    },
+    {
       label: "Ventana",
       submenu: [{ role: "minimize" }, { role: "zoom" }, { type: "separator" }, { role: "close" }],
     },
     {
       label: "Ayuda",
       submenu: [
-        { label: "Acerca de Barry", click: about },
+        { label: "Guía de Barry", click: () => shell.openExternal("https://docs.juxa.io") },
+        { label: "Reportar un problema", click: () => shell.openExternal("https://github.com/Juxa-Mx-Dev/juxa-barry/issues") },
+        { label: "ID de dispositivo…", click: mostrarIdDispositivo },
+        { type: "separator" },
+        { label: "Acerca de Barry by JUXA", click: about },
         { label: "JUXA", click: () => shell.openExternal("https://juxa.io") },
       ],
     },
   ];
 
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+}
+
+// Bloqueo de subrecursos (ads/trackers) en la partición del navegador.
+// Solo cancela subrecursos; la navegación del frame principal la decide
+// safe-browsing en will-navigate. Lista propia, clean-room, sin red.
+function registrarAdblock() {
+  try {
+    const ses = session.fromPartition(PARTITION);
+    ses.webRequest.onBeforeRequest({ urls: ["http://*/*", "https://*/*"] }, (detalles, callback) => {
+      if (detalles.resourceType === "mainFrame") {
+        callback({});
+        return;
+      }
+      const resultado = evaluarSubrecursoAd(detalles.url);
+      callback(resultado.bloqueado ? { cancel: true } : {});
+    });
+  } catch {
+    /* webRequest best-effort: si falla, navega sin bloqueo de subrecursos */
+  }
+}
+
+function crearVentanaPrivada() {
+  if (!app.isReady()) return null;
+  const privada = new BaseWindow({
+    width: 1100,
+    height: 760,
+    minWidth: 900,
+    minHeight: 600,
+    title: "Barry · Incógnito",
+    icon: iconoBarry(512),
+  });
+  const view = new WebContentsView({
+    webPreferences: {
+      partition: "incognito",
+      preload: path.join(__dirname, "renderer", "start-preload.js"),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+    },
+  });
+  privada.contentView.addChildView(view);
+  vistasPrivadas.add(view.webContents.id);
+  view.webContents.on("destroyed", () => vistasPrivadas.delete(view.webContents.id));
+  view.webContents.loadURL(START_URL);
+  const ajustar = () => {
+    const [width, height] = privada.getContentSize();
+    view.setBounds({ x: 0, y: 0, width, height });
+  };
+  privada.on("resize", ajustar);
+  ajustar();
+  return privada;
 }
 
 function crearVentana() {
@@ -476,6 +1980,7 @@ function crearVentana() {
     minWidth: 900,
     minHeight: 600,
     title: "Barry by JUXA",
+    icon: iconoBarry(512),
   });
 
   shellView = new WebContentsView({
@@ -487,17 +1992,60 @@ function crearVentana() {
     },
   });
   win.contentView.addChildView(shellView);
+
+  // Ctrl/Cmd+Tab cambia de pestaña; Ctrl/Cmd+Shift+Tab va atrás.
+  shellView.webContents.on("before-input-event", (evento, input) => {
+    // Buscar en pestañas (Cmd/Ctrl+Shift+A), como Chrome.
+    if (input.type === "keyDown" && (input.control || input.meta) && input.shift && String(input.key).toLowerCase() === "a") {
+      evento.preventDefault();
+      shellView.webContents.send("tabs:search");
+      return;
+    }
+    // Cambiar de pestaña con Cmd/Ctrl+1..9 (paridad Chrome/DDG).
+    if (input.type === "keyDown" && (input.control || input.meta) && !input.alt) {
+      const indice = indiceTab(input.code || input.key, tabs.size);
+      if (indice >= 0) {
+        evento.preventDefault();
+        const ids = [...tabs.keys()];
+        if (ids[indice]) activarTab(ids[indice]);
+        return;
+      }
+    }
+    if (input.type !== "keyDown" || input.key !== "Tab") return;
+    if (!(input.control || input.meta)) return;
+    evento.preventDefault();
+    const lista = [...tabs.keys()];
+    if (lista.length < 2) return;
+    const indice = lista.indexOf(activeId);
+    const paso = input.shift ? -1 : 1;
+    const siguiente = lista[(indice + paso + lista.length) % lista.length];
+    if (siguiente) activarTab(siguiente);
+  });
+
   shellView.webContents.loadFile(path.join(__dirname, "renderer", "index.html"));
+  shellView.webContents.on("did-finish-load", () => {
+    omniboxAbierto = false;
+    actualizarBounds();
+  });
 
   win.on("resize", actualizarBounds);
+  win.on("close", (evento) => {
+    // Mac/Windows: cerrar oculta a bandeja. "Salir" (bandeja o Cmd+Q) sí cierra.
+    if (saliendo || !tray) return;
+    if (!ES_MAC && !ES_WIN) return;
+    evento.preventDefault();
+    win.hide();
+  });
   win.on("closed", () => {
     win = null;
     shellView = null;
   });
 
-  historyStore = new HistoryStore(path.join(app.getPath("userData"), "history.json"));
-  settingsStore = new SettingsStore(path.join(app.getPath("userData"), "settings.json"));
-  bookmarksStore = new BookmarksStore(path.join(app.getPath("userData"), "bookmarks.json"));
+  const perfilActivo = profileStore?.active()?.id || "principal";
+  historyStore = new HistoryStore(path.join(app.getPath("userData"), `history-${perfilActivo}.json`));
+  settingsStore = new SettingsStore(path.join(app.getPath("userData"), `settings-${perfilActivo}.json`));
+  bookmarksStore = new BookmarksStore(path.join(app.getPath("userData"), `bookmarks-${perfilActivo}.json`));
+  cwvStore = new CWVStore(path.join(app.getPath("userData"), `cwv-${perfilActivo}.json`));
   const motorGuardado = settingsStore.get("searchEngine", "barry");
   searchEngine = Object.prototype.hasOwnProperty.call(SEARCH_ENGINES, motorGuardado)
     ? motorGuardado
@@ -505,20 +2053,125 @@ function crearVentana() {
   searchTemplate = SEARCH_ENGINES[searchEngine];
   registrarDescargas();
   construirMenu();
-  const inicial = crearTab(START_URL);
+  const sesion = leerSesion();
+  const entradas = sesion?.tabs?.length ? sesion.tabs : null;
+  const inicial = entradas ? restaurarTabSesion(entradas[0]) : crearTab(START_URL);
+  if (entradas) {
+    for (const entrada of entradas.slice(1)) restaurarTabSesion(entrada);
+    const idx = Number.isInteger(sesion.activeIndex) ? sesion.activeIndex : 0;
+    const ids = [...tabs.keys()];
+    if (ids[idx]) activarTab(ids[idx]);
+  }
   activarTab(inicial.id);
   actualizarBounds();
 }
 
 ipcMain.handle("tabs:list", () => ({
   activeId,
-  tabs: [...tabs.values()].map((t) => ({ id: t.id, url: t.url, title: t.title })),
+  tabs: [...tabs.values()].map(tabPublico),
 }));
 
 ipcMain.handle("tabs:new", (_e, url = START_URL) => {
   const tab = crearTab(url);
   activarTab(tab.id);
   return tab.id;
+});
+
+ipcMain.handle("tabs:reopen", () => reabrirTabCerrada());
+
+// Descargas: pausar/reanudar por id (Electron DownloadItem).
+ipcMain.handle("downloads:pause", (_e, id) => {
+  const item = downloadItems.get(id);
+  if (!item) return false;
+  try { item.pause(); } catch { return false; }
+  const entrada = downloads.find((d) => d.id === id);
+  if (entrada) entrada.status = "paused";
+  enviarPanel();
+  return true;
+});
+
+ipcMain.handle("downloads:resume", (_e, id) => {
+  const item = downloadItems.get(id);
+  if (!item || !item.canResume()) return false;
+  try { item.resume(); } catch { return false; }
+  const entrada = downloads.find((d) => d.id === id);
+  if (entrada) entrada.status = "downloading";
+  enviarPanel();
+  return true;
+});
+
+// Acciones de la bandeja de descargas: abrir, mostrar en carpeta, cancelar y
+// quitar del listado (Chrome/DDG tienen estas tres superficies).
+ipcMain.handle("downloads:open", async (_e, id) => {
+  const entrada = downloads.find((d) => d.id === id);
+  if (!entrada?.path) return false;
+  try {
+    const error = await shell.openPath(entrada.path);
+    return !error;
+  } catch {
+    return false;
+  }
+});
+ipcMain.handle("downloads:show", (_e, id) => {
+  const entrada = downloads.find((d) => d.id === id);
+  if (!entrada?.path) return false;
+  try {
+    shell.showItemInFolder(entrada.path);
+    return true;
+  } catch {
+    return false;
+  }
+});
+ipcMain.handle("downloads:cancel", (_e, id) => {
+  const item = downloadItems.get(id);
+  if (item) {
+    try { item.cancel(); } catch { /* ya terminó */ }
+  }
+  const entrada = downloads.find((d) => d.id === id);
+  if (entrada && (entrada.status === "downloading" || entrada.status === "paused")) {
+    entrada.status = "cancelled";
+  }
+  enviarPanel();
+  return true;
+});
+ipcMain.handle("downloads:remove", (_e, id) => {
+  const item = downloadItems.get(id);
+  if (item) {
+    try { item.cancel(); } catch { /* ya terminó */ }
+    downloadItems.delete(id);
+  }
+  const indice = downloads.findIndex((d) => d.id === id);
+  if (indice >= 0) downloads.splice(indice, 1);
+  if (shellView && !shellView.webContents.isDestroyed()) {
+    shellView.webContents.send("downloads:update", downloads);
+  }
+  enviarPanel();
+  return true;
+});
+
+ipcMain.handle("tabs:mute", (_e, id) => {
+  const tab = tabs.get(id);
+  if (!tab) return null;
+  const silenciado = !tab.view.webContents.isAudioMuted();
+  tab.view.webContents.setAudioMuted(silenciado);
+  enviarTabs();
+  return silenciado;
+});
+
+ipcMain.handle("tabs:duplicate", (_e, id) => {
+  const tab = tabs.get(id);
+  if (!tab) return null;
+  const nueva = crearTab(tab.url, Boolean(tab.privada));
+  activarTab(nueva.id);
+  return nueva.id;
+});
+
+ipcMain.handle("tabs:pin", (_e, id) => {
+  const tab = tabs.get(id);
+  if (!tab) return null;
+  tab.pinned = !tab.pinned;
+  enviarTabs();
+  return Boolean(tab.pinned);
 });
 
 ipcMain.handle("tabs:close", (_e, id) => {
@@ -573,6 +2226,7 @@ function datosPanel() {
 
 ipcMain.handle("panel:open", (_e, kind) => {
   const permitidos = new Set(["history", "downloads", "settings", "favorites"]);
+  omniboxAbierto = false;
   panelKind = permitidos.has(kind) ? kind : "history";
   actualizarBounds();
   enviarPanel();
@@ -584,8 +2238,22 @@ ipcMain.handle("panel:close", () => {
   return true;
 });
 ipcMain.handle("panel:data", () => datosPanel());
+ipcMain.handle("omnibox:set-open", (_e, abierto) => {
+  const valor = abierto === true;
+  if (valor === omniboxAbierto) return true;
+  omniboxAbierto = valor;
+  actualizarBounds();
+  return true;
+});
 ipcMain.handle("menu:open", () => {
   abrirMenuBarry();
+  return true;
+});
+ipcMain.handle("reader:close", () => {
+  if (panelKind === "reader") {
+    panelKind = null;
+    actualizarBounds();
+  }
   return true;
 });
 ipcMain.handle("privacy:clear", async () => {
@@ -600,7 +2268,9 @@ ipcMain.handle("privacy:clear", async () => {
     cancelId: 0,
   });
   if (respuesta.response !== 1) return false;
-  await session.fromPartition(PARTITION).clearStorageData();
+  await session.fromPartition(PARTITION).clearStorageData({
+    storages: ["cookies", "cachestorage", "indexdb", "localstorage", "shadercache", "websql", "serviceworkers"],
+  });
   historyStore?.clear();
   return true;
 });
@@ -643,6 +2313,7 @@ async function buscarEnMotor(q) {
       resultados: ranked.resultados,
       total: ranked.resultados.length,
       intencion: ranked.intencion,
+      oficial: ranked.oficial ?? null,
     };
   } catch (error) {
     return { ok: false, error: error?.name === "AbortError" ? "timeout" : "network" };
@@ -651,36 +2322,42 @@ async function buscarEnMotor(q) {
   }
 }
 
-ipcMain.handle("start:web-search", async (_e, texto) => {
-  const q = String(texto || "").trim();
+async function buscarWeb(q, count = 10, vertical = "web") {
   if (!q) return { ok: false, error: "empty" };
-  const claveCache = q.toLowerCase();
+  const limite = Math.max(5, Math.min(20, Number(count) || 10));
+  const tipo = ["web", "images", "news", "videos"].includes(vertical) ? vertical : "web";
+  const claveCache = `${q.toLowerCase()}|${limite}|${tipo}`;
   const enCache = busquedasCache.get(claveCache);
   if (enCache && enCache.expira > Date.now()) return enCache.data;
   if (BARRY_SEARCH_KEY) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 15000);
     try {
-      const respuesta = await fetch(`${BARRY_SEARCH_URL}/api/v1/web/native/search`, {
+      const respuesta = await fetch(`${BARRY_SEARCH_URL}/api/v1/search`, {
         method: "POST",
         headers: {
           "content-type": "application/json",
           "x-barry-search-key": BARRY_SEARCH_KEY,
         },
-        body: JSON.stringify({ query: q, count: 10 }),
+        body: JSON.stringify({ query: q, count: limite, vertical: tipo }),
         signal: controller.signal,
       });
       if (respuesta.ok) {
         const data = await respuesta.json();
-        const ranked = rankearResultados(
-          Array.isArray(data.resultados) ? data.resultados : [],
-          q,
-        );
+        const crudos = Array.isArray(data.results)
+          ? data.results
+          : Array.isArray(data.resultados)
+            ? data.resultados
+            : [];
+        const ranked = rankearResultados(crudos, q);
         const resultado = {
           ok: true,
           resultados: ranked.resultados,
           total: ranked.resultados.length,
           intencion: ranked.intencion,
+          oficial: ranked.oficial ?? null,
+          tipos: Array.isArray(data.tipos) ? data.tipos : [],
+          relacionadas: Array.isArray(data.relacionadas) ? data.relacionadas : [],
         };
         busquedasCache.set(claveCache, { expira: Date.now() + BUSQUEDA_TTL_MS, data: resultado });
         return resultado;
@@ -696,6 +2373,254 @@ ipcMain.handle("start:web-search", async (_e, texto) => {
     busquedasCache.set(claveCache, { expira: Date.now() + BUSQUEDA_TTL_MS, data: resultado });
   }
   return resultado;
+}
+
+ipcMain.handle("start:web-search", async (_e, entrada) => {
+  const q = String(typeof entrada === "string" ? entrada : entrada?.query ?? "").trim();
+  const count = typeof entrada === "object" ? entrada?.count : 20;
+  const vertical = typeof entrada === "object" ? entrada?.vertical : "web";
+  if (!q) return { ok: false, error: "empty" };
+  return buscarWeb(q, count, vertical);
+});
+
+ipcMain.handle("start:ia", async (_e, prompt) => {
+  const texto = String(prompt ?? "").trim().slice(0, 300);
+  // Paridad con la web: abrir el panel Barry IA; desde ahí se continúa al harness.
+  const url = `${BARRY_SEARCH_URL}/search/?ia=1${texto ? `&prompt=${encodeURIComponent(texto)}` : ""}`;
+  const tab = crearTab(url, false);
+  activarTab(tab.id);
+  return true;
+});
+
+/**
+ * AI Overview vía BFF del harness: la llave del motor y del modelo siguen
+ * server-side. Mismo contrato que la búsqueda (`x-barry-search-key`).
+ */
+function categoriaDeConsulta(texto) {
+  const q = String(texto || "").toLowerCase();
+  if (/\b(contrato|demanda|ley|c[oó]digo|jurisprudencia|arrendamiento|despido|amparo|notar[ií]a|abogad[oa]|legal|cl[aá]usula)\b/.test(q)) return "legal";
+  if (/\b(s[ií]ntomas?|enfermedad|medicamento|dosis|salud|m[eé]dic[oa]|cl[ií]nica|terapia)\b/.test(q)) return "salud";
+  if (/\b(inversi[oó]n|cr[eé]dito|hipoteca|finanzas|banco|seguro|inter[eé]s|cfdi)\b/.test(q)) return "finanzas";
+  if (/\b(cerca de m[ií]|notar[ií]a|ciudad|colonia|alcald[ií]a|delegaci[oó]n|near me|local)\b/.test(q)) return "local";
+  if (/\b(comprar|precio|cotizaci[oó]n|contratar|reservar|suscripci[oó]n|plan)\b/.test(q)) return "transaccional";
+  if (/\b(productividad|software|herramienta|automatiza|documento|crm|flujo|despacho)\b/.test(q)) return "productividad";
+  return "general";
+}
+const CATEGORIAS_ADS_SENSIBLES = new Set(["legal", "salud", "finanzas"]);
+
+async function overviewDesdeBff(q, fuentes) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), OVERVIEW_TIMEOUT_MS);
+  try {
+    const respuesta = await fetch(`${BARRY_SEARCH_URL}/api/v1/overview`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-barry-search-key": BARRY_SEARCH_KEY,
+      },
+      body: JSON.stringify({ query: q, fuentes }),
+      signal: controller.signal,
+    });
+    if (respuesta.status === 401 || respuesta.status === 403) {
+      return { ok: false, error: "unauthorized" };
+    }
+    if (respuesta.status === 429) return { ok: false, error: "quota" };
+    if (!respuesta.ok) return { ok: false, error: `http_${respuesta.status}` };
+    const data = await respuesta.json();
+    const overview = limpiarOverview(data?.overview);
+    if (!overview) return { ok: false, error: "empty" };
+    return {
+      ok: true,
+      overview,
+      citas: Array.isArray(data?.citas) ? data.citas : [],
+      pendiente: data?.pendiente === true,
+      fuentes: Array.isArray(data?.fuentes) ? data.fuentes : [],
+      via: "bff",
+    };
+  } catch (error) {
+    return { ok: false, error: error?.name === "AbortError" ? "timeout" : "network" };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Fallback directo para desarrollo sin BFF: la llave vive solo aquí. */
+async function overviewDirecto(q, fuentes) {
+  if (!DEEPSEEK_API_KEY) return { ok: false, error: "no_key" };
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), OVERVIEW_TIMEOUT_MS);
+  try {
+    const respuesta = await fetch(`${DEEPSEEK_BASE_URL}/v1/chat/completions`, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${DEEPSEEK_API_KEY}`,
+        "content-type": "application/json",
+        accept: "application/json",
+      },
+      body: JSON.stringify({
+        model: OVERVIEW_MODEL,
+        messages: construirMensajesOverview(q, fuentes),
+        temperature: 0.2,
+        max_tokens: 900,
+        stream: false,
+      }),
+      signal: controller.signal,
+    });
+    if (respuesta.status === 401 || respuesta.status === 403) {
+      return { ok: false, error: "unauthorized" };
+    }
+    if (respuesta.status === 429) return { ok: false, error: "quota" };
+    if (!respuesta.ok) return { ok: false, error: `http_${respuesta.status}` };
+    const data = await respuesta.json();
+    const overview = limpiarOverview(data?.choices?.[0]?.message?.content);
+    if (!overview) return { ok: false, error: "empty" };
+    const citas = citasUsadas(overview, fuentes.length);
+    // Sin cita válida no hay overview: la UI lo oculta (cite-or-abstain).
+    if (!citas.length && !esPendiente(overview)) return { ok: false, error: "sin_citas" };
+    return {
+      ok: true,
+      overview,
+      citas,
+      pendiente: esPendiente(overview),
+      fuentes: fuentes.map((f) => ({
+        titulo: f.titulo,
+        url: f.url,
+        posicion: f.posicion,
+      })),
+      via: "directo",
+    };
+  } catch (error) {
+    return { ok: false, error: error?.name === "AbortError" ? "timeout" : "network" };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+ipcMain.handle("start:web-ads", async (_e, payload) => {
+  const q = String(payload?.query ?? "").trim().slice(0, 300);
+  if (!q) return { ok: false, error: "empty" };
+  if (payload?.consent !== true) return { ok: false, error: "consent" };
+  const categoria = categoriaDeConsulta(q);
+  if (CATEGORIAS_ADS_SENSIBLES.has(categoria)) return { ok: false, error: "sensitive" };
+  const clave = `${q.toLowerCase()}|${categoria}`;
+  const enCache = adsCache.get(clave);
+  if (enCache && enCache.expira > Date.now()) return { ...enCache.data, cached: true };
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 1500);
+  try {
+    const respuesta = await fetch(`${BARRY_ADS_URL}/api/v1/ads/request`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        tenantId: BARRY_ADS_TENANT,
+        surface: "barry",
+        placement: "search_results",
+        queryCategory: categoria,
+        sessionId: payload?.sessionId,
+        consent: { ads: true, personalization: false },
+      }),
+      signal: controller.signal,
+    });
+    if (respuesta.status === 204) return { ok: false, error: "no_fill" };
+    if (!respuesta.ok) return { ok: false, error: `http_${respuesta.status}` };
+    const data = await respuesta.json();
+    if (!data.adId || !data.creative?.title || !data.creative?.url) {
+      return { ok: false, error: "invalid" };
+    }
+    const ad = {
+      ok: true,
+      adId: String(data.adId),
+      campaignId: String(data.campaignId ?? ""),
+      advertiser: String(data.advertiser ?? ""),
+      placement: "search_results",
+      disclosure: String(data.disclosure ?? "Patrocinado"),
+      trackingToken: String(data.trackingToken ?? ""),
+      creative: {
+        title: String(data.creative.title),
+        description: String(data.creative.description ?? ""),
+        url: String(data.creative.url),
+      },
+    };
+    adsCache.set(clave, { expira: Date.now() + ADS_TTL_MS, data: ad });
+    return ad;
+  } catch (error) {
+    return { ok: false, error: error?.name === "AbortError" ? "timeout" : "network" };
+  } finally {
+    clearTimeout(timer);
+  }
+});
+
+ipcMain.handle("start:web-ad-event", async (_e, payload) => {
+  const evento = payload && typeof payload === "object" ? payload : {};
+  const TIPOS = new Set(["ad_impression", "ad_click", "ad_viewable"]);
+  if (!evento.adId || !evento.campaignId || !TIPOS.has(String(evento.type))) {
+    return { ok: false, error: "invalid" };
+  }
+  try {
+    const respuesta = await fetch(`${BARRY_ADS_URL}/api/v1/ads/events`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        eventId: String(evento.eventId || `${evento.type}_${evento.adId}_${Date.now()}`),
+        type: String(evento.type),
+        adId: String(evento.adId),
+        campaignId: String(evento.campaignId),
+        surface: "barry",
+        sessionId: evento.sessionId ? String(evento.sessionId) : undefined,
+        trackingToken: evento.trackingToken ? String(evento.trackingToken) : undefined,
+        consent: { ads: true },
+      }),
+    });
+    if (!respuesta.ok) return { ok: false, http: respuesta.status };
+    const data = await respuesta.json().catch(() => ({}));
+    return {
+      ok: true,
+      billingStatus: data.billingStatus ?? null,
+      chargedMicros: Number(data.chargedMicros ?? 0),
+    };
+  } catch {
+    return { ok: false, error: "network" };
+  }
+});
+
+ipcMain.handle("start:web-overview", async (_e, payload) => {
+  const q = String(payload?.query ?? "").trim().slice(0, 300);
+  if (!q) return { ok: false, error: "empty" };
+  const fuentes = fuentesParaOverview(payload?.resultados);
+  if (!fuentes.length) return { ok: false, error: "sin_fuentes" };
+  const clave = `${q.toLowerCase()}|${fuentes.map((f) => f.url).join("|")}`;
+  const enCache = overviewsCache.get(clave);
+  if (enCache && enCache.expira > Date.now()) return { ...enCache.data, cached: true };
+
+  let resultado = null;
+  if (BARRY_SEARCH_KEY) resultado = await overviewDesdeBff(q, fuentes);
+  if (!resultado?.ok && DEEPSEEK_API_KEY) resultado = await overviewDirecto(q, fuentes);
+  if (!resultado) resultado = { ok: false, error: "no_key" };
+
+  if (resultado.ok) {
+    overviewsCache.set(clave, { expira: Date.now() + OVERVIEW_TTL_MS, data: resultado });
+    if (overviewsCache.size > 50) {
+      const ahora = Date.now();
+      for (const [k, v] of overviewsCache) {
+        if (v.expira <= ahora) overviewsCache.delete(k);
+      }
+      while (overviewsCache.size > 50) {
+        overviewsCache.delete(overviewsCache.keys().next().value);
+      }
+    }
+  }
+  return resultado;
+});
+
+ipcMain.handle("start:cuenta", async (evento) => {
+  if (evento?.sender && vistasPrivadas.has(evento.sender.id)) return null;
+  if (cuentaJxmail === null) await actualizarCuentaJxmail();
+  return cuentaJxmail;
+});
+
+ipcMain.handle("start:login", () => {
+  abrirEnTab(JXMAIL_URL);
+  return true;
 });
 
 ipcMain.handle("start:search", async (_e, texto) => {
@@ -729,8 +2654,254 @@ ipcMain.handle("settings:set-search", (_e, engine) => {
   settingsStore?.set("searchEngine", engine);
   return true;
 });
+ipcMain.handle("cwv:get", () => ({
+  enabled: cwvHabilitado(),
+  resumen: cwvStore?.resumen() || [],
+}));
+ipcMain.handle("cwv:set", (_e, habilitado) => {
+  settingsStore?.set("cwvEnabled", habilitado === true);
+  return cwvHabilitado();
+});
+ipcMain.handle("cwv:clear", () => {
+  cwvStore?.limpiar();
+  return true;
+});
+
+// Extensiones locales: instalación validada y content scripts aislados.
+// Los handlers de mutación solo aceptan al renderer del shell (Ajustes).
+ipcMain.handle("extensions:list", (evento) => {
+  if (!esContextoShell(evento)) return { ok: false, error: "origen_no_autorizado" };
+  return estadoExtensiones();
+});
+ipcMain.handle("extensions:install-folder", async (evento) => {
+  if (!esContextoShell(evento)) return { ok: false, error: "origen_no_autorizado" };
+  return instalarExtension("folder");
+});
+ipcMain.handle("extensions:install-zip", async (evento) => {
+  if (!esContextoShell(evento)) return { ok: false, error: "origen_no_autorizado" };
+  return instalarExtension("zip");
+});
+ipcMain.handle("extensions:set-developer-mode", (evento, habilitado) => {
+  if (!esContextoShell(evento)) return { ok: false, error: "origen_no_autorizado" };
+  if (!extensionStore) return { ok: false, error: "extension_manager_no_disponible" };
+  extensionStore.setDeveloperMode(habilitado === true);
+  return { ok: true, developerMode: extensionStore.developerMode() };
+});
+ipcMain.handle("extensions:set-enabled", async (evento, key, enabled) => {
+  if (!esContextoShell(evento)) return { ok: false, error: "origen_no_autorizado" };
+  if (!extensionStore || !extensionInstaller) return { ok: false, error: "extension_manager_no_disponible" };
+  const id = String(key || "");
+  const registro = extensionStore.get(id);
+  if (!registro) return { ok: false, error: "extension_no_encontrada" };
+  extensionStore.setEnabled(id, enabled === true);
+  const actualizado = extensionStore.get(id);
+  if (actualizado.enabled) {
+    limpiarErrorExtension(id);
+    await aplicarExtensionEnTabs(actualizado);
+  } else {
+    await retirarCssExtension(id);
+  }
+  return { ok: true, extension: extensionPublica(actualizado) };
+});
+ipcMain.handle("extensions:remove", async (evento, key) => {
+  if (!esContextoShell(evento)) return { ok: false, error: "origen_no_autorizado" };
+  if (!extensionStore || !extensionInstaller) return { ok: false, error: "extension_manager_no_disponible" };
+  const id = String(key || "");
+  const registro = extensionStore.get(id);
+  if (!registro) return { ok: false, error: "extension_no_encontrada" };
+  const confirmacion = await dialog.showMessageBox(win, {
+    type: "warning",
+    title: "Eliminar extensión",
+    message: `¿Eliminar ${registro.name}?`,
+    detail: "Se borra su carpeta local y sus scripts dejan de inyectarse. El JS ya ejecutado en una pestaña permanece hasta recargarla.",
+    buttons: ["Eliminar", "Cancelar"],
+    defaultId: 1,
+    cancelId: 1,
+  });
+  if (confirmacion.response !== 0) return { ok: false, error: "cancelado" };
+  try {
+    await retirarCssExtension(id);
+    const resultado = extensionInstaller.desinstalar(id);
+    limpiarErrorExtension(id);
+    return { ok: true, warning: resultado.warning || null };
+  } catch (error) {
+    return detalleErrorExtension(error);
+  }
+});
+ipcMain.handle("extensions:open-folder", async (evento) => {
+  if (!esContextoShell(evento)) return { ok: false, error: "origen_no_autorizado" };
+  if (!extensionInstaller) return { ok: false, error: "extension_manager_no_disponible" };
+  try {
+    fs.mkdirSync(extensionInstaller.filesRoot, { recursive: true });
+    const error = await shell.openPath(extensionInstaller.filesRoot);
+    return { ok: !error, detail: error || null };
+  } catch (error) {
+    return { ok: false, detail: String(error?.message || error) };
+  }
+});
+
+// Auto-arranque optativo: lo decide el usuario; nunca se activa solo.
+ipcMain.handle("startup:get", () => {
+  try {
+    return app.getLoginItemSettings().openAtLogin === true;
+  } catch {
+    return false;
+  }
+});
+ipcMain.handle("startup:set", (_e, habilitado) => {
+  try {
+    const opciones = {
+      openAtLogin: habilitado === true,
+      // Abre la ventana normal: Barry no arranca escondido sin avisar.
+      openAsHidden: false,
+    };
+    // En desarrollo el ejecutable es Electron: apuntamos al proyecto.
+    if (!app.isPackaged) {
+      opciones.path = process.execPath;
+      opciones.args = [app.getAppPath()];
+    }
+    app.setLoginItemSettings(opciones);
+    return app.getLoginItemSettings().openAtLogin === true;
+  } catch {
+    return false;
+  }
+});
+
+function estadoActualizador() {
+  return updateManager?.status() ?? {
+    enabled: false,
+    feed: null,
+    state: "disabled",
+    version: null,
+    percent: null,
+    error: null,
+    checkedAt: null,
+  };
+}
+
+ipcMain.handle("updates:status", () => estadoActualizador());
+ipcMain.handle("updates:check", async () => {
+  if (!updateManager) return estadoActualizador();
+  return updateManager.check();
+});
+ipcMain.handle("updates:download", async () => {
+  if (!updateManager) return estadoActualizador();
+  return updateManager.download();
+});
+ipcMain.handle("updates:install", () => updateManager?.install() === true);
+
+ipcMain.handle("localfiles:roots", () => ({
+  ok: true,
+  roots: localFilesStore ? localFilesStore.listRoots() : [],
+}));
+ipcMain.handle("localfiles:grant", async () => {
+  if (!localFilesStore) return { ok: false, error: "sin_store" };
+  const opcionesSeleccion = {
+    title: "Conectar carpeta local",
+    properties: ["openDirectory"],
+    buttonLabel: "Conectar",
+  };
+  const seleccion = win && !win.isDestroyed()
+    ? await dialog.showOpenDialog(win, opcionesSeleccion)
+    : await dialog.showOpenDialog(opcionesSeleccion);
+  if (seleccion.canceled || !seleccion.filePaths[0]) {
+    return { ok: false, error: "cancelado" };
+  }
+  const ruta = seleccion.filePaths[0];
+  const opcionesConfirmacion = {
+    type: "question",
+    title: "Permiso de carpeta",
+    message: "¿Permitir que Barry lea archivos de texto de esta carpeta?",
+    detail: `${ruta}\n\nBarry solo lee los archivos de esta carpeta. No se sube nada a la nube. Puedes revocar el permiso cuando quieras.`,
+    buttons: ["Conectar", "Cancelar"],
+    defaultId: 1,
+    cancelId: 1,
+  };
+  const confirmacion = win && !win.isDestroyed()
+    ? await dialog.showMessageBox(win, opcionesConfirmacion)
+    : await dialog.showMessageBox(opcionesConfirmacion);
+  if (confirmacion.response !== 0) return { ok: false, error: "cancelado" };
+  try {
+    return { ok: true, root: localFilesStore.grant(ruta) };
+  } catch (error) {
+    return { ok: false, error: String(error?.message || error) };
+  }
+});
+ipcMain.handle("localfiles:revoke", (_e, idOrPath) => ({
+  ok: localFilesStore ? localFilesStore.revoke(String(idOrPath || "")) : false,
+}));
+ipcMain.handle("localfiles:list", (_e, entrada) => {
+  if (!localFilesStore) return { ok: false, error: "sin_store" };
+  try {
+    const resultado = localFilesStore.listFiles(entrada?.rootId, {
+      limit: entrada?.limit,
+      maxDepth: entrada?.maxDepth,
+    });
+    return { ok: true, ...resultado };
+  } catch (error) {
+    return { ok: false, error: String(error?.message || error) };
+  }
+});
+ipcMain.handle("localfiles:read", (_e, entrada) => {
+  if (!localFilesStore) return { ok: false, error: "sin_store" };
+  try {
+    return {
+      ok: true,
+      ...localFilesStore.readText(entrada?.rootId, entrada?.path, {
+        maxBytes: entrada?.maxBytes,
+      }),
+    };
+  } catch (error) {
+    return { ok: false, error: String(error?.message || error) };
+  }
+});
+
+ipcMain.handle("scheduler:list", () => ({
+  ok: true,
+  tasks: schedulerStore ? schedulerStore.list() : [],
+}));
+ipcMain.handle("scheduler:add", (_e, entrada) => {
+  if (!schedulerStore) return { ok: false, error: "sin_store" };
+  try {
+    const minutos = Math.max(1, Math.min(7 * 24 * 60, Number(entrada?.enMinutos) || 5));
+    const runAt = entrada?.runAt ?? Date.now() + minutos * 60_000;
+    const tarea = schedulerStore.add(
+      {
+        type: entrada?.type,
+        label: entrada?.label,
+        payload: entrada?.payload,
+        runAt,
+        repeatMinutes: entrada?.repeatMinutes,
+      },
+      Date.now(),
+    );
+    return { ok: true, task: tarea };
+  } catch (error) {
+    return { ok: false, error: String(error?.message || error) };
+  }
+});
+ipcMain.handle("scheduler:cancel", (_e, id) => ({
+  ok: schedulerStore ? schedulerStore.cancel(String(id || "")) : false,
+}));
+
+ipcMain.handle("pairing:info", () => (devicePairingStore ? devicePairingStore.info() : null));
+ipcMain.handle("pairing:copy", () => {
+  if (!devicePairingStore) return false;
+  clipboard.writeText(devicePairingStore.text());
+  return true;
+});
 
 ipcMain.handle("history:list", () => (historyStore ? historyStore.list({ limit: 200 }) : []));
+
+// Nueva pestaña: recientes reales del perfil (sin salir del proceso).
+ipcMain.handle("start:recent", (_e, limite = 6) => {
+  if (!historyStore) return [];
+  const tope = Number.isFinite(Number(limite)) ? Math.min(12, Math.max(1, Math.floor(Number(limite)))) : 6;
+  return historyStore
+    .list({ limit: tope })
+    .filter((item) => /^https?:\/\//i.test(item.url))
+    .map((item) => ({ url: item.url, title: item.title || item.url, visitado: item.visitedAt || item.updatedAt || null }));
+});
 ipcMain.handle("bookmarks:list", () => (bookmarksStore ? bookmarksStore.list() : []));
 ipcMain.handle("bookmarks:has", (_e, url) => (bookmarksStore ? bookmarksStore.has(String(url || "")) : false));
 ipcMain.handle("bookmarks:toggle", (_e, input) => {
@@ -781,14 +2952,136 @@ ipcMain.handle("app:info", () => ({
 }));
 
 app.setName("Barry by JUXA");
+// Windows usa AppUserModelID para que las notificaciones nativas se agrupen.
+if (ES_WIN) app.setAppUserModelId("io.juxa.barry");
 // Performance: bfcache para back/forward instantáneo donde Chromium lo permita.
 app.commandLine.appendSwitch("enable-features", "BackForwardCache");
 
-app.whenReady().then(() => {
+// Una sola instancia: el segundo lanzamiento (p. ej. un deep link) se reenvía.
+const instanciaUnica = app.requestSingleInstanceLock();
+if (!instanciaUnica) app.quit();
+
+// macOS entrega los deep links por `open-url`, incluso antes de `ready`.
+app.on("open-url", (evento, url) => {
+  evento.preventDefault();
+  manejarDeepLink(url);
+});
+
+app.on("second-instance", (_evento, argv) => {
+  const enlace = enlaceEnArgv(argv);
+  if (enlace) manejarDeepLink(enlace);
+  else mostrarVentana();
+});
+
+app.whenReady().then(async () => {
+  safeBrowsing = new SafeBrowsing({ dir: path.join(app.getPath("userData"), "safe-browsing") });
+  safeBrowsing.iniciar();
+  if (!instanciaUnica) return;
+  profileStore = new ProfileStore(path.join(app.getPath("userData"), "profiles.json"));
+  PARTITION = profileStore.partitionFor(profileStore.active().id);
+  registrarAdblock();
+  const perfilPw = profileStore?.active()?.id || "principal";
+  passwordStore = new PasswordVault(
+    path.join(app.getPath("userData"), `passwords-vault-${perfilPw}.json`),
+    {
+      legacyFile: path.join(app.getPath("userData"), `passwords-${perfilPw}.json`),
+      safeStorage,
+      lockMs: LOCK_MS_DEFECTO,
+    },
+  );
+  localFilesStore = new LocalFilesStore(path.join(app.getPath("userData"), "local-files.json"));
+  schedulerStore = new SchedulerStore(path.join(app.getPath("userData"), "scheduler.json"));
+  devicePairingStore = new DevicePairingStore(path.join(app.getPath("userData"), "device-pairing.json"));
+  nativeTheme.themeSource = "system";
+  try {
+    const icono = iconoBarry(512);
+    if (!icono.isEmpty()) app.dock?.setIcon(icono);
+    app.setAboutPanelOptions({
+      applicationName: "Barry by JUXA",
+      applicationVersion: app.getVersion(),
+      version: app.getVersion(),
+      copyright: "© JX Labs, S.A. de C.V.",
+      iconPath: path.join(IDENTITY_DIR, "barry-icon-512.png"),
+    });
+  } catch {
+    /* icono best-effort */
+  }
+  // Registra juxa:// para abrir URL o búsqueda desde el sistema.
+  try {
+    if (process.defaultApp) app.setAsDefaultProtocolClient("juxa", process.execPath, [app.getAppPath()]);
+    else app.setAsDefaultProtocolClient("juxa");
+  } catch {
+    /* protocolo best-effort */
+  }
+  // Extensiones locales: estado en userData/extensions.json y archivos en
+  // userData/extensions/<id>/. Los content scripts se inyectan en las pestañas.
+  try {
+    extensionStore = new ExtensionStore(path.join(app.getPath("userData"), "extensions.json"));
+    extensionInstaller = new ExtensionInstaller({
+      filesRoot: path.join(app.getPath("userData"), "extensions"),
+      store: extensionStore,
+    });
+  } catch (error) {
+    console.error("No se pudo inicializar el runtime de extensiones:", error);
+    extensionStore = null;
+    extensionInstaller = null;
+  }
+  try {
+    permissionsStore = new PermissionsStore(path.join(app.getPath("userData"), "permissions.json"));
+  } catch (error) {
+    console.error("No se pudo inicializar el store de permisos:", error);
+    permissionsStore = null;
+  }
   crearVentana();
+  crearTray();
+  registrarAtajoGlobal();
+  iniciarScheduler();
+  crearActualizador();
+  // Comandos de emparejamiento por línea de argumentos, sin red ni secretos.
+  if (process.argv.includes("--copy-device-id")) {
+    const deviceId = devicePairingStore.id();
+    clipboard.writeText(deviceId);
+    console.log(deviceId);
+  }
+  if (process.argv.includes("--show-device-id")) {
+    mostrarVentana();
+    mostrarIdDispositivo();
+  }
+  const enlaceArranque = enlaceEnArgv(process.argv);
+  if (enlaceArranque) manejarDeepLink(enlaceArranque);
+  if (deepLinkPendiente) {
+    const pendiente = deepLinkPendiente;
+    deepLinkPendiente = null;
+    abrirRutaDeepLink(pendiente);
+  }
+  void actualizarCuentaJxmail();
   app.on("activate", () => {
-    if (!win) crearVentana();
+    if (!win || win.isDestroyed()) crearVentana();
+    else mostrarVentana();
   });
+});
+
+app.on("before-quit", () => {
+  saliendo = true;
+});
+
+app.on("will-quit", () => {
+  try {
+    globalShortcut.unregister(HOTKEY_MOSTRAR);
+  } catch {
+    /* atajo best-effort */
+  }
+  if (schedulerTimer) clearInterval(schedulerTimer);
+  schedulerTimer = null;
+  updateManager?.stop();
+  if (tray) {
+    try {
+      tray.destroy();
+    } catch {
+      /* bandeja best-effort */
+    }
+    tray = null;
+  }
 });
 
 app.on("window-all-closed", () => {
