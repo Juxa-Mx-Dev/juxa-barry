@@ -7,8 +7,8 @@ mkdirSync(out, { recursive: true });
 const env = { ...process.env, BARRY_ADS_URL: "https://juxa-ads-staging-571188952452.us-central1.run.app" };
 delete env.ELECTRON_RUN_AS_NODE;
 const app = await electron.launch({
-  executablePath: "node_modules/electron/dist/Electron.app/Contents/MacOS/Electron",
-  args: ["."],
+  executablePath: "/Applications/Barry by JUXA.app/Contents/MacOS/Barry by JUXA",
+  args: [],
   env,
 });
 const page = await app.firstWindow();
@@ -17,20 +17,21 @@ page.on("console", (m) => { if (m.type() === "error") errores.push(m.text()); })
 await page.waitForLoadState("domcontentloaded");
 await page.waitForTimeout(800);
 
+// La primera página es el shell (BaseWindow); la nueva pestaña vive en un
+// WebContentsView. Auditamos el shell real: barra de URL, pestañas y menú.
 const inicio = {
   title: await page.title(),
   url: page.url(),
-  brand: await page.locator(".brand-word").textContent().catch(() => null),
-  chips: await page.locator(".chip").count(),
-  links: await page.locator(".link").count(),
-  searchVisible: await page.locator("#q").isVisible().catch(() => false),
+  urlBar: await page.locator("#url").count(),
+  tabs: await page.locator(".barry-tab").count(),
+  botones: await page.locator("button").count(),
 };
 await page.screenshot({ path: `${out}/01-inicio.png`, fullPage: true });
 
 const t0 = Date.now();
-await page.locator("#q").fill("you tube");
-await page.locator("#q").press("Enter");
-await page.waitForTimeout(2500);
+await page.locator("#url").fill("you tube");
+await page.locator("#url").press("Enter");
+await page.waitForTimeout(3000);
 const despues = {
   url: page.url(),
   title: await page.title(),

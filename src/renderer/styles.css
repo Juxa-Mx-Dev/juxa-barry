@@ -124,6 +124,7 @@ html, body {
   border-radius: 10px 10px 0 0;
   background: transparent;
   overflow: hidden;
+  cursor: pointer;
   transition: background var(--b-motion) ease, border-color var(--b-motion) ease;
 }
 .barry-tab:hover { background: color-mix(in srgb, var(--b-elevated) 70%, transparent); }
@@ -132,63 +133,52 @@ html, body {
   background: var(--b-surface);
   box-shadow: inset 0 -2px 0 var(--b-accent), 0 -1px 0 rgba(255, 255, 255, 0.03) inset;
 }
-.barry-tab button.tab-label {
-  border: 0;
-  background: transparent;
+.barry-tab .tab-label {
+  display: inline-block;
   max-width: 174px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   height: 30px;
+  line-height: 30px;
   font-size: 12px;
   color: var(--b-muted);
+  pointer-events: none;
 }
-.barry-tab[data-active="true"] button.tab-label { color: var(--b-ink); font-weight: 550; }
-.barry-tab button.tab-close {
-  border: 0;
-  background: transparent;
+.barry-tab[data-active="true"] .tab-label { color: var(--b-ink); font-weight: 550; }
+.barry-tab .tab-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: 24px;
   min-width: 24px;
   height: 30px;
   color: var(--b-muted);
+  cursor: pointer;
 }
-.barry-tab button.tab-close:hover { color: var(--b-ink); background: color-mix(in srgb, var(--b-elevated) 70%, transparent); }
-.barry-tab button.tab-label:focus-visible,
-.barry-tab button.tab-close:focus-visible { outline-offset: -2px; }
+.barry-tab .tab-close:hover { color: var(--b-ink); background: color-mix(in srgb, var(--b-elevated) 70%, transparent); }
+.barry-tab[role="tab"]:focus-visible { outline: 2px solid var(--b-accent); outline-offset: -2px; }
+.barry-tab .tab-close:focus-visible { outline-offset: -2px; }
 
 .barry-brand {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  font-weight: 700;
-  font-size: 15px;
-  letter-spacing: -0.02em;
   white-space: nowrap;
 }
-.barry-brand .barry-mark {
+.barry-lockup {
   display: block;
-  width: 24px;
-  height: 24px;
-  border-radius: 7px;
-  box-shadow: 0 6px 16px -10px rgba(0, 0, 0, 0.55);
-}
-.barry-juxa {
-  height: 14px;
+  height: 22px;
   width: auto;
-  opacity: 0.92;
-  margin-left: 6px;
-  padding-left: 10px;
-  border-left: 1px solid var(--b-line);
 }
-.barry-juxa.juxa-dark { display: none; }
+.barry-lockup.juxa-dark { display: none; }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .barry-juxa.juxa-light { display: none; }
-  :root:not([data-theme="light"]) .barry-juxa.juxa-dark { display: inline-block; }
+  :root:not([data-theme="light"]) .barry-lockup.juxa-light { display: none; }
+  :root:not([data-theme="light"]) .barry-lockup.juxa-dark { display: block; }
 }
-:root[data-theme="dark"] .barry-juxa.juxa-light { display: none; }
-:root[data-theme="dark"] .barry-juxa.juxa-dark { display: inline-block; }
-:root[data-theme="light"] .barry-juxa.juxa-light { display: inline-block; }
-:root[data-theme="light"] .barry-juxa.juxa-dark { display: none; }
+:root[data-theme="dark"] .barry-lockup.juxa-light { display: none; }
+:root[data-theme="dark"] .barry-lockup.juxa-dark { display: block; }
+:root[data-theme="light"] .barry-lockup.juxa-light { display: block; }
+:root[data-theme="light"] .barry-lockup.juxa-dark { display: none; }
 .barry-env {
   display: inline-flex;
   align-items: center;
@@ -431,6 +421,8 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .barry-drawer-empty { margin: 8px; color: var(--b-muted); font-size: 12px; }
+.barry-drawer-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+.barry-drawer-actions .barry-secondary { font-size: 11px; padding: 3px 8px; }
 
 /* -------------------------------------------------------------------------- */
 /* Modal de configuración                                                     */
@@ -476,6 +468,18 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   color: var(--b-muted); font-size: 10.5px;
   background: color-mix(in srgb, var(--b-bg) 60%, transparent);
 }
+.barry-reader-card { width: min(720px, 100%); }
+.barry-reader-body { display: block; }
+.barry-reader-meta { color: var(--b-muted); font-size: 12px; margin-bottom: 16px; }
+.barry-reader-content { font-size: 16px; line-height: 1.7; color: var(--b-ink); }
+.barry-reader-content p { margin: 0 0 1em; }
+.barry-reader-content h1, .barry-reader-content h2, .barry-reader-content h3 { line-height: 1.25; margin: 1.4em 0 0.5em; }
+.barry-reader-content img { max-width: 100%; height: auto; border-radius: 8px; }
+.barry-reader-content blockquote { margin: 1em 0; padding-left: 14px; border-left: 3px solid var(--b-accent); color: var(--b-muted); }
+.barry-reader-content a { color: var(--b-accent); }
+.barry-reader-content pre, .barry-reader-content code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.9em; }
+.barry-reader-content pre { background: var(--b-elevated); padding: 12px; border-radius: 8px; overflow: auto; }
+
 .barry-setting-card {
   border: 1px solid var(--b-line); border-radius: var(--b-radius-lg);
   padding: 14px; display: flex; flex-direction: column; gap: 10px;
@@ -520,6 +524,13 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 .barry-setting-status, .barry-setting-hint { color: var(--b-muted); font-size: 11px; line-height: 1.45; margin: 0; }
 .barry-setting-inline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .barry-setting-inline .barry-setting-select { flex: 1 1 180px; }
+.barry-perm-body { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+.barry-perm-host { display: block; font-size: 12px; font-weight: 600; color: var(--b-ink); margin-top: 4px; }
+.barry-perm-chip {
+  font-size: 11px; color: var(--b-muted);
+  border: 1px solid var(--b-line); border-radius: var(--b-radius-sm);
+  padding: 2px 7px; background: var(--b-bg);
+}
 .barry-setting-row {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   font-size: 11px; color: var(--b-muted);

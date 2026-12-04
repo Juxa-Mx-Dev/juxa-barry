@@ -119,6 +119,11 @@ contextBridge.exposeInMainWorld("barry", {
     get: () => ipcRenderer.invoke("settings:get"),
     setSearch: (engine) => ipcRenderer.invoke("settings:set-search", engine),
   },
+  cwv: {
+    get: () => ipcRenderer.invoke("cwv:get"),
+    set: (habilitado) => ipcRenderer.invoke("cwv:set", habilitado === true),
+    clear: () => ipcRenderer.invoke("cwv:clear"),
+  },
   extensions: {
     list: () => ipcRenderer.invoke("extensions:list"),
     installFolder: () => ipcRenderer.invoke("extensions:install-folder"),
@@ -178,6 +183,14 @@ contextBridge.exposeInMainWorld("barry", {
   menu: {
     open: () => ipcRenderer.invoke("menu:open"),
   },
+  reader: {
+    close: () => ipcRenderer.invoke("reader:close"),
+    onShow: (cb) => {
+      const listener = (_event, data) => cb(data);
+      ipcRenderer.on("reader:show", listener);
+      return () => ipcRenderer.removeListener("reader:show", listener);
+    },
+  },
   privacy: {
     clear: () => ipcRenderer.invoke("privacy:clear"),
   },
@@ -190,7 +203,17 @@ contextBridge.exposeInMainWorld("barry", {
     toggle: (input) => ipcRenderer.invoke("bookmarks:toggle", input),
     remove: (url) => ipcRenderer.invoke("bookmarks:remove", url),
   },
-  downloads: () => ipcRenderer.invoke("downloads:list"),
+  downloads: {
+    list: () => ipcRenderer.invoke("downloads:list"),
+    open: (id) => ipcRenderer.invoke("downloads:open", String(id || "")),
+    show: (id) => ipcRenderer.invoke("downloads:show", String(id || "")),
+    cancel: (id) => ipcRenderer.invoke("downloads:cancel", String(id || "")),
+    remove: (id) => ipcRenderer.invoke("downloads:remove", String(id || "")),
+  },
+  permissions: {
+    list: () => ipcRenderer.invoke("permissions:list"),
+    revoke: (entrada) => ipcRenderer.invoke("permissions:revoke", entrada),
+  },
   openExternal: (url) => ipcRenderer.invoke("window:open-external", url),
   info: () => ipcRenderer.invoke("app:info"),
   onDownloads: (cb) => {

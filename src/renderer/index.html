@@ -19,13 +19,13 @@
         <button id="qr-close" class="barry-secondary" type="button">Cerrar</button>
       </div>
     </div>
-    <div id="autofill" class="barry-autofill" hidden>
+    <div id="autofill" class="barry-autofill" hidden role="region" aria-label="Autocompletar contraseña">
       <span>Contraseña guardada para este sitio</span>
       <button id="autofill-usar" type="button">Usar</button>
       <button id="autofill-cerrar" type="button"><span class="sr-only">Cerrar</span><span aria-hidden="true">×</span></button>
     </div>
     <div id="policy-aviso" class="barry-policy" hidden role="status"></div>
-    <div id="find" class="barry-find" hidden>
+    <div id="find" class="barry-find" hidden role="region" aria-label="Buscar en la página">
       <input id="find-input" type="search" placeholder="Buscar en la página" aria-label="Buscar en la página" />
       <span id="find-count" class="barry-find-count" aria-live="polite"></span>
       <button id="find-prev" type="button" aria-label="Anterior">↑</button>
@@ -33,13 +33,12 @@
       <button id="find-close" type="button"><span class="sr-only">Cerrar búsqueda</span><span aria-hidden="true">×</span></button>
     </div>
     <header class="barry-chrome">
+      <h1 class="sr-only">Barry by JUXA</h1>
       <div id="tabs" class="barry-tabs" role="tablist" aria-label="Pestañas"></div>
 
       <div class="barry-brand">
-        <img class="barry-mark" src="../../assets/barry-mark.svg" alt="" width="24" height="24" />
-        <span>Barry</span>
-        <img class="barry-juxa juxa-light" src="../../assets/juxa-logo.png" alt="JUXA" width="52" height="18" />
-        <img class="barry-juxa juxa-dark" src="../../assets/juxa-logo-white.png" alt="JUXA" width="52" height="18" />
+        <img class="barry-lockup juxa-light" src="../../assets/barry-logo.svg" alt="Barry by JUXA" width="124" height="22" />
+        <img class="barry-lockup juxa-dark" src="../../assets/barry-logo-dark.svg" alt="Barry by JUXA" width="124" height="22" />
       </div>
 
       <nav class="barry-nav" aria-label="Navegación">
@@ -96,7 +95,7 @@
       </div>
     </header>
 
-    <section id="drawer" class="barry-drawer" hidden aria-live="polite">
+    <section id="drawer" class="barry-drawer" hidden role="region" aria-label="Panel de Barry" aria-live="polite">
       <div class="barry-drawer-head">
         <strong id="drawer-title">Historial</strong>
         <button id="drawer-close" type="button" aria-label="Cerrar panel">×</button>
@@ -122,7 +121,26 @@
         </footer>
       </div>
     </div>
+
+    <div id="reader-modal" class="barry-modal" hidden>
+      <div class="barry-modal-backdrop" data-reader-close></div>
+      <div class="barry-modal-card barry-reader-card" role="dialog" aria-modal="true" aria-labelledby="reader-title">
+        <header class="barry-modal-head">
+          <div>
+            <span class="barry-modal-kicker">Modo lectura</span>
+            <h2 id="reader-title">Artículo</h2>
+          </div>
+          <button id="reader-close" type="button" aria-label="Cerrar modo lectura">×</button>
+        </header>
+        <div class="barry-modal-body barry-reader-body">
+          <div id="reader-meta" class="barry-reader-meta"></div>
+          <div id="reader-content" class="barry-reader-content"></div>
+        </div>
+      </div>
+    </div>
     <script src="../omnibox-suggestions.js"></script>
+    <script src="../downloads-ui.js"></script>
     <script src="renderer.js"></script>
+  <main id="contenido-barry" class="barry-main" aria-label="Contenido de Barry"></main>
   </body>
 </html>

@@ -17,7 +17,7 @@ if (esPaginaLocal) {
     recent: () => ipcRenderer.invoke("start:recent"),
     webSearch: (query) => ipcRenderer.invoke("start:web-search", query),
     webOverview: (payload) => ipcRenderer.invoke("start:web-overview", payload),
-    webAI: (payload) => ipcRenderer.invoke("start:web-ai", payload),
+    ia: (prompt) => ipcRenderer.invoke("start:ia", prompt),
     webAds: (payload) => ipcRenderer.invoke("start:web-ads", payload),
     adEvent: (payload) => ipcRenderer.invoke("start:web-ad-event", payload),
     permitirSitio: (host) => ipcRenderer.invoke("safe:permitir", host),

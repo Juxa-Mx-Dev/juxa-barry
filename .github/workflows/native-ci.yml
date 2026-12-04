@@ -11,9 +11,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
-      - run: npm ci --ignore-scripts
+      # Electron binary needed for the axe gate (scripts/a11y-axe.js);
+      # Playwright browsers are not needed here, so skip their download.
+      - run: npm ci
+        env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1" }
       - run: npm test
       - run: npm run check
+      - run: npm run check:a11y
   package:
     runs-on: macos-latest
     needs: test

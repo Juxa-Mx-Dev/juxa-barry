@@ -300,81 +300,119 @@ function activa() {
   return tabs.find((t) => t.id === activeId) || null;
 }
 
+// Menú contextual de una pestaña. Accesible por teclado (Shift+F10 / tecla
+// menú) y por clic derecho; así las acciones de cierre/mute/pin/duplicar no
+// dependen de un botón interactivo anidado dentro del role=tab.
+function mostrarMenuTab(tab) {
+  const menu = document.createElement("div");
+  menu.className = "tab-menu";
+  menu.setAttribute("role", "menu");
+  const accion = (texto, fn) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.role = "menuitem";
+    b.textContent = texto;
+    b.addEventListener("click", () => { menu.remove(); void fn(); });
+    menu.appendChild(b);
+  };
+  accion(tab.muted ? "Activar sonido" : "Silenciar sitio", () => api.tabs.mute(tab.id));
+  accion("Duplicar pestaña", () => api.tabs.duplicate(tab.id));
+  accion(tab.pinned ? "Desfijar pestaña" : "Fijar pestaña", () => api.tabs.pin(tab.id));
+  accion("Cerrar pestaña", () => api.tabs.close(tab.id));
+  document.body.appendChild(menu);
+  const cerrar = (e) => {
+    if (!menu.contains(e.target)) {
+      menu.remove();
+      document.removeEventListener("mousedown", cerrar);
+    }
+  };
+  setTimeout(() => document.addEventListener("mousedown", cerrar), 0);
+}
+
 function pintarTabs() {
   const contenedor = $("tabs");
   contenedor.textContent = "";
   for (const tab of tabs) {
-    const wrapper = document.createElement("div");
-    wrapper.className = "barry-tab";
-    wrapper.dataset.active = String(tab.id === activeId);
-    if (tab.grupo) wrapper.dataset.grupo = tab.grupo;
+    // La pestaña es el único hijo directo del tablist y lleva role=tab;
+    // los botones/badges interiores son hijos del tab, no del tablist. Esto
+    // evita `aria-required-children` (tablist exige solo hijos role=tab).
+    const tabEl = document.createElement("div");
+    tabEl.className = "barry-tab";
+    tabEl.setAttribute("role", "tab");
+    tabEl.setAttribute("aria-selected", String(tab.id === activeId));
+    tabEl.tabIndex = tab.id === activeId ? 0 : -1;
+    tabEl.dataset.active = String(tab.id === activeId);
+    if (tab.grupo) tabEl.dataset.grupo = tab.grupo;
+    if (tab.pinned) tabEl.dataset.pinned = "true";
+    if (tab.privada) tabEl.dataset.privada = "true";
+
+    const nombre = tab.title || tab.url || "Nueva pestaña";
+    const estados = [];
+    if (tab.privada) estados.push("incógnito");
+    if (tab.muted) estados.push("silenciada");
+    if (tab.pinned) estados.push("fijada");
+    tabEl.setAttribute("aria-label", estados.length ? `${nombre} (${estados.join(", ")})` : nombre);
+    tabEl.title = nombre;
+
+    const label = document.createElement("span");
+    label.className = "tab-label";
+    label.textContent = nombre;
+    tabEl.appendChild(label);
+
     if (tab.privada) {
-      wrapper.dataset.privada = "true";
       const badge = document.createElement("span");
       badge.className = "tab-privada";
       badge.textContent = "◐";
-      badge.setAttribute("aria-label", "Pestaña de incógnito");
-      wrapper.appendChild(badge);
+      badge.setAttribute("aria-hidden", "true");
+      tabEl.appendChild(badge);
     }
-
-    const label = document.createElement("button");
-    label.type = "button";
-    label.className = "tab-label";
-    label.setAttribute("role", "tab");
-    label.setAttribute("aria-selected", String(tab.id === activeId));
-    label.textContent = tab.title || tab.url || "Nueva pestaña";
-    label.title = tab.title || tab.url || "";
-    label.addEventListener("click", () => api.tabs.activate(tab.id));
-    wrapper.appendChild(label);
-
     if (tab.muted) {
       const mudo = document.createElement("span");
       mudo.className = "tab-mute";
       mudo.textContent = "🔇";
-      mudo.setAttribute("aria-label", "Pestaña silenciada");
-      wrapper.appendChild(mudo);
+      mudo.setAttribute("aria-hidden", "true");
+      tabEl.appendChild(mudo);
     }
-    if (tab.pinned) wrapper.dataset.pinned = "true";
 
-    wrapper.addEventListener("contextmenu", (event) => {
-      event.preventDefault();
-      const menu = document.createElement("div");
-      menu.className = "tab-menu";
-      menu.setAttribute("role", "menu");
-      const accion = (texto, fn) => {
-        const b = document.createElement("button");
-        b.type = "button";
-        b.role = "menuitem";
-        b.textContent = texto;
-        b.addEventListener("click", () => { menu.remove(); void fn(); });
-        menu.appendChild(b);
-      };
-      accion(tab.muted ? "Activar sonido" : "Silenciar sitio", () => api.tabs.mute(tab.id));
-      accion("Duplicar pestaña", () => api.tabs.duplicate(tab.id));
-      accion(tab.pinned ? "Desfijar pestaña" : "Fijar pestaña", () => api.tabs.pin(tab.id));
-      accion("Cerrar pestaña", () => api.tabs.close(tab.id));
-      document.body.appendChild(menu);
-      const cerrar = (e) => {
-        if (!menu.contains(e.target)) {
-          menu.remove();
-          document.removeEventListener("mousedown", cerrar);
-        }
-      };
-      setTimeout(() => document.addEventListener("mousedown", cerrar), 0);
+    tabEl.addEventListener("click", (event) => {
+      if (event.target.closest(".tab-close")) return;
+      api.tabs.activate(tab.id);
+    });
+    tabEl.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        api.tabs.activate(tab.id);
+      } else if (event.key === "F10" && event.shiftKey) {
+        event.preventDefault();
+        mostrarMenuTab(tab);
+      } else if (event.key === "ContextMenu") {
+        event.preventDefault();
+        mostrarMenuTab(tab);
+      }
     });
 
-    const close = document.createElement("button");
-    close.type = "button";
+    tabEl.addEventListener("contextmenu", (event) => {
+      event.preventDefault();
+      mostrarMenuTab(tab);
+    });
+
+    // Botón de cierre decorativo: solo ratón. La acción de cierre es accesible
+    // por teclado vía el menú contextual (Shift+F10 / tecla menú → "Cerrar
+    // pestaña") o por Cmd/Ctrl+W. No es un <button> para no anidar un control
+    // interactivo dentro del role=tab (childrenPresentational).
+    const close = document.createElement("span");
     close.className = "tab-close";
-    close.setAttribute("aria-label", `Cerrar pestaña: ${tab.title || tab.url}`);
+    close.setAttribute("aria-hidden", "true");
+    close.setAttribute("role", "presentation");
+    close.title = `Cerrar pestaña: ${nombre}`;
     close.textContent = "×";
     close.addEventListener("click", (event) => {
       event.stopPropagation();
       api.tabs.close(tab.id);
     });
-    wrapper.appendChild(close);
+    tabEl.appendChild(close);
 
-    contenedor.appendChild(wrapper);
+    contenedor.appendChild(tabEl);
   }
 }
 
@@ -406,17 +444,6 @@ function aplicarEstado(data) {
   void actualizarEstrella();
 }
 
-function estadoDescarga(status) {
-  const mapa = {
-    downloading: "Descargando",
-    paused: "Pausada",
-    completed: "Completada",
-    failed: "Fallida",
-    cancelled: "Cancelada",
-  };
-  return mapa[status] || status;
-}
-
 function pintarDrawer(kind, data) {
   const lista = $("drawer-list");
   lista.textContent = "";
@@ -430,13 +457,7 @@ function pintarDrawer(kind, data) {
           : "Historial";
 
   if (kind === "settings") {
-    const motores = [
-      ["barry", "Barry Search"],
-      ["google", "Google"],
-      ["bing", "Bing"],
-      ["brave", "Brave Search"],
-      ["duckduckgo", "DuckDuckGo"],
-    ];
+    const motores = Object.entries(NOMBRES_MOTOR);
     const etiqueta = document.createElement("label");
     etiqueta.className = "barry-setting-label";
     etiqueta.textContent = "Motor de búsqueda";
@@ -605,12 +626,12 @@ function pintarDrawer(kind, data) {
   }
 
   if (kind === "downloads") {
-    const items = (data.downloads || []).map((d) => {
-      const total = Number(d.totalBytes || 0);
-      const recibido = Number(d.receivedBytes || 0);
-      const pct = total > 0 ? Math.min(100, Math.round((recibido / total) * 100)) : null;
-      return { ...d, progreso: pct };
-    });
+    const ui = window.BarryDownloadsUi || {
+      formatearBytes: () => "",
+      progresoDescarga: () => null,
+      etiquetaEstado: (s) => s,
+    };
+    const items = data.downloads || [];
     if (items.length === 0) {
       const vacio = document.createElement("p");
       vacio.className = "barry-drawer-empty";
@@ -623,9 +644,35 @@ function pintarDrawer(kind, data) {
       fila.className = "barry-drawer-row";
       const nombre = document.createElement("strong");
       nombre.textContent = item.fileName;
+      const pct = ui.progresoDescarga(item.receivedBytes, item.totalBytes);
+      const tamano = ui.formatearBytes(item.totalBytes);
       const detalle = document.createElement("span");
-      detalle.textContent = `${estadoDescarga(item.status)}${item.error ? ` · ${item.error}` : ""}`;
-      fila.append(nombre, detalle);
+      const partes = [ui.etiquetaEstado(item.status)];
+      if (pct !== null) partes.push(`${pct}%`);
+      if (tamano) partes.push(tamano);
+      if (item.error) partes.push(item.error);
+      detalle.textContent = partes.join(" · ");
+
+      const acciones = document.createElement("div");
+      acciones.className = "barry-drawer-actions";
+      const boton = (texto, fn) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "barry-secondary";
+        b.textContent = texto;
+        b.addEventListener("click", () => void fn());
+        return b;
+      };
+      if (item.status === "completed") {
+        acciones.append(
+          boton("Abrir", () => api.downloads?.open?.(item.id)),
+          boton("Mostrar", () => api.downloads?.show?.(item.id)),
+        );
+      } else if (item.status === "downloading" || item.status === "paused") {
+        acciones.append(boton("Cancelar", () => api.downloads?.cancel?.(item.id)));
+      }
+      acciones.append(boton("Quitar", () => api.downloads?.remove?.(item.id)));
+      fila.append(nombre, detalle, acciones);
       lista.appendChild(fila);
     }
     return;
@@ -914,6 +961,111 @@ function pintarSettings(data) {
   });
   filaPrivacidad.append(borrar, estadoBorrar);
   privacidad.append(nota, filaPrivacidad);
+
+  // Rendimiento de campo (CWV) — consentimiento explícito, datos locales.
+  const rendimiento = tarjetaSettings("Rendimiento de campo");
+  const notaCwv = document.createElement("p");
+  notaCwv.className = "barry-setting-hint";
+  notaCwv.textContent = "Mide LCP, CLS, INP, FCP y TTFB de las páginas que visitas. Solo si lo activas; los datos se guardan en este equipo y no salen de Barry.";
+  const filaCwv = document.createElement("label");
+  filaCwv.className = "barry-setting-row";
+  const checkCwv = document.createElement("input");
+  checkCwv.type = "checkbox";
+  const labelCwv = document.createElement("span");
+  labelCwv.textContent = "Activar medición de rendimiento";
+  filaCwv.append(labelCwv, checkCwv);
+  const filaCwvAcciones = document.createElement("div");
+  filaCwvAcciones.className = "barry-setting-inline";
+  const borrarCwv = document.createElement("button");
+  borrarCwv.type = "button";
+  borrarCwv.className = "barry-secondary";
+  borrarCwv.textContent = "Borrar muestras";
+  const estadoCwv = document.createElement("span");
+  estadoCwv.className = "barry-setting-status";
+  filaCwvAcciones.append(borrarCwv, estadoCwv);
+  const cuerpoCwv = document.createElement("div");
+  cuerpoCwv.className = "barry-perm-body";
+  rendimiento.append(notaCwv, filaCwv, filaCwvAcciones, cuerpoCwv);
+  async function cargarCwv() {
+    const r = await api.cwv?.get?.();
+    checkCwv.checked = Boolean(r?.enabled);
+    cuerpoCwv.textContent = "";
+    const resumen = r?.resumen || [];
+    if (!resumen.length) {
+      const vacio = document.createElement("p");
+      vacio.className = "barry-setting-status";
+      vacio.textContent = "Todavía no hay muestras.";
+      cuerpoCwv.appendChild(vacio);
+      return;
+    }
+    for (const origen of resumen) {
+      const host = document.createElement("strong");
+      host.className = "barry-perm-host";
+      host.textContent = origen.origen;
+      const metricas = Object.entries(origen.metricas || {})
+        .map(([k, v]) => `${k.toUpperCase()} p75 ${v.p75}${k === "cls" ? "" : " ms"} (${v.n})`)
+        .join(" · ");
+      const detalle = document.createElement("p");
+      detalle.className = "barry-setting-status";
+      detalle.textContent = metricas;
+      cuerpoCwv.append(host, detalle);
+    }
+  }
+  checkCwv.addEventListener("change", async () => {
+    const ok = await api.cwv?.set?.(checkCwv.checked);
+    estadoCwv.textContent = ok ? "Actualizado." : "No se pudo actualizar.";
+  });
+  borrarCwv.addEventListener("click", async () => {
+    await api.cwv?.clear?.();
+    await cargarCwv();
+    estadoCwv.textContent = "Muestras borradas.";
+  });
+  void cargarCwv();
+
+  // Permisos de sitios — decisiones HITL de cámara/mic/ubicación/etc.
+  const permisos = tarjetaSettings("Permisos de sitios");
+  const notaPermisos = document.createElement("p");
+  notaPermisos.className = "barry-setting-hint";
+  notaPermisos.textContent = "Cámara, micrófono, ubicación, notificaciones y portapapeles. Cada decisión se recuerda por sitio.";
+  const cuerpoPermisos = document.createElement("div");
+  cuerpoPermisos.className = "barry-perm-body";
+  permisos.append(notaPermisos, cuerpoPermisos);
+  async function cargarPermisos() {
+    const r = await api.permissions?.list?.();
+    cuerpoPermisos.textContent = "";
+    const listaPermisos = r?.permisos || [];
+    if (!listaPermisos.length) {
+      const vacio = document.createElement("p");
+      vacio.className = "barry-setting-status";
+      vacio.textContent = "Todavía no hay permisos guardados.";
+      cuerpoPermisos.appendChild(vacio);
+      return;
+    }
+    for (const origen of listaPermisos) {
+      const host = document.createElement("strong");
+      host.className = "barry-perm-host";
+      host.textContent = origen.origin;
+      cuerpoPermisos.appendChild(host);
+      for (const permiso of origen.permisos) {
+        const fila = document.createElement("div");
+        fila.className = "barry-setting-inline";
+        const chip = document.createElement("span");
+        chip.className = "barry-perm-chip";
+        chip.textContent = `${permiso.nombre} · ${permiso.permitido ? "Permitido" : "Bloqueado"}`;
+        const revocar = document.createElement("button");
+        revocar.type = "button";
+        revocar.className = "barry-secondary";
+        revocar.textContent = "Quitar";
+        revocar.addEventListener("click", async () => {
+          await api.permissions?.revoke?.({ origin: origen.origin, permission: permiso.id });
+          void cargarPermisos();
+        });
+        fila.append(chip, revocar);
+        cuerpoPermisos.appendChild(fila);
+      }
+    }
+  }
+  void cargarPermisos();
 
   // Contraseñas — bóveda local con contraseña maestra (scrypt + AES-256-GCM).
   const passwords = tarjetaSettings("Contraseñas");
@@ -1971,6 +2123,7 @@ function pintarSettings(data) {
     apariencia,
     busqueda,
     privacidad,
+    permisos,
     passwords,
     archivosCard,
     tareasCard,
@@ -2127,7 +2280,7 @@ async function iniciar() {
         b.type = "button";
         b.role = "option";
         b.textContent = texto;
-        b.addEventListener("click", () => { tab.querySelector(".tab-label")?.click(); overlay.remove(); });
+        b.addEventListener("click", () => { tab.click(); overlay.remove(); });
         lista.appendChild(b);
       }
     };
@@ -2253,6 +2406,30 @@ async function iniciar() {
   document.querySelectorAll("[data-settings-close]").forEach((el) => {
     el.addEventListener("click", () => void cerrarAjustes());
   });
+  // Modo lectura: overlay con el artículo extraído por el proceso main.
+  const readerModal = $("reader-modal");
+  function cerrarReader() {
+    if (readerModal) readerModal.hidden = true;
+    void api.reader?.close?.();
+  }
+  function pintarReader(data) {
+    if (!readerModal) return;
+    const titulo = $("reader-title");
+    const meta = $("reader-meta");
+    const contenido = $("reader-content");
+    if (titulo) titulo.textContent = data?.titulo || "Artículo";
+    if (meta) meta.textContent = data ? [data.autor, data.host].filter(Boolean).join(" · ") || "Modo lectura" : "";
+    if (data?.noDisponible) contenido.textContent = "El modo lectura está disponible en páginas web (http/https).";
+    else if (data?.sinContenido) contenido.textContent = "No se pudo extraer un artículo de esta página.";
+    else if (data?.error) contenido.textContent = "No se pudo abrir el modo lectura.";
+    else contenido.innerHTML = data?.html || "<p>Sin contenido.</p>";
+    readerModal.hidden = false;
+  }
+  $("reader-close")?.addEventListener("click", cerrarReader);
+  document.querySelectorAll("[data-reader-close]").forEach((el) => {
+    el.addEventListener("click", cerrarReader);
+  });
+  api.reader?.onShow?.(pintarReader);
   if (api.theme) {
     void api.theme().then((t) => {
       if (t?.dark !== undefined) document.documentElement.dataset.theme = t.dark ? "dark" : "light";
@@ -2284,6 +2461,10 @@ async function iniciar() {
       }
       if (!$("drawer").hidden) {
         void cerrarDrawer();
+        return;
+      }
+      if (!$("reader-modal").hidden) {
+        cerrarReader();
         return;
       }
     }

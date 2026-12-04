@@ -49,10 +49,17 @@
         width:min(560px,100%); background:var(--surface); border:1px solid var(--line);
         border-radius:20px; box-shadow:var(--shadow); padding:28px;
       }
-      .head { display:flex; align-items:center; gap:10px; margin-bottom:16px; }
-      .head img { width:40px; height:40px; border-radius:11px; }
-      .head .brand { font-size:18px; font-weight:700; letter-spacing:-.03em; }
-      .head .juxa { margin-left:auto; height:12px; width:auto; opacity:.9; }
+      .head { display:flex; align-items:center; margin-bottom:16px; }
+      .head .lockup { height:22px; width:auto; display:block; }
+      .head .lockup.juxa-dark { display:none; }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) .head .lockup.juxa-light { display:none; }
+        :root:not([data-theme="light"]) .head .lockup.juxa-dark { display:block; }
+      }
+      :root[data-theme="dark"] .head .lockup.juxa-light { display:none; }
+      :root[data-theme="dark"] .head .lockup.juxa-dark { display:block; }
+      :root[data-theme="light"] .head .lockup.juxa-light { display:block; }
+      :root[data-theme="light"] .head .lockup.juxa-dark { display:none; }
       h1 { margin:0 0 8px; font-size:24px; letter-spacing:-.035em; }
       p { margin:0 0 10px; color:var(--muted); font-size:13px; line-height:1.55; }
       code { font-family:"SF Mono", ui-monospace, Menlo, monospace; font-size:11px; color:var(--ink); background:var(--elevated); border-radius:5px; padding:2px 5px; word-break:break-all; }
@@ -77,16 +84,15 @@
   <body>
     <main class="card">
       <div class="head">
-        <img src="../../assets/barry-mark.svg" alt="" />
-        <span class="brand">Barry</span>
-        <img class="juxa" src="../../assets/juxa-logo.png" alt="JUXA" />
+        <img class="lockup juxa-light" src="../../assets/barry-logo.svg" alt="Barry by JUXA" width="124" height="22" />
+        <img class="lockup juxa-dark" src="../../assets/barry-logo-dark.svg" alt="Barry by JUXA" width="124" height="22" />
       </div>
       <h1>No se pudo cargar el sitio</h1>
       <p>Revisa la dirección o tu conexión e inténtalo de nuevo.</p>
       <p><code id="failed-url">—</code></p>
       <div class="actions">
         <a class="btn primary" id="retry" href="#">Reintentar</a>
-        <a class="btn" id="buscar" href="./search.html">Buscar en Barry</a>
+        <a class="btn" id="buscar" href="https://barry.juxa.io/search/">Buscar en Barry</a>
         <a class="btn" href="./start.html">Inicio</a>
       </div>
       <div class="note">
@@ -112,7 +118,7 @@
         const parsed = new URL(failed);
         query = parsed.searchParams.get("q") || failed;
       } catch { /* URL inválida */ }
-      buscar.href = `./search.html?q=${encodeURIComponent(query)}`;
+      buscar.href = `https://barry.juxa.io/search/?q=${encodeURIComponent(query)}`;
       const tecnico = document.getElementById("tecnico");
       if (code || desc) tecnico.textContent = [code ? `Código ${code}` : "", desc].filter(Boolean).join(" · ");
     </script>
