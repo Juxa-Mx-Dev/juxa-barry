@@ -118,6 +118,7 @@ const { describirPermiso } = require("./extensions/permisos");
 const { indiceTab } = require("./tab-shortcuts");
 const { serializar: serializarSesion, normalizar: normalizarSesion } = require("./tab-session");
 const { evaluarSubrecurso: evaluarSubrecursoAd } = require("./adblock");
+const { cabecerasFiltradas } = require("./anti-fingerprint");
 const { extraerArticulo: extraerArticuloLector } = require("./reader-mode");
 const { CWVStore, parsearMuestra: parsearMuestraCwv, origenDeUrl: origenCwv, MEDICION_SRC: MEDICION_CWV } = require("./cwv");
 const { PermissionsStore, normalizarOrigen, nombrePermiso, PERMISOS } = require("./permissions-store");
@@ -1974,6 +1975,19 @@ function registrarAdblock() {
   }
 }
 
+// Anti-fingerprinting: estandariza el UA y filtra cabeceras que delatan navegador.
+function registrarAntiFingerprint() {
+  try {
+    const ses = session.fromPartition(PARTITION);
+    ses.setUserAgent(String(ses.getUserAgent() || "").replace(/\s*Barry\/[\d.]+/i, "").trim());
+    ses.webRequest.onBeforeSendHeaders({ urls: ["http://*/*", "https://*/*"] }, (detalles, callback) => {
+      callback({ requestHeaders: cabecerasFiltradas(detalles.requestHeaders) });
+    });
+  } catch {
+    /* best-effort: si falla, navega sin anti-fingerprint */
+  }
+}
+
 function crearVentanaPrivada() {
   if (!app.isReady()) return null;
   const privada = new BaseWindow({
@@ -3045,6 +3059,7 @@ app.whenReady().then(async () => {
   profileStore = new ProfileStore(path.join(app.getPath("userData"), "profiles.json"));
   PARTITION = profileStore.partitionFor(profileStore.active().id);
   registrarAdblock();
+  registrarAntiFingerprint();
   const perfilPw = profileStore?.active()?.id || "principal";
   passwordStore = new PasswordVault(
     path.join(app.getPath("userData"), `passwords-vault-${perfilPw}.json`),
