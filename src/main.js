@@ -105,6 +105,7 @@ const {
   esPendiente,
 } = require("./search-overview");
 const { BookmarksStore } = require("./bookmarks-store");
+const { NotesStore } = require("./notes-store");
 const { UpdateManager, feedDesdeEnv } = require("./update-manager");
 const { LocalFilesStore } = require("./local-files");
 const { SchedulerStore } = require("./scheduler");
@@ -177,6 +178,7 @@ let cuentaJxmail = null;
 let historyStore = null;
 let settingsStore = null;
 let bookmarksStore = null;
+let notesStore = null;
 let localFilesStore = null;
 let schedulerStore = null;
 let schedulerTimer = null;
@@ -2074,6 +2076,7 @@ function crearVentana() {
   historyStore = new HistoryStore(path.join(app.getPath("userData"), `history-${perfilActivo}.json`));
   settingsStore = new SettingsStore(path.join(app.getPath("userData"), `settings-${perfilActivo}.json`));
   bookmarksStore = new BookmarksStore(path.join(app.getPath("userData"), `bookmarks-${perfilActivo}.json`));
+  notesStore = new NotesStore(path.join(app.getPath("userData"), `notes-${perfilActivo}.json`));
   cwvStore = new CWVStore(path.join(app.getPath("userData"), `cwv-${perfilActivo}.json`));
   const motorGuardado = settingsStore.get("searchEngine", "barry");
   searchEngine = Object.prototype.hasOwnProperty.call(SEARCH_ENGINES, motorGuardado)
@@ -2932,6 +2935,20 @@ ipcMain.handle("start:recent", (_e, limite = 6) => {
     .map((item) => ({ url: item.url, title: item.title || item.url, visitado: item.visitedAt || item.updatedAt || null }));
 });
 ipcMain.handle("bookmarks:list", () => (bookmarksStore ? bookmarksStore.list() : []));
+ipcMain.handle("notes:list", () => (notesStore ? notesStore.list() : []));
+ipcMain.handle("notes:add", (_e, texto) => {
+  if (!notesStore) return null;
+  const nota = notesStore.agregar(String(texto || ""));
+  enviarPanel();
+  return nota;
+});
+ipcMain.handle("notes:update", (_e, id, texto) => (notesStore ? notesStore.actualizar(String(id || ""), String(texto || "")) : false));
+ipcMain.handle("notes:remove", (_e, id) => {
+  if (!notesStore) return false;
+  const ok = notesStore.eliminar(String(id || ""));
+  enviarPanel();
+  return ok;
+});
 ipcMain.handle("bookmarks:has", (_e, url) => (bookmarksStore ? bookmarksStore.has(String(url || "")) : false));
 ipcMain.handle("bookmarks:toggle", (_e, input) => {
   if (!bookmarksStore) return { active: false, changed: false };
