@@ -433,7 +433,7 @@ function enviarPanel() {
 }
 
 const GRUPOS_TAB = {
-  azul: "#2A5FD9", verde: "#34c759", amarillo: "#ffcc00",
+  azul: "#0b57d0", verde: "#34c759", amarillo: "#ffcc00",
   rojo: "#ff3b30", morado: "#af52de", gris: "#8e8e93",
 };
 
