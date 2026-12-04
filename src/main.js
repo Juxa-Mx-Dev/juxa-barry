@@ -714,18 +714,24 @@ ipcMain.handle("find:stop", () => {
   tabActiva()?.view.webContents.stopFindInPage("clearSelection");
   return true;
 });
-ipcMain.handle("zoom:set", (_e, delta) => {
+// Zoom por dominio (persistente): nivel por hostname, se reaplica al navegar.
+const zoomPorDominio = new Map();
+function dominioDeUrl(url) {
+  try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return ""; }
+}
+function ajustarZoom(delta) {
   const t = tabActiva();
   if (!t) return false;
   const wc = t.view.webContents;
-  if (delta === "reset") {
-    wc.setZoomLevel(0);
-    return 0;
-  }
-  const nivel = Math.max(-3, Math.min(3, wc.getZoomLevel() + (Number(delta) || 0)));
+  const nivel = delta === "reset"
+    ? 0
+    : Math.max(-3, Math.min(3, wc.getZoomLevel() + (Number(delta) || 0)));
   wc.setZoomLevel(nivel);
+  const dom = dominioDeUrl(t.url);
+  if (dom) zoomPorDominio.set(dom, nivel);
   return nivel;
-});
+}
+ipcMain.handle("zoom:set", (_e, delta) => ajustarZoom(delta));
 ipcMain.handle("page:print", () => {
   const t = tabActiva();
   if (!t) return false;
@@ -1177,6 +1183,8 @@ function crearTab(url = START_URL, privada = false) {
     // La página de error es local: el omnibox conserva la URL que falló.
     if (destino.startsWith(ERROR_URL)) return;
     t.url = destino;
+    const zoomGuardado = zoomPorDominio.get(dominioDeUrl(destino));
+    if (typeof zoomGuardado === "number") view.webContents.setZoomLevel(zoomGuardado);
     if (historyStore && !t.privada && /^https?:\/\//i.test(destino)) historyStore.add({ url: destino, title: t.title });
     enviarTabs();
     enviarPanel();
@@ -1761,6 +1769,10 @@ function abrirMenuBarry() {
     { label: "Buscar en página", accelerator: "CmdOrCtrl+F", click: () => shellView?.webContents.send("find:open") },
     { label: "Guardar página…", accelerator: "CmdOrCtrl+S", click: () => { const t = tabActiva(); if (t) void t.view.webContents.savePage(path.join(app.getPath("downloads"), `${(t.title||"pagina").replace(/[^a-z0-9-_ ]/gi,"").slice(0,60)||"pagina"}.html`), "HTMLComplete"); } },
     { label: "Imprimir…", accelerator: "CmdOrCtrl+P", click: () => tabActiva()?.view.webContents.print({}) },
+    { type: "separator" },
+    { label: "Acercar", accelerator: "CmdOrCtrl+Plus", click: () => ajustarZoom(0.5) },
+    { label: "Alejar", accelerator: "CmdOrCtrl+-", click: () => ajustarZoom(-0.5) },
+    { label: "Tamaño real", accelerator: "CmdOrCtrl+0", click: () => ajustarZoom("reset") },
     { type: "separator" },
     { label: "Historial", click: () => mostrarPanel("history") },
     { label: "Favoritos", click: () => mostrarPanel("favorites") },
