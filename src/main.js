@@ -111,6 +111,7 @@ const { NamedSessionsStore } = require("./named-sessions-store");
 const { MediaHistoryStore } = require("./media-history-store");
 const { WorkspacesStore } = require("./workspaces-store");
 const { limiteVpn } = require("./vpn-tier");
+const { permiteDescargaVideo } = require("./multimedia-policy");
 const { accionDeGesto } = require("./mouse-gestures");
 const { filtrarAcciones } = require("./command-palette");
 const { cssTabsVerticales } = require("./layout-tabs");
@@ -1962,13 +1963,6 @@ async function abrirModoLectura() {
   }
 }
 
-/**
- * Menú del botón ⋮ del chrome. Es nativo a propósito: el shell vive en un
- * WebContentsView de altura limitada y un dropdown HTML quedaría detrás de la
- * página. El menú nativo flota sobre el contenido y conserva el foco.
- */
-function abrirMenuBarry() {
-  if (!win) return;
 function descargarVideoPagina() {
   const t = tabActiva();
   if (!t) return false;
@@ -2011,6 +2005,13 @@ function cargarWorkspace(id) {
   return true;
 }
 
+/**
+ * Menú del botón ⋮ del chrome. Es nativo a propósito: el shell vive en un
+ * WebContentsView de altura limitada y un dropdown HTML quedaría detrás de la
+ * página. El menú nativo flota sobre el contenido y conserva el foco.
+ */
+function abrirMenuBarry() {
+  if (!win) return;
   const menu = Menu.buildFromTemplate([
     // ── Pestañas / ventana ──
     { label: "Nueva pestaña", accelerator: "CmdOrCtrl+T", click: () => abrirEnTab(START_URL) },

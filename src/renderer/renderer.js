@@ -127,6 +127,36 @@ function guardarPerfilLocal(nombre) {
 let tabs = [];
 let activeId = null;
 let dragId = null;
+// Micro-motion del strip: FLIP al reordenar + entrada/salida de pestañas.
+let idsPintadosPrevios = new Set();
+let primerPintadoTabs = true;
+
+function movimientoReducido() {
+  return (
+    document.documentElement.dataset.reduceMotion === "true" ||
+    window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true
+  );
+}
+
+function cerrarTabConAnimacion(id, el) {
+  if (!el || movimientoReducido()) {
+    void api.tabs.close(id);
+    return;
+  }
+  if (el.dataset.closing === "true") return;
+  el.dataset.closing = "true";
+  let cerrada = false;
+  const cerrar = () => {
+    if (cerrada) return;
+    cerrada = true;
+    void api.tabs.close(id);
+  };
+  // Fallback por si la pestaña se repinta antes de que termine la animación.
+  el.addEventListener("animationend", (event) => {
+    if (event.target === el) cerrar();
+  }, { once: true });
+  setTimeout(cerrar, 220);
+}
 
 /* -------------------------------------------------------------------------- */
 /* Sugerencias del omnibox (favoritos + historial, sin red)                    */
@@ -332,13 +362,30 @@ function mostrarMenuTab(tab) {
 
 function pintarTabs() {
   const contenedor = $("tabs");
+  // FLIP: registrar la posición actual antes de repintar para animar el
+  // reordenamiento (drag-drop) sin tocar el DOM a mano.
+  const posicionesPrevias = new Map();
+  if (!primerPintadoTabs && !movimientoReducido()) {
+    for (const el of contenedor.querySelectorAll("[data-anim-key]")) {
+      posicionesPrevias.set(el.dataset.animKey, el.getBoundingClientRect().left);
+    }
+  }
   contenedor.textContent = "";
+  const idsNuevos = new Set();
   for (const tab of tabs) {
+    idsNuevos.add(tab.id);
+    const esNueva = !primerPintadoTabs && !idsPintadosPrevios.has(tab.id);
     // La pestaña es el único hijo directo del tablist y lleva role=tab;
     // los botones/badges interiores son hijos del tab, no del tablist. Esto
     // evita `aria-required-children` (tablist exige solo hijos role=tab).
     const tabEl = document.createElement("div");
     tabEl.className = "barry-tab";
+    tabEl.dataset.tabId = String(tab.id);
+    tabEl.dataset.animKey = `tab:${tab.id}`;
+    if (esNueva && !movimientoReducido()) {
+      tabEl.dataset.enter = "true";
+      tabEl.addEventListener("animationend", () => tabEl.removeAttribute("data-enter"), { once: true });
+    }
     tabEl.setAttribute("role", "tab");
     tabEl.setAttribute("aria-selected", String(tab.id === activeId));
     tabEl.tabIndex = tab.id === activeId ? 0 : -1;
@@ -436,7 +483,7 @@ function pintarTabs() {
     close.textContent = "×";
     close.addEventListener("click", (event) => {
       event.stopPropagation();
-      api.tabs.close(tab.id);
+      cerrarTabConAnimacion(tab.id, tabEl);
     });
     tabEl.appendChild(close);
 
@@ -447,11 +494,39 @@ function pintarTabs() {
   const nuevo = document.createElement("button");
   nuevo.type = "button";
   nuevo.className = "tab-new";
+  nuevo.dataset.animKey = "tab-new";
   nuevo.title = "Nueva pestaña";
   nuevo.setAttribute("aria-label", "Nueva pestaña");
   nuevo.textContent = "+";
   nuevo.addEventListener("click", () => api.tabs.new());
   contenedor.appendChild(nuevo);
+
+  // Segunda mitad del FLIP: si una pestaña (o el "+") cambió de posición,
+  // arranca desde la posición anterior y deja que la transición CSS la lleve
+  // al destino. También cubre la apertura, el cierre y el reordenamiento.
+  if (posicionesPrevias.size) {
+    const enMovimiento = [];
+    for (const el of contenedor.querySelectorAll("[data-anim-key]")) {
+      const previa = posicionesPrevias.get(el.dataset.animKey);
+      if (previa == null) continue;
+      const delta = previa - el.getBoundingClientRect().left;
+      if (Math.abs(delta) < 0.5) continue;
+      el.style.transition = "none";
+      el.style.transform = `translateX(${delta}px)`;
+      enMovimiento.push(el);
+    }
+    if (enMovimiento.length) {
+      void contenedor.offsetWidth; // fija el punto de partida antes de soltar
+      requestAnimationFrame(() => {
+        for (const el of enMovimiento) {
+          el.style.transition = "";
+          el.style.transform = "";
+        }
+      });
+    }
+  }
+  idsPintadosPrevios = idsNuevos;
+  primerPintadoTabs = false;
 }
 
 function sincronizarUrl() {
@@ -2245,6 +2320,12 @@ function atraparFocoModal(event) {
 
 async function iniciar() {
   aplicarTema(temaGuardado(), false);
+  // Aplicar la preferencia guardada antes del primer repintado del strip.
+  try {
+    if (localStorage.getItem("barry-reduce-motion") === "yes") {
+      document.documentElement.dataset.reduceMotion = "true";
+    }
+  } catch { /* sin storage */ }
   window.matchMedia?.("(prefers-color-scheme: dark)").addEventListener?.("change", actualizarBotonTema);
   aplicarEstado(await api.tabs.list());
   api.tabs.onUpdate(aplicarEstado);
