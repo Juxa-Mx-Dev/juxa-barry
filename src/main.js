@@ -561,6 +561,21 @@ ipcMain.handle("tabs:group", (_e, grupo) => {
   return true;
 });
 
+// Reordenar pestañas arrastrando (Chrome parity): reconstruye el Map en el nuevo orden.
+ipcMain.handle("tabs:reorder", (_e, ids) => {
+  if (!Array.isArray(ids) || !ids.length) return false;
+  const orden = new Map();
+  for (const id of ids) {
+    const t = tabs.get(String(id));
+    if (t) orden.set(String(id), t);
+  }
+  for (const [id, t] of tabs) if (!orden.has(id)) orden.set(id, t);
+  tabs.clear();
+  for (const [id, t] of orden) tabs.set(id, t);
+  enviarTabs();
+  return true;
+});
+
 function permisoLocalPermitido(webContents, permission) {
   // Geolocalización para "Cerca de mí"; micrófono solo en la página local de
   // búsqueda (voz). El resto sigue fail-closed.

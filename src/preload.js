@@ -14,6 +14,7 @@ contextBridge.exposeInMainWorld("barry", {
     pin: (id) => ipcRenderer.invoke("tabs:pin", id),
     activate: (id) => ipcRenderer.invoke("tabs:activate", id),
     group: (grupo) => ipcRenderer.invoke("tabs:group", grupo),
+    reorder: (ids) => ipcRenderer.invoke("tabs:reorder", ids),
     onUpdate: (cb) => {
       const listener = (_event, data) => cb(data);
       ipcRenderer.on("tabs:update", listener);

@@ -126,6 +126,7 @@ function guardarPerfilLocal(nombre) {
 
 let tabs = [];
 let activeId = null;
+let dragId = null;
 
 /* -------------------------------------------------------------------------- */
 /* Sugerencias del omnibox (favoritos + historial, sin red)                    */
@@ -345,6 +346,27 @@ function pintarTabs() {
     if (tab.grupo) tabEl.dataset.grupo = tab.grupo;
     if (tab.pinned) tabEl.dataset.pinned = "true";
     if (tab.privada) tabEl.dataset.privada = "true";
+
+    // Reordenar arrastrando (Chrome parity).
+    tabEl.draggable = true;
+    tabEl.addEventListener("dragstart", () => { dragId = tab.id; tabEl.dataset.dragging = "true"; });
+    tabEl.addEventListener("dragend", () => { tabEl.removeAttribute("data-dragging"); });
+    tabEl.addEventListener("dragover", (event) => { event.preventDefault(); tabEl.dataset.dropTarget = "true"; });
+    tabEl.addEventListener("dragleave", () => tabEl.removeAttribute("data-drop-target"));
+    tabEl.addEventListener("drop", (event) => {
+      event.preventDefault();
+      tabEl.removeAttribute("data-drop-target");
+      if (!dragId || dragId === tab.id) { dragId = null; return; }
+      const movido = dragId;
+      dragId = null;
+      const ids = tabs.map((t) => t.id);
+      const desde = ids.indexOf(movido);
+      const hasta = ids.indexOf(tab.id);
+      if (desde === -1 || hasta === -1) return;
+      ids.splice(desde, 1);
+      ids.splice(hasta, 0, movido);
+      void api.tabs.reorder?.(ids);
+    });
 
     const nombre = tab.title || tab.url || "Nueva pestaña";
     const estados = [];
