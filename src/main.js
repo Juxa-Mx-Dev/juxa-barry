@@ -119,6 +119,7 @@ const { indiceTab } = require("./tab-shortcuts");
 const { serializar: serializarSesion, normalizar: normalizarSesion } = require("./tab-session");
 const { evaluarSubrecurso: evaluarSubrecursoAd } = require("./adblock");
 const { cabecerasFiltradas } = require("./anti-fingerprint");
+const { cssOcultarCookies } = require("./cookie-banners");
 const { extraerArticulo: extraerArticuloLector } = require("./reader-mode");
 const { CWVStore, parsearMuestra: parsearMuestraCwv, origenDeUrl: origenCwv, MEDICION_SRC: MEDICION_CWV } = require("./cwv");
 const { PermissionsStore, normalizarOrigen, nombrePermiso, PERMISOS } = require("./permissions-store");
@@ -1213,6 +1214,7 @@ function crearTab(url = START_URL, privada = false) {
 
   view.webContents.on("dom-ready", () => {
     void inyectarContentScriptsEnTab(tab, "document_end");
+    void ocultarBannersCookies(tab);
   });
 
   view.webContents.on("did-finish-load", () => {
@@ -1409,6 +1411,21 @@ async function insertarCssExtension(tab, extension, ruta) {
   const key = await wc.insertCSS(css, { cssOrigin: "author" });
   porExtension.set(ruta, key);
   tab.extensionCss.set(extension.id, porExtension);
+}
+
+// Oculta banners de cookies comunes inyectando CSS (sin scripts de terceros).
+async function ocultarBannersCookies(tab) {
+  if (!tab || tab.privada) return;
+  const wc = tab.view?.webContents;
+  if (!wc || wc.isDestroyed()) return;
+  const css = cssOcultarCookies();
+  if (!css) return;
+  try {
+    const key = await wc.insertCSS(css, { cssOrigin: "author" });
+    if (tab.bannerCssKeys) tab.bannerCssKeys.push(key);
+  } catch {
+    /* best-effort */
+  }
 }
 
 async function inyectarContentScriptsEnTab(tab, runAt) {
