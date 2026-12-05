@@ -2395,6 +2395,7 @@ async function iniciar() {
   document.addEventListener("keydown", (event) => {
     const mod = event.metaKey || event.ctrlKey;
     if (mod && event.key.toLowerCase() === "f") { event.preventDefault(); abrirFind(); return; }
+    if (mod && event.key.toLowerCase() === "k") { event.preventDefault(); abrirPaleta(); return; }
     if (event.key === "Escape" && findBar && !findBar.hidden) { event.preventDefault(); cerrarFind(); return; }
     if (mod && (event.key === "+" || event.key === "=")) { event.preventDefault(); void api.setZoom?.(0.5); return; }
     if (mod && event.key === "-") { event.preventDefault(); void api.setZoom?.(-0.5); return; }
@@ -2402,6 +2403,52 @@ async function iniciar() {
     if (mod && event.key.toLowerCase() === "p") { event.preventDefault(); void api.print?.(); return; }
     if (mod && event.key.toLowerCase() === "s") { event.preventDefault(); void api.savePage?.(); }
   });
+
+  // Paleta de comandos (Cmd/Ctrl+K)
+  const paletteEl = $("palette");
+  const paletteInput = $("palette-input");
+  const paletteList = $("palette-list");
+  let paletteSel = 0;
+  let paletteItems = [];
+  function marcarPaleta() {
+    [...paletteList.children].forEach((li, i) => li.setAttribute("aria-selected", i === paletteSel ? "true" : "false"));
+  }
+  async function pintarPaleta(q) {
+    paletteItems = (await api.palette.list(q)) || [];
+    paletteSel = 0;
+    paletteList.innerHTML = "";
+    paletteItems.forEach((a, i) => {
+      const li = document.createElement("li");
+      li.textContent = a.label;
+      li.setAttribute("role", "option");
+      li.addEventListener("click", () => ejecutarPaleta(i));
+      paletteList.appendChild(li);
+    });
+    marcarPaleta();
+  }
+  function ejecutarPaleta(i) {
+    const a = paletteItems[i];
+    if (!a) return;
+    cerrarPaleta();
+    void api.palette.ejecutar(a.id);
+  }
+  function abrirPaleta() {
+    if (!paletteEl) return;
+    paletteEl.hidden = false;
+    paletteInput.value = "";
+    void pintarPaleta("");
+    paletteInput.focus();
+  }
+  function cerrarPaleta() { if (paletteEl) paletteEl.hidden = true; }
+  if (paletteInput) {
+    paletteInput.addEventListener("input", () => void pintarPaleta(paletteInput.value));
+    paletteInput.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") { e.preventDefault(); cerrarPaleta(); }
+      else if (e.key === "ArrowDown") { e.preventDefault(); paletteSel = Math.min(paletteItems.length - 1, paletteSel + 1); marcarPaleta(); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); paletteSel = Math.max(0, paletteSel - 1); marcarPaleta(); }
+      else if (e.key === "Enter") { e.preventDefault(); ejecutarPaleta(paletteSel); }
+    });
+  }
   $("settings-close").addEventListener("click", () => void cerrarAjustes());
   document.querySelectorAll("[data-settings-close]").forEach((el) => {
     el.addEventListener("click", () => void cerrarAjustes());
