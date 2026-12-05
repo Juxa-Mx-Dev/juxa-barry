@@ -108,6 +108,7 @@ const { BookmarksStore } = require("./bookmarks-store");
 const { NotesStore } = require("./notes-store");
 const { NamedSessionsStore } = require("./named-sessions-store");
 const { MediaHistoryStore } = require("./media-history-store");
+const { WorkspacesStore } = require("./workspaces-store");
 const { UpdateManager, feedDesdeEnv } = require("./update-manager");
 const { LocalFilesStore } = require("./local-files");
 const { SchedulerStore } = require("./scheduler");
@@ -186,6 +187,7 @@ let bookmarksStore = null;
 let notesStore = null;
 let namedSessionsStore = null;
 let mediaHistoryStore = null;
+let workspacesStore = null;
 let localFilesStore = null;
 let schedulerStore = null;
 let schedulerTimer = null;
@@ -1837,6 +1839,20 @@ async function abrirModoLectura() {
  */
 function abrirMenuBarry() {
   if (!win) return;
+function guardarWorkspaceActual(nombre) {
+  if (!workspacesStore) return false;
+  const tabsAct = [...tabs.values()].map((t) => t.url).filter((u) => /^https?:|^file:/i.test(u));
+  const id = "ws_" + Date.now().toString(36);
+  return Boolean(workspacesStore.guardarWorkspace(id, String(nombre || "Workspace"), tabsAct));
+}
+function cargarWorkspace(id) {
+  const ws = workspacesStore?.list().find((w) => w.id === id);
+  if (!ws) return false;
+  for (const url of ws.tabs) void abrirEnTab(url);
+  workspacesStore.activar(id);
+  return true;
+}
+
   const menu = Menu.buildFromTemplate([
     { label: "Iniciar sesión en JXMail", click: () => abrirEnTab(JXMAIL_URL) },
     { label: "Cuenta y sesiones…", click: abrirAjustes },
@@ -1859,6 +1875,13 @@ function abrirMenuBarry() {
         })),
         { type: "separator" },
         { label: "Quitar grupo", click: () => { const t = tabActiva(); if (t) { t.grupo = null; enviarTabs(); } } },
+      ],
+    },
+    {
+      label: "Workspaces",
+      submenu: [
+        { label: "Guardar pestañas actuales", click: () => guardarWorkspaceActual(`Workspace ${(workspacesStore?.list().length || 0) + 1}`) },
+        ...((workspacesStore?.list() || []).map((w) => ({ label: `${w.nombre} · ${w.tabs.length}`, click: () => cargarWorkspace(w.id) }))),
       ],
     },
     { label: "Instalar extensión desde carpeta…", click: () => void instalarExtensionDesdeCarpeta() },
@@ -2177,6 +2200,7 @@ function crearVentana() {
   notesStore = new NotesStore(path.join(app.getPath("userData"), `notes-${perfilActivo}.json`));
   namedSessionsStore = new NamedSessionsStore(path.join(app.getPath("userData"), `named-sessions-${perfilActivo}.json`));
   mediaHistoryStore = new MediaHistoryStore(path.join(app.getPath("userData"), `media-history-${perfilActivo}.json`));
+  workspacesStore = new WorkspacesStore(path.join(app.getPath("userData"), `workspaces-${perfilActivo}.json`));
   cwvStore = new CWVStore(path.join(app.getPath("userData"), `cwv-${perfilActivo}.json`));
   const motorGuardado = settingsStore.get("searchEngine", "barry");
   searchEngine = Object.prototype.hasOwnProperty.call(SEARCH_ENGINES, motorGuardado)
@@ -3065,6 +3089,10 @@ ipcMain.handle("sessions:load", (_e, nombre) => {
   return true;
 });
 ipcMain.handle("sessions:remove", (_e, nombre) => (namedSessionsStore ? namedSessionsStore.eliminar(String(nombre || "")) : false));
+ipcMain.handle("workspaces:list", () => (workspacesStore ? workspacesStore.list() : []));
+ipcMain.handle("workspaces:save", (_e, id, nombre) => { if (!workspacesStore) return null; const tabsAct = [...tabs.values()].map((t) => t.url).filter((u) => /^https?:|^file:/i.test(u)); return workspacesStore.guardarWorkspace(String(id || ("ws_" + Date.now().toString(36))), String(nombre || "Workspace"), tabsAct); });
+ipcMain.handle("workspaces:activate", (_e, id) => (workspacesStore ? workspacesStore.activar(String(id || "")) : null));
+ipcMain.handle("workspaces:remove", (_e, id) => (workspacesStore ? workspacesStore.eliminar(String(id || "")) : false));
 ipcMain.handle("media:list", () => (mediaHistoryStore ? mediaHistoryStore.list() : []));
 ipcMain.handle("bookmarks:has", (_e, url) => (bookmarksStore ? bookmarksStore.has(String(url || "")) : false));
 ipcMain.handle("bookmarks:toggle", (_e, input) => {
