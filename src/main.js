@@ -726,6 +726,10 @@ async function leerCuentaJxmail() {
   }
 }
 
+function colorFondoApp() {
+  return nativeTheme.shouldUseDarkColors ? "#0f0e0d" : "#fafaf9";
+}
+
 function temaActual() {
   return {
     source: nativeTheme.themeSource,
@@ -735,6 +739,9 @@ function temaActual() {
 
 function enviarTema() {
   const t = temaActual();
+  if (win && !win.isDestroyed()) {
+    try { win.setBackgroundColor(colorFondoApp()); } catch { /* ventana sin bg */ }
+  }
   const destinos = [];
   if (shellView?.webContents && !shellView.webContents.isDestroyed()) {
     destinos.push(shellView.webContents);
@@ -2272,6 +2279,7 @@ function crearVentana() {
     minHeight: 600,
     title: "Barry by JUXA",
     icon: iconoBarry(512),
+    backgroundColor: colorFondoApp(),
   });
 
   shellView = new WebContentsView({
