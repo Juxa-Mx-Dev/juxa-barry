@@ -113,6 +113,7 @@ const { filtrarAcciones } = require("./command-palette");
 const { cssTabsVerticales } = require("./layout-tabs");
 const { cssDensidad } = require("./ui-density");
 const { boundsSplitDoble } = require("./split-view");
+const { boundsPanelLateral } = require("./web-panel");
 const { UpdateManager, feedDesdeEnv } = require("./update-manager");
 const { LocalFilesStore } = require("./local-files");
 const { SchedulerStore } = require("./scheduler");
@@ -434,7 +435,11 @@ function actualizarBounds() {
   shellView.setBounds({ x: 0, y: 0, width, height: alto });
   const activa = activeId ? tabs.get(activeId) : null;
   const otra = splitViewId && splitViewId !== activeId ? tabs.get(splitViewId) : null;
-  if (activa && otra) {
+  if (webPanelView && win && !win.isDestroyed()) {
+    const { pagina, panel } = boundsPanelLateral(boundsPagina());
+    if (activa) activa.view.setBounds(pagina);
+    webPanelView.setBounds(panel);
+  } else if (activa && otra) {
     const { izquierda, derecha } = boundsSplitDoble(boundsPagina());
     activa.view.setBounds(izquierda);
     otra.view.setBounds(derecha);
@@ -1549,6 +1554,23 @@ function alternarSplitView() {
   return true;
 }
 
+// Web panel: barra lateral con una vista web (por defecto JUXA).
+let webPanelView = null;
+function alternarWebPanel() {
+  if (webPanelView) {
+    try { win?.contentView.removeChildView(webPanelView); } catch { /* noop */ }
+    try { webPanelView.webContents.close(); } catch { /* noop */ }
+    webPanelView = null;
+  } else {
+    if (!win || win.isDestroyed()) return false;
+    webPanelView = new WebContentsView({ webPreferences: { sandbox: true } });
+    win.contentView.addChildView(webPanelView);
+    void webPanelView.webContents.loadURL("https://juxa.io");
+  }
+  try { actualizarBounds(); } catch { /* sin ventana */ }
+  return true;
+}
+
 async function inyectarContentScriptsEnTab(tab, runAt) {
   if (!extensionStore || !extensionInstaller || !tab || tab.privada) return;
   const wc = tab.view.webContents;
@@ -1934,6 +1956,7 @@ function abrirMenuBarry() {
     { label: "Pestañas verticales", type: "checkbox", checked: tabsVerticales, click: () => alternarTabsVerticales() },
     { label: "Densidad compacta", type: "checkbox", checked: densidadCompacta, click: () => alternarDensidad() },
     { label: "Split view", type: "checkbox", checked: Boolean(splitViewId), click: () => alternarSplitView() },
+    { label: "Web panel", type: "checkbox", checked: Boolean(webPanelView), click: () => alternarWebPanel() },
     { type: "separator" },
     { label: "Acercar", accelerator: "CmdOrCtrl+Plus", click: () => ajustarZoom(0.5) },
     { label: "Alejar", accelerator: "CmdOrCtrl+-", click: () => ajustarZoom(-0.5) },
