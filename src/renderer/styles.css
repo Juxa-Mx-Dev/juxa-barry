@@ -173,6 +173,9 @@ html, body {
   cursor: pointer;
 }
 .barry-tab .tab-close:hover { color: var(--b-ink); background: color-mix(in srgb, var(--b-elevated) 70%, transparent); }
+/* Feedback al reordenar arrastrando (Chrome parity) */
+.barry-tab[data-dragging="true"] { opacity: 0.45; }
+.barry-tab[data-drop-target="true"] { background: color-mix(in srgb, var(--b-accent) 12%, transparent); box-shadow: inset 2px 0 0 var(--b-accent); }
 /* "+" al final del strip de tabs (Chrome parity) */
 .tab-new {
   flex: 0 0 auto; align-self: center; width: 28px; min-width: 28px; height: 28px;
