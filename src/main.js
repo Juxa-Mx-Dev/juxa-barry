@@ -108,6 +108,7 @@ const { BookmarksStore } = require("./bookmarks-store");
 const { NotesStore } = require("./notes-store");
 const { NamedSessionsStore } = require("./named-sessions-store");
 const { MediaHistoryStore } = require("./media-history-store");
+const { accionDeGesto } = require("./mouse-gestures");
 const { UpdateManager, feedDesdeEnv } = require("./update-manager");
 const { LocalFilesStore } = require("./local-files");
 const { SchedulerStore } = require("./scheduler");
@@ -2337,6 +2338,24 @@ ipcMain.handle("forward", () => {
   const tab = activeId ? tabs.get(activeId) : null;
   const nav = tab?.view.webContents.navigationHistory;
   if (nav?.canGoForward()) nav.goForward();
+  return true;
+});
+
+// Gestos de ratón: ejecuta la acción mapeada por el core (detección pura
+// en renderer/preload). Un gesto = una acción; sin lógica duplicada.
+ipcMain.handle("gesture:accion", (_e, gesto) => {
+  const accion = accionDeGesto(String(gesto || ""));
+  if (!accion) return false;
+  const tab = activeId ? tabs.get(activeId) : null;
+  const nav = tab?.view.webContents.navigationHistory;
+  switch (accion) {
+    case "atras": if (nav?.canGoBack()) nav.goBack(); break;
+    case "adelante": if (nav?.canGoForward()) nav.goForward(); break;
+    case "recargar": tab?.view.webContents.reload(); break;
+    case "nueva-pestana": void abrirEnTab(START_URL); break;
+    case "cerrar-pestana": if (tab) cerrarTab(tab.id); break;
+    default: return false;
+  }
   return true;
 });
 
