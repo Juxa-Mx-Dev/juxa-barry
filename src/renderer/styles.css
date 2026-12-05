@@ -99,7 +99,13 @@ html, body {
     linear-gradient(180deg, color-mix(in srgb, var(--b-surface) 65%, transparent), transparent 70%),
     var(--b-bg);
   box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset;
+  -webkit-app-region: drag; /* ventana arrastrable desde el chrome (titleBarStyle hiddenInset) */
 }
+.barry-chrome button,
+.barry-chrome input,
+.barry-chrome select,
+.barry-tab,
+.barry-omnibox { -webkit-app-region: no-drag; }
 
 .barry-tabs {
   grid-column: 1 / -1;
@@ -111,6 +117,8 @@ html, body {
   min-width: 0;
   height: 30px;
   scrollbar-width: none;
+  padding-left: 78px; /* espacio para los semáforos (titleBarStyle hiddenInset) */
+  -webkit-app-region: drag;
 }
 .barry-tabs::-webkit-scrollbar { display: none; }
 .barry-tab {
@@ -257,6 +265,7 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--b-focus) 18%, transparent);
 }
 .barry-glyph { color: var(--b-muted); flex: 0 0 auto; display: block; }
+.barry-omnibox .barry-bookmark { width: 28px; min-width: 28px; height: 28px; }
 /* Candado de seguridad del omnibox (Chrome parity) */
 .barry-lock { flex: 0 0 auto; display: inline-flex; align-items: center; color: var(--b-muted); }
 .barry-lock[hidden] { display: none; }

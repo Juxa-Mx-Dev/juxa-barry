@@ -14,6 +14,7 @@ const {
   WebContentsView,
   ipcMain,
   session,
+  screen,
   shell,
   Menu,
   Tray,
@@ -2272,14 +2273,22 @@ function crearVentanaPrivada() {
 }
 
 function crearVentana() {
+  // Ventana amplia y centrada (Chrome-like): ~92% del área útil de la pantalla.
+  const workArea = screen.getPrimaryDisplay().workArea;
+  const anchoInicial = Math.max(1024, Math.round(workArea.width * 0.92));
+  const altoInicial = Math.max(680, Math.round(workArea.height * 0.92));
   win = new BaseWindow({
-    width: 1280,
-    height: 820,
+    width: anchoInicial,
+    height: altoInicial,
+    x: Math.round(workArea.x + (workArea.width - anchoInicial) / 2),
+    y: Math.round(workArea.y + (workArea.height - altoInicial) / 2),
     minWidth: 900,
     minHeight: 600,
     title: "Barry by JUXA",
     icon: iconoBarry(512),
     backgroundColor: colorFondoApp(),
+    titleBarStyle: "hiddenInset",
+    trafficLightPosition: { x: 14, y: 16 },
   });
 
   shellView = new WebContentsView({
