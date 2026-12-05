@@ -109,6 +109,7 @@ const { NotesStore } = require("./notes-store");
 const { NamedSessionsStore } = require("./named-sessions-store");
 const { MediaHistoryStore } = require("./media-history-store");
 const { WorkspacesStore } = require("./workspaces-store");
+const { limiteVpn } = require("./vpn-tier");
 const { UpdateManager, feedDesdeEnv } = require("./update-manager");
 const { LocalFilesStore } = require("./local-files");
 const { SchedulerStore } = require("./scheduler");
@@ -1856,6 +1857,20 @@ function descargarVideoPagina() {
     session.fromPartition(PARTITION).downloadURL(src);
   }).catch(() => {});
   return true;
+}
+
+function mostrarVpn() {
+  const plan = "free";
+  const l = limiteVpn(plan);
+  try {
+    dialog.showMessageBox(win, {
+      type: "info",
+      title: "VPN Barry",
+      message: `VPN · plan ${plan}: ${l.gbMes === Infinity ? "ilimitado" : l.gbMes + " GB/mes"}`,
+      detail: "Infra: WireGuard en Hetzner (compartido). Conéctalo desde Ajustes tras activar tu plan. Free = 1 GB/mes; Pro = 100 GB; Business = ilimitado.",
+      buttons: ["Entendido"],
+    });
+  } catch { /* sin ventana */ }
 }
 
 function guardarWorkspaceActual(nombre) {
