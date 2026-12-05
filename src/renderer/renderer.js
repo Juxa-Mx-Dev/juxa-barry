@@ -1,5 +1,5 @@
 /**
- * Shell de Barry by JUXA — renderer del chrome.
+ * Shell de Juxy by JUXA — renderer del chrome.
  * No tiene Node: solo habla con `window.barry` (preload seguro).
  */
 const api = window.barry;
@@ -29,7 +29,7 @@ function mensajeErrorBoveda(codigo) {
     incompleto: "Faltan el sitio o la contraseña.",
     no_guardado: "No se pudo escribir la bóveda en disco.",
     legado_ilegible: "No se pudo descifrar el almacén anterior; no se creó la bóveda.",
-    boveda_danada: "La bóveda está dañada o no es un archivo de Barry.",
+    boveda_danada: "La bóveda está dañada o no es un archivo de Juxy.",
     csv_vacio: "El CSV está vacío.",
     formato_desconocido: "El CSV no tiene un formato Chrome o Bitwarden reconocible.",
     archivo_invalido: "El archivo no es una bóveda cifrada válida.",
@@ -744,7 +744,7 @@ function pintarDrawer(kind, data) {
     acerca.appendChild(tituloAcerca);
     const info = document.createElement("p");
     info.className = "barry-setting-note";
-    info.textContent = "Barry by JUXA · JX Labs. Búsqueda propia con IA verificable.";
+    info.textContent = "Juxy by JUXA · JX Labs. Búsqueda propia con IA verificable.";
     acerca.appendChild(info);
     lista.appendChild(acerca);
     return;
@@ -932,7 +932,7 @@ async function cerrarDrawer() {
 
 
 const NOMBRES_MOTOR = {
-  barry: "Barry Search",
+  barry: "Juxy Search",
 };
 
 function tarjetaSettings(titulo) {
@@ -1091,7 +1091,7 @@ function pintarSettings(data) {
   const rendimiento = tarjetaSettings("Rendimiento de campo");
   const notaCwv = document.createElement("p");
   notaCwv.className = "barry-setting-hint";
-  notaCwv.textContent = "Mide LCP, CLS, INP, FCP y TTFB de las páginas que visitas. Solo si lo activas; los datos se guardan en este equipo y no salen de Barry.";
+  notaCwv.textContent = "Mide LCP, CLS, INP, FCP y TTFB de las páginas que visitas. Solo si lo activas; los datos se guardan en este equipo y no salen de Juxy.";
   const filaCwv = document.createElement("label");
   filaCwv.className = "barry-setting-row";
   const checkCwv = document.createElement("input");
@@ -1570,13 +1570,13 @@ function pintarSettings(data) {
   const filaAuto = document.createElement("label");
   filaAuto.className = "barry-setting-row";
   const textoAuto = document.createElement("span");
-  textoAuto.textContent = "Abrir Barry al iniciar sesión";
+  textoAuto.textContent = "Abrir Juxy al iniciar sesión";
   const checkAuto = document.createElement("input");
   checkAuto.type = "checkbox";
   checkAuto.id = "settings-autostart";
   const estadoAuto = document.createElement("p");
   estadoAuto.className = "barry-setting-hint";
-  estadoAuto.textContent = "Opcional. Barry no se registra solo.";
+  estadoAuto.textContent = "Opcional. Juxy no se registra solo.";
   checkAuto.addEventListener("change", async () => {
     const ok = await api.startup?.set?.(checkAuto.checked);
     const activo = ok === true ? await api.startup?.get?.() : false;
@@ -1631,7 +1631,7 @@ function pintarSettings(data) {
   const archivosCard = tarjetaSettings("Archivos locales");
   const notaArchivos = document.createElement("p");
   notaArchivos.className = "barry-setting-hint";
-  notaArchivos.textContent = "Barry solo ve las carpetas que conectes. Lee texto acotado y no sube nada a la nube.";
+  notaArchivos.textContent = "Juxy solo ve las carpetas que conectes. Lee texto acotado y no sube nada a la nube.";
   const filaArchivos = document.createElement("div");
   filaArchivos.className = "barry-setting-inline";
   const conectarCarpeta = document.createElement("button");
@@ -1745,7 +1745,7 @@ function pintarSettings(data) {
   tipoTarea.className = "barry-setting-select";
   for (const [valor, etiqueta] of [
     ["open_url", "Abrir URL"],
-    ["search", "Buscar en Barry"],
+    ["search", "Buscar en Juxy"],
     ["notify", "Recordatorio"],
   ]) {
     const opcion = document.createElement("option");
@@ -1785,7 +1785,7 @@ function pintarSettings(data) {
       tipoTarea.value === "open_url"
         ? "https://juxa.io"
         : tipoTarea.value === "search"
-          ? "pregunta para Barry Search"
+          ? "pregunta para Juxy Search"
           : "mensaje del recordatorio";
   });
   async function cargarTareas() {
@@ -1854,7 +1854,7 @@ function pintarSettings(data) {
   const dispositivoCard = tarjetaSettings("Dispositivo");
   const notaDispositivo = document.createElement("p");
   notaDispositivo.className = "barry-setting-hint";
-  notaDispositivo.textContent = "ID local para emparejar Barry con tu cuenta o panel. No contiene secretos.";
+  notaDispositivo.textContent = "ID local para emparejar Juxy con tu cuenta o panel. No contiene secretos.";
   const filaDispositivo = document.createElement("div");
   filaDispositivo.className = "barry-setting-inline";
   const codigoDispositivo = document.createElement("code");
@@ -1906,7 +1906,7 @@ function pintarSettings(data) {
     accionActualizacion.hidden = true;
 
     if (deshabilitado) {
-      notaActualizaciones.textContent = "Actualizaciones deshabilitadas: no hay BARRY_UPDATE_FEED configurado. Barry no consulta GitHub ni descarga nada.";
+      notaActualizaciones.textContent = "Actualizaciones deshabilitadas: no hay BARRY_UPDATE_FEED configurado. Juxy no consulta GitHub ni descarga nada.";
       botonComprobar.textContent = "Sin feed";
       estadoActualizaciones.textContent = "";
     } else if (estadoUpdater.state === "checking") {
@@ -1930,7 +1930,7 @@ function pintarSettings(data) {
       accionActualizacion.textContent = "Reiniciar e instalar";
       estadoActualizaciones.textContent = estadoUpdater.feed || "";
     } else if (estadoUpdater.state === "not-available") {
-      notaActualizaciones.textContent = "Barry está al día.";
+      notaActualizaciones.textContent = "Juxy está al día.";
       botonComprobar.textContent = "Comprobar ahora";
       estadoActualizaciones.textContent = estadoUpdater.feed || "";
     } else if (estadoUpdater.state === "error") {
@@ -1938,7 +1938,7 @@ function pintarSettings(data) {
       botonComprobar.textContent = "Comprobar ahora";
       estadoActualizaciones.textContent = estadoUpdater.feed || "";
     } else {
-      notaActualizaciones.textContent = "Listo para comprobar el feed de JUXA. Barry avisa cuando haya una actualización.";
+      notaActualizaciones.textContent = "Listo para comprobar el feed de JUXA. Juxy avisa cuando haya una actualización.";
       botonComprobar.textContent = "Comprobar ahora";
       estadoActualizaciones.textContent = estadoUpdater.feed || "";
     }
@@ -2237,8 +2237,8 @@ function pintarSettings(data) {
     ["⌘W", "Cerrar pestaña"],
     ["⌘R", "Recargar"],
     ["⌘[ / ⌘]", "Atrás / adelante"],
-    ["⌘⇧M", "Menú de Barry"],
-    ["⌘⇧J", "Mostrar u ocultar Barry"],
+    ["⌘⇧M", "Menú de Juxy"],
+    ["⌘⇧J", "Mostrar u ocultar Juxy"],
     ["⌘,", "Ajustes"],
   ]) {
     const filaAtajo = document.createElement("div");
@@ -2251,7 +2251,7 @@ function pintarSettings(data) {
   const acerca = tarjetaSettings("Acerca de");
   const version = document.createElement("p");
   version.className = "barry-setting-hint";
-  version.textContent = "Barry by JUXA · navegador de trabajo · JX Labs.";
+  version.textContent = "Juxy by JUXA · navegador de trabajo · JX Labs.";
   acerca.appendChild(version);
 
   body.append(
@@ -2286,7 +2286,7 @@ async function abrirAjustesModal() {
   void api.info?.().then((info) => {
     const version = $("settings-version");
     if (version && info?.version) {
-      version.textContent = `Barry by JUXA · v${info.version}`;
+      version.textContent = `Juxy by JUXA · v${info.version}`;
     }
   });
 }
@@ -2698,5 +2698,5 @@ async function iniciar() {
 }
 
 iniciar().catch((error) => {
-  console.error("Barry shell no pudo iniciar", error);
+  console.error("Juxy shell no pudo iniciar", error);
 });

@@ -1,5 +1,5 @@
 /**
- * Barry by JUXA — scaffold del navegador independiente.
+ * Juxy by JUXA — scaffold del navegador independiente.
  *
  * Base: Electron + Chromium (WebContentsView). No es un motor propio.
  * Este archivo implementa el mínimo verificable: ventana, tabs, URL bar,
@@ -27,7 +27,7 @@ const {
   safeStorage,
 } = require("electron");
 // Nombre de producto antes de menús/ventanas: nunca "Electron".
-app.setName("Barry by JUXA");
+app.setName("Juxy by JUXA");
 const QRCode = require("qrcode");
 const { ProfileStore } = require("./profile-store");
 const { cargarPoliticaUrl, evaluarUrl } = require("./url-policy");
@@ -187,7 +187,7 @@ let panelKind = null;
 // El autocomplete del omnibox vive en el shell, que tiene altura propia:
 // mientras está abierto se le da espacio para el listbox (sin invadir la página).
 let omniboxAbierto = false;
-// Cuenta JXMail real (SSO JUXA Login → cookie de sesión en la partición Barry).
+// Cuenta JXMail real (SSO JUXA Login → cookie de sesión en la partición Juxy).
 let cuentaJxmail = null;
 
 let historyStore = null;
@@ -223,7 +223,7 @@ let deepLinkPendiente = null;
 const notificacionesActivas = new Set();
 
 /** Icono oficial desde assets/identity (app, dock y bandeja). */
-function iconoBarry(tamano = 512) {
+function iconoJuxy(tamano = 512) {
   try {
     for (const nombre of [`barry-icon-${tamano}.png`, "barry-icon-512.png"]) {
       const icono = nativeImage.createFromPath(path.join(IDENTITY_DIR, nombre));
@@ -245,8 +245,8 @@ function recorte(texto, max = 160) {
 function notificar(titulo, cuerpo, alHacerClic, extra = null) {
   try {
     if (!Notification.isSupported()) return null;
-    const opciones = { title: String(titulo || "Barry by JUXA"), body: recorte(cuerpo, 180) };
-    const icono = iconoBarry(256);
+    const opciones = { title: String(titulo || "Juxy by JUXA"), body: recorte(cuerpo, 180) };
+    const icono = iconoJuxy(256);
     if (!icono.isEmpty()) opciones.icon = icono;
     // Acciones nativas solo existen en macOS; en el resto el clic es la acción.
     const acciones = Array.isArray(extra?.actions) ? extra.actions : [];
@@ -281,7 +281,7 @@ function notificar(titulo, cuerpo, alHacerClic, extra = null) {
 function avisarRespuestaIA(resultado) {
   if (resultado?.ok !== true) return;
   notificar(
-    "Barry terminó la respuesta",
+    "Juxy terminó la respuesta",
     recorte(resultado.answer, 160) || "Tu respuesta está lista.",
     () => mostrarVentana(),
   );
@@ -309,7 +309,7 @@ function alternarVentana() {
 
 function crearTray() {
   if (tray) return tray;
-  let icono = iconoBarry(ES_MAC ? 64 : 32);
+  let icono = iconoJuxy(ES_MAC ? 64 : 32);
   if (ES_MAC && !icono.isEmpty()) icono = icono.resize({ width: 18, height: 18 });
   try {
     tray = new Tray(icono);
@@ -317,10 +317,10 @@ function crearTray() {
     tray = null;
     return null;
   }
-  tray.setToolTip("Barry by JUXA");
+  tray.setToolTip("Juxy by JUXA");
   tray.setContextMenu(
     Menu.buildFromTemplate([
-      { label: "Mostrar Barry", click: () => mostrarVentana() },
+      { label: "Mostrar Juxy", click: () => mostrarVentana() },
       { label: "Ocultar", click: () => ocultarVentana() },
       { type: "separator" },
       {
@@ -629,7 +629,7 @@ function resolverPermiso(wc, permission, callback) {
       type: "question",
       title: "Permiso del sitio",
       message: `¿Permitir que ${host} use ${nombrePermiso(permission)}?`,
-      detail: "Barry guarda tu decisión para este sitio. Puedes revocarla en Ajustes → Permisos de sitios.",
+      detail: "Juxy guarda tu decisión para este sitio. Puedes revocarla en Ajustes → Permisos de sitios.",
       buttons: ["Permitir", "Bloquear"],
       defaultId: 1,
       cancelId: 1,
@@ -1165,7 +1165,7 @@ ipcMain.handle("passwords:export-encrypted", async () => {
     const seleccion = await dialog.showSaveDialog(win, {
       title: "Exportar bóveda cifrada",
       defaultPath: path.join(app.getPath("downloads"), `barry-contrasenas-${fechaArchivo()}.barryvault`),
-      filters: [{ name: "Bóveda Barry", extensions: ["barryvault"] }],
+      filters: [{ name: "Bóveda Juxy", extensions: ["barryvault"] }],
     });
     if (seleccion.canceled || !seleccion.filePath) return { ok: false, error: "cancelado" };
     if (!passwordStore?.estaDesbloqueada?.()) return { ok: false, error: "bloqueada" };
@@ -1183,7 +1183,7 @@ ipcMain.handle("passwords:import-encrypted", async (_e, password) => {
   const seleccion = await dialog.showOpenDialog(win, {
     title: "Importar bóveda cifrada",
     properties: ["openFile"],
-    filters: [{ name: "Bóveda Barry", extensions: ["barryvault"] }],
+    filters: [{ name: "Bóveda Juxy", extensions: ["barryvault"] }],
   });
   if (seleccion.canceled || !seleccion.filePaths[0]) return { ok: false, error: "cancelado" };
   try {
@@ -1771,8 +1771,8 @@ function irAInicio() {
 function mostrarAcercaDe() {
   void dialog.showMessageBox({
     type: "info",
-    title: "Barry by JUXA",
-    message: "Barry by JUXA",
+    title: "Juxy by JUXA",
+    message: "Juxy by JUXA",
     detail: `Versión ${app.getVersion()}\nNavegador de trabajo · JX Labs.`,
   });
 }
@@ -1785,7 +1785,7 @@ function mostrarIdDispositivo() {
     type: "info",
     title: "Emparejar dispositivo",
     message: "ID de este dispositivo",
-    detail: `${deviceId}\n\nEste identificador es local y no contiene secretos. Úsalo para emparejar Barry con tu cuenta o panel.`,
+    detail: `${deviceId}\n\nEste identificador es local y no contiene secretos. Úsalo para emparejar Juxy con tu cuenta o panel.`,
     buttons: ["Copiar ID", "Cerrar"],
     defaultId: 0,
     cancelId: 1,
@@ -1811,7 +1811,7 @@ async function ejecutarTareaProgramada(tarea) {
     return;
   }
   if (tarea.type === "notify") {
-    notificar("Recordatorio de Barry", tarea.payload.message, () => mostrarVentana());
+    notificar("Recordatorio de Juxy", tarea.payload.message, () => mostrarVentana());
     return;
   }
   throw new Error("tipo_no_soportado");
@@ -1903,7 +1903,7 @@ function abrirEnTab(url, privada = false) {
 }
 
 /**
- * Traducción con disclosure HITL: Barry no tiene traductor propio todavía, así
+ * Traducción con disclosure HITL: Juxy no tiene traductor propio todavía, así
  * que el usuario confirma antes de enviar la URL a un servicio externo (Google
  * Translate). Nunca se envía la URL en silencio.
  */
@@ -1923,7 +1923,7 @@ function traducirPagina() {
       type: "question",
       title: "Traducción externa",
       message: "¿Abrir esta página en un traductor externo?",
-      detail: "La traducción usa un servicio externo de Google y envía la URL fuera de Barry. JUXA no procesa ni conserva el contenido.",
+      detail: "La traducción usa un servicio externo de Google y envía la URL fuera de Juxy. JUXA no procesa ni conserva el contenido.",
       buttons: ["Abrir traductor", "Cancelar"],
       defaultId: 1,
       cancelId: 1,
@@ -1983,7 +1983,7 @@ function mostrarVpn() {
   try {
     dialog.showMessageBox(win, {
       type: "info",
-      title: "VPN Barry",
+      title: "VPN Juxy",
       message: `VPN · plan ${plan}: ${l.gbMes === Infinity ? "ilimitado" : l.gbMes + " GB/mes"}`,
       detail: "Infra: WireGuard en Hetzner (compartido). Conéctalo desde Ajustes tras activar tu plan. Free = 1 GB/mes; Pro = 100 GB; Business = ilimitado.",
       buttons: ["Entendido"],
@@ -2010,7 +2010,7 @@ function cargarWorkspace(id) {
  * WebContentsView de altura limitada y un dropdown HTML quedaría detrás de la
  * página. El menú nativo flota sobre el contenido y conserva el foco.
  */
-function abrirMenuBarry() {
+function abrirMenuJuxy() {
   if (!win) return;
   const menu = Menu.buildFromTemplate([
     // ── Pestañas / ventana ──
@@ -2102,9 +2102,9 @@ function abrirMenuBarry() {
     { label: "Tareas programadas…", click: abrirAjustes },
     { label: "ID de dispositivo…", click: mostrarIdDispositivo },
     { label: "Ajustes…", accelerator: "CmdOrCtrl+,", click: abrirAjustes },
-    { label: "Acerca de Barry", click: mostrarAcercaDe },
+    { label: "Acerca de Juxy", click: mostrarAcercaDe },
     { type: "separator" },
-    { label: "Barry by JUXA", enabled: false },
+    { label: "Juxy by JUXA", enabled: false },
   ]);
   try {
     menu.popup({ window: win });
@@ -2123,7 +2123,7 @@ function construirMenu() {
           {
             label: app.name,
             submenu: [
-              { label: "Acerca de Barry by JUXA", click: about },
+              { label: "Acerca de Juxy by JUXA", click: about },
               { label: "Ajustes…", accelerator: "Cmd+,", click: abrirAjustes },
               { type: "separator" },
               { role: "services" },
@@ -2223,8 +2223,8 @@ function construirMenu() {
     {
       label: "Herramientas",
       submenu: [
-        { label: "Buscar en Barry", accelerator: "CmdOrCtrl+K", click: () => { const t = crearTab(SEARCH_PAGE_URL); activarTab(t.id); } },
-        { label: "Barry Safe", click: () => shell.openExternal("https://juxa.io/barry/seguridad") },
+        { label: "Buscar en Juxy", accelerator: "CmdOrCtrl+K", click: () => { const t = crearTab(SEARCH_PAGE_URL); activarTab(t.id); } },
+        { label: "Juxy Safe", click: () => shell.openExternal("https://juxa.io/barry/seguridad") },
         { type: "separator" },
         { role: "toggleDevTools" },
       ],
@@ -2236,11 +2236,11 @@ function construirMenu() {
     {
       label: "Ayuda",
       submenu: [
-        { label: "Guía de Barry", click: () => shell.openExternal("https://docs.juxa.io") },
+        { label: "Guía de Juxy", click: () => shell.openExternal("https://docs.juxa.io") },
         { label: "Reportar un problema", click: () => shell.openExternal("https://github.com/Juxa-Mx-Dev/juxa-barry/issues") },
         { label: "ID de dispositivo…", click: mostrarIdDispositivo },
         { type: "separator" },
-        { label: "Acerca de Barry by JUXA", click: about },
+        { label: "Acerca de Juxy by JUXA", click: about },
         { label: "JUXA", click: () => shell.openExternal("https://juxa.io") },
       ],
     },
@@ -2272,7 +2272,7 @@ function registrarAdblock() {
 function registrarAntiFingerprint() {
   try {
     const ses = session.fromPartition(PARTITION);
-    ses.setUserAgent(String(ses.getUserAgent() || "").replace(/\s*Barry\/[\d.]+/i, "").trim());
+    ses.setUserAgent(String(ses.getUserAgent() || "").replace(/\s*Juxy\/[\d.]+/i, "").trim());
     ses.webRequest.onBeforeSendHeaders({ urls: ["http://*/*", "https://*/*"] }, (detalles, callback) => {
       callback({ requestHeaders: cabecerasFiltradas(detalles.requestHeaders) });
     });
@@ -2288,8 +2288,8 @@ function crearVentanaPrivada() {
     height: 760,
     minWidth: 900,
     minHeight: 600,
-    title: "Barry · Incógnito",
-    icon: iconoBarry(512),
+    title: "Juxy · Incógnito",
+    icon: iconoJuxy(512),
   });
   const view = new WebContentsView({
     webPreferences: {
@@ -2325,8 +2325,8 @@ function crearVentana() {
     y: Math.round(workArea.y + (workArea.height - altoInicial) / 2),
     minWidth: 900,
     minHeight: 600,
-    title: "Barry by JUXA",
-    icon: iconoBarry(512),
+    title: "Juxy by JUXA",
+    icon: iconoJuxy(512),
     backgroundColor: colorFondoApp(),
     titleBarStyle: "hiddenInset",
     trafficLightPosition: { x: 14, y: 16 },
@@ -2654,7 +2654,7 @@ ipcMain.handle("omnibox:set-open", (_e, abierto) => {
   return true;
 });
 ipcMain.handle("menu:open", () => {
-  abrirMenuBarry();
+  abrirMenuJuxy();
   return true;
 });
 ipcMain.handle("reader:close", () => {
@@ -2669,7 +2669,7 @@ ipcMain.handle("privacy:clear", async () => {
   const respuesta = await dialog.showMessageBox(win, {
     type: "warning",
     title: "Borrar datos",
-    message: "¿Borrar datos de navegación de Barry?",
+    message: "¿Borrar datos de navegación de Juxy?",
     detail: "Se borrarán cookies, almacenamiento y caché de este equipo. No afecta a tu cuenta JXMail.",
     buttons: ["Cancelar", "Borrar"],
     defaultId: 0,
@@ -2793,7 +2793,7 @@ ipcMain.handle("start:web-search", async (_e, entrada) => {
 
 ipcMain.handle("start:ia", async (_e, prompt) => {
   const texto = String(prompt ?? "").trim().slice(0, 300);
-  // Paridad con la web: abrir el panel Barry IA; desde ahí se continúa al harness.
+  // Paridad con la web: abrir el panel Juxy IA; desde ahí se continúa al harness.
   const url = `${BARRY_SEARCH_URL}/search/?ia=1${texto ? `&prompt=${encodeURIComponent(texto)}` : ""}`;
   const tab = crearTab(url, false);
   activarTab(tab.id);
@@ -3160,7 +3160,7 @@ ipcMain.handle("startup:set", (_e, habilitado) => {
   try {
     const opciones = {
       openAtLogin: habilitado === true,
-      // Abre la ventana normal: Barry no arranca escondido sin avisar.
+      // Abre la ventana normal: Juxy no arranca escondido sin avisar.
       openAsHidden: false,
     };
     // En desarrollo el ejecutable es Electron: apuntamos al proyecto.
@@ -3219,8 +3219,8 @@ ipcMain.handle("localfiles:grant", async () => {
   const opcionesConfirmacion = {
     type: "question",
     title: "Permiso de carpeta",
-    message: "¿Permitir que Barry lea archivos de texto de esta carpeta?",
-    detail: `${ruta}\n\nBarry solo lee los archivos de esta carpeta. No se sube nada a la nube. Puedes revocar el permiso cuando quieras.`,
+    message: "¿Permitir que Juxy lea archivos de texto de esta carpeta?",
+    detail: `${ruta}\n\nJuxy solo lee los archivos de esta carpeta. No se sube nada a la nube. Puedes revocar el permiso cuando quieras.`,
     buttons: ["Conectar", "Cancelar"],
     defaultId: 1,
     cancelId: 1,
@@ -3387,14 +3387,14 @@ ipcMain.handle("window:open-external", (_e, url) => {
   return true;
 });
 ipcMain.handle("app:info", () => ({
-  name: "Barry by JUXA",
+  name: "Juxy by JUXA",
   version: app.getVersion(),
-  search: "Barry Search",
+  search: "Juxy Search",
   searchEngine,
   searchUrl: searchTemplate,
 }));
 
-app.setName("Barry by JUXA");
+app.setName("Juxy by JUXA");
 // Windows usa AppUserModelID para que las notificaciones nativas se agrupen.
 if (ES_WIN) app.setAppUserModelId("io.juxa.barry");
 // Performance: bfcache para back/forward instantáneo donde Chromium lo permita.
@@ -3438,10 +3438,10 @@ app.whenReady().then(async () => {
   devicePairingStore = new DevicePairingStore(path.join(app.getPath("userData"), "device-pairing.json"));
   nativeTheme.themeSource = "system";
   try {
-    const icono = iconoBarry(512);
+    const icono = iconoJuxy(512);
     if (!icono.isEmpty()) app.dock?.setIcon(icono);
     app.setAboutPanelOptions({
-      applicationName: "Barry by JUXA",
+      applicationName: "Juxy by JUXA",
       applicationVersion: app.getVersion(),
       version: app.getVersion(),
       copyright: "© JX Labs, S.A. de C.V.",
