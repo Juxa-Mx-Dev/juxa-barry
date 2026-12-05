@@ -1,4 +1,4 @@
-/* =============================================================================
+/* ======================================================================}
    BARRY Native — chrome alineado al token canónico JxMail/JUXA (2026-12-03).
    Fuente: packages/design-tokens/tokens.json v1.2.0.
    - Superficies cálidas negro/crema; acento único JxMail (#0b57d0 / #a8c7fa).
@@ -768,6 +768,17 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 
 .sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
 
+/* Badge de higiene de contraseñas */
+.barry-pw-hygiene {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--b-accent);
+  background: color-mix(in srgb, var(--b-accent) 12%, transparent);
+}
 /* Paleta de comandos (Cmd/Ctrl+K) */
 .barry-palette {
   position: fixed; top: 84px; left: 50%; transform: translateX(-50%);

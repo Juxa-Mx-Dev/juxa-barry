@@ -108,6 +108,8 @@ const { BookmarksStore } = require("./bookmarks-store");
 const { NotesStore } = require("./notes-store");
 const { NamedSessionsStore } = require("./named-sessions-store");
 const { MediaHistoryStore } = require("./media-history-store");
+const { WorkspacesStore } = require("./workspaces-store");
+const { limiteVpn } = require("./vpn-tier");
 const { accionDeGesto } = require("./mouse-gestures");
 const { filtrarAcciones } = require("./command-palette");
 const { cssTabsVerticales } = require("./layout-tabs");
@@ -192,6 +194,7 @@ let bookmarksStore = null;
 let notesStore = null;
 let namedSessionsStore = null;
 let mediaHistoryStore = null;
+let workspacesStore = null;
 let localFilesStore = null;
 let schedulerStore = null;
 let schedulerTimer = null;
@@ -988,6 +991,11 @@ ipcMain.handle("passwords:list", () => {
   const estado = estadoBovedaParaUI();
   if (estado.desbloqueada) tocarBoveda();
   return { ...estado, entradas: estado.entradas };
+});
+ipcMain.handle("passwords:hygiene", () => {
+  if (!passwordStore || !passwordStore.estaDesbloqueada?.()) return [];
+  tocarBoveda();
+  return passwordStore.diagnosticoHygiene();
 });
 ipcMain.handle("passwords:crear", (_e, password) => resultadoBoveda(() => {
   const resultado = passwordStore.crear(password);
@@ -1917,6 +1925,48 @@ async function abrirModoLectura() {
  */
 function abrirMenuBarry() {
   if (!win) return;
+function descargarVideoPagina() {
+  const t = tabActiva();
+  if (!t) return false;
+  const dominio = (u) => { try { return new URL(String(u)).hostname.replace(/^www\./, ""); } catch { return ""; } };
+  t.view.webContents.executeJavaScript(
+    `(() => { const v = document.querySelector("video"); return v ? (v.currentSrc || v.src || "") : ""; })()`,
+  ).then((src) => {
+    if (!src || !/^https?:/i.test(src)) return;
+    if (!permiteDescargaVideo({ drm: false, mismoOrigen: dominio(src) === dominio(t.url) })) return;
+    session.fromPartition(PARTITION).downloadURL(src);
+  }).catch(() => {});
+  return true;
+}
+
+function mostrarVpn() {
+  const plan = "free";
+  const l = limiteVpn(plan);
+  try {
+    dialog.showMessageBox(win, {
+      type: "info",
+      title: "VPN Barry",
+      message: `VPN · plan ${plan}: ${l.gbMes === Infinity ? "ilimitado" : l.gbMes + " GB/mes"}`,
+      detail: "Infra: WireGuard en Hetzner (compartido). Conéctalo desde Ajustes tras activar tu plan. Free = 1 GB/mes; Pro = 100 GB; Business = ilimitado.",
+      buttons: ["Entendido"],
+    });
+  } catch { /* sin ventana */ }
+}
+
+function guardarWorkspaceActual(nombre) {
+  if (!workspacesStore) return false;
+  const tabsAct = [...tabs.values()].map((t) => t.url).filter((u) => /^https?:|^file:/i.test(u));
+  const id = "ws_" + Date.now().toString(36);
+  return Boolean(workspacesStore.guardarWorkspace(id, String(nombre || "Workspace"), tabsAct));
+}
+function cargarWorkspace(id) {
+  const ws = workspacesStore?.list().find((w) => w.id === id);
+  if (!ws) return false;
+  for (const url of ws.tabs) void abrirEnTab(url);
+  workspacesStore.activar(id);
+  return true;
+}
+
   const menu = Menu.buildFromTemplate([
     { label: "Iniciar sesión en JXMail", click: () => abrirEnTab(JXMAIL_URL) },
     { label: "Cuenta y sesiones…", click: abrirAjustes },
@@ -1939,6 +1989,13 @@ function abrirMenuBarry() {
         })),
         { type: "separator" },
         { label: "Quitar grupo", click: () => { const t = tabActiva(); if (t) { t.grupo = null; enviarTabs(); } } },
+      ],
+    },
+    {
+      label: "Workspaces",
+      submenu: [
+        { label: "Guardar pestañas actuales", click: () => guardarWorkspaceActual(`Workspace ${(workspacesStore?.list().length || 0) + 1}`) },
+        ...((workspacesStore?.list() || []).map((w) => ({ label: `${w.nombre} · ${w.tabs.length}`, click: () => cargarWorkspace(w.id) }))),
       ],
     },
     { label: "Instalar extensión desde carpeta…", click: () => void instalarExtensionDesdeCarpeta() },
@@ -2261,6 +2318,7 @@ function crearVentana() {
   notesStore = new NotesStore(path.join(app.getPath("userData"), `notes-${perfilActivo}.json`));
   namedSessionsStore = new NamedSessionsStore(path.join(app.getPath("userData"), `named-sessions-${perfilActivo}.json`));
   mediaHistoryStore = new MediaHistoryStore(path.join(app.getPath("userData"), `media-history-${perfilActivo}.json`));
+  workspacesStore = new WorkspacesStore(path.join(app.getPath("userData"), `workspaces-${perfilActivo}.json`));
   cwvStore = new CWVStore(path.join(app.getPath("userData"), `cwv-${perfilActivo}.json`));
   const motorGuardado = settingsStore.get("searchEngine", "barry");
   searchEngine = Object.prototype.hasOwnProperty.call(SEARCH_ENGINES, motorGuardado)
@@ -2411,17 +2469,23 @@ ipcMain.handle("navigate", (_e, texto) => {
 });
 
 ipcMain.handle("back", () => {
-  const tab = activeId ? tabs.get(activeId) : null;
-  const nav = tab?.view.webContents.navigationHistory;
-  if (nav?.canGoBack()) nav.goBack();
-  return true;
+  const tab = tabActiva();
+  const wc = tab?.view?.webContents;
+  if (!wc) return false;
+  const nav = wc.navigationHistory;
+  if (nav?.canGoBack?.()) { nav.goBack(); return true; }
+  if (typeof wc.canGoBack === "function" && wc.canGoBack()) { wc.goBack(); return true; }
+  return false;
 });
 
 ipcMain.handle("forward", () => {
-  const tab = activeId ? tabs.get(activeId) : null;
-  const nav = tab?.view.webContents.navigationHistory;
-  if (nav?.canGoForward()) nav.goForward();
-  return true;
+  const tab = tabActiva();
+  const wc = tab?.view?.webContents;
+  if (!wc) return false;
+  const nav = wc.navigationHistory;
+  if (nav?.canGoForward?.()) { nav.goForward(); return true; }
+  if (typeof wc.canGoForward === "function" && wc.canGoForward()) { wc.goForward(); return true; }
+  return false;
 });
 
 // Gestos de ratón: ejecuta la acción mapeada por el core (detección pura
@@ -3190,6 +3254,10 @@ ipcMain.handle("sessions:load", (_e, nombre) => {
   return true;
 });
 ipcMain.handle("sessions:remove", (_e, nombre) => (namedSessionsStore ? namedSessionsStore.eliminar(String(nombre || "")) : false));
+ipcMain.handle("workspaces:list", () => (workspacesStore ? workspacesStore.list() : []));
+ipcMain.handle("workspaces:save", (_e, id, nombre) => { if (!workspacesStore) return null; const tabsAct = [...tabs.values()].map((t) => t.url).filter((u) => /^https?:|^file:/i.test(u)); return workspacesStore.guardarWorkspace(String(id || ("ws_" + Date.now().toString(36))), String(nombre || "Workspace"), tabsAct); });
+ipcMain.handle("workspaces:activate", (_e, id) => (workspacesStore ? workspacesStore.activar(String(id || "")) : null));
+ipcMain.handle("workspaces:remove", (_e, id) => (workspacesStore ? workspacesStore.eliminar(String(id || "")) : false));
 ipcMain.handle("media:list", () => (mediaHistoryStore ? mediaHistoryStore.list() : []));
 ipcMain.handle("bookmarks:has", (_e, url) => (bookmarksStore ? bookmarksStore.has(String(url || "")) : false));
 ipcMain.handle("bookmarks:toggle", (_e, input) => {

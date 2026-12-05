@@ -1239,6 +1239,18 @@ function pintarSettings(data) {
       });
       acciones.appendChild(migrar);
     }
+    // Higiene: recordatorio local de contraseñas a revisar.
+    api.passwords?.hygiene?.().then((alertas) => {
+      if (!Array.isArray(alertas) || !alertas.length) return;
+      const porTipo = {};
+      for (const a of alertas) porTipo[a.tipo] = (porTipo[a.tipo] || 0) + 1;
+      const etiquetas = { antigua: "viejas", reutilizada: "reutilizadas", debil: "débiles" };
+      const partes = Object.entries(porTipo).map(([t, n]) => `${n} ${etiquetas[t] || t}`);
+      const badge = document.createElement("span");
+      badge.className = "barry-pw-hygiene";
+      badge.textContent = `Revisar: ${partes.join(" · ")}`;
+      acciones.appendChild(badge);
+    }).catch(() => {});
     cuerpoPw.appendChild(acciones);
 
     const lista = document.createElement("div");
