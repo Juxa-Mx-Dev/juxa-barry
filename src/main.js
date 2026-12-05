@@ -110,6 +110,12 @@ const { NamedSessionsStore } = require("./named-sessions-store");
 const { MediaHistoryStore } = require("./media-history-store");
 const { WorkspacesStore } = require("./workspaces-store");
 const { limiteVpn } = require("./vpn-tier");
+const { accionDeGesto } = require("./mouse-gestures");
+const { filtrarAcciones } = require("./command-palette");
+const { cssTabsVerticales } = require("./layout-tabs");
+const { cssDensidad } = require("./ui-density");
+const { boundsSplitDoble } = require("./split-view");
+const { boundsPanelLateral } = require("./web-panel");
 const { UpdateManager, feedDesdeEnv } = require("./update-manager");
 const { LocalFilesStore } = require("./local-files");
 const { SchedulerStore } = require("./scheduler");
@@ -431,7 +437,18 @@ function actualizarBounds() {
   const alto = Math.min(altoSuperior(), Math.max(TOOLBAR_HEIGHT, height - 120));
   shellView.setBounds({ x: 0, y: 0, width, height: alto });
   const activa = activeId ? tabs.get(activeId) : null;
-  if (activa) activa.view.setBounds(boundsPagina());
+  const otra = splitViewId && splitViewId !== activeId ? tabs.get(splitViewId) : null;
+  if (webPanelView && win && !win.isDestroyed()) {
+    const { pagina, panel } = boundsPanelLateral(boundsPagina());
+    if (activa) activa.view.setBounds(pagina);
+    webPanelView.setBounds(panel);
+  } else if (activa && otra) {
+    const { izquierda, derecha } = boundsSplitDoble(boundsPagina());
+    activa.view.setBounds(izquierda);
+    otra.view.setBounds(derecha);
+  } else if (activa) {
+    activa.view.setBounds(boundsPagina());
+  }
 }
 
 function enviarPanel() {
@@ -445,7 +462,7 @@ function enviarPanel() {
 }
 
 const GRUPOS_TAB = {
-  azul: "#2A5FD9", verde: "#34c759", amarillo: "#ffcc00",
+  azul: "#0b57d0", verde: "#34c759", amarillo: "#ffcc00",
   rojo: "#ff3b30", morado: "#af52de", gris: "#8e8e93",
 };
 
@@ -1498,6 +1515,69 @@ function alternarDarkForzado() {
   forzarOscuroSitios = !forzarOscuroSitios;
   for (const tab of tabs.values()) void aplicarDarkForzado(tab);
 }
+// Pestañas verticales (opcional, layout por CSS en el shell).
+let tabsVerticales = false;
+function alternarTabsVerticales() {
+  tabsVerticales = !tabsVerticales;
+  const wc = shellView?.webContents;
+  if (!wc || wc.isDestroyed()) return;
+  try {
+    wc.insertCSS(cssTabsVerticales());
+    wc.executeJavaScript(`document.body.classList.toggle('tabs-verticales', ${tabsVerticales})`);
+  } catch {
+    /* best-effort */
+  }
+}
+
+// Densidad de UI (compacta/cómoda). Additive.
+let densidadCompacta = false;
+function alternarDensidad() {
+  densidadCompacta = !densidadCompacta;
+  const wc = shellView?.webContents;
+  if (!wc || wc.isDestroyed()) return;
+  try {
+    const css = cssDensidad(densidadCompacta);
+    if (css) wc.insertCSS(css);
+    wc.executeJavaScript(`document.body.classList.toggle('densidad-compacta', ${densidadCompacta})`);
+  } catch {
+    /* best-effort */
+  }
+}
+
+// Split view: muestra una segunda pestaña al lado de la activa.
+let splitViewId = null;
+function alternarSplitView() {
+  if (splitViewId) {
+    const otra = tabs.get(splitViewId);
+    if (otra && win && !win.isDestroyed()) win.contentView.removeChildView(otra.view);
+    splitViewId = null;
+  } else {
+    const candidato = [...tabs.keys()].find((id) => id !== activeId);
+    if (!candidato) return false;
+    splitViewId = candidato;
+    const otra = tabs.get(splitViewId);
+    if (otra && win && !win.isDestroyed()) win.contentView.addChildView(otra.view);
+  }
+  try { actualizarBounds(); } catch { /* sin ventana */ }
+  return true;
+}
+
+// Web panel: barra lateral con una vista web (por defecto JUXA).
+let webPanelView = null;
+function alternarWebPanel() {
+  if (webPanelView) {
+    try { win?.contentView.removeChildView(webPanelView); } catch { /* noop */ }
+    try { webPanelView.webContents.close(); } catch { /* noop */ }
+    webPanelView = null;
+  } else {
+    if (!win || win.isDestroyed()) return false;
+    webPanelView = new WebContentsView({ webPreferences: { sandbox: true } });
+    win.contentView.addChildView(webPanelView);
+    void webPanelView.webContents.loadURL("https://juxa.io");
+  }
+  try { actualizarBounds(); } catch { /* sin ventana */ }
+  return true;
+}
 
 async function inyectarContentScriptsEnTab(tab, runAt) {
   if (!extensionStore || !extensionInstaller || !tab || tab.privada) return;
@@ -1930,6 +2010,10 @@ function cargarWorkspace(id) {
     { label: "Capturar página…", accelerator: "CmdOrCtrl+Shift+S", click: () => void capturarPagina() },
     { label: "Picture-in-picture", click: () => void activarPiP() },
     { label: "Forzar modo oscuro en sitios", type: "checkbox", checked: forzarOscuroSitios, click: () => alternarDarkForzado() },
+    { label: "Pestañas verticales", type: "checkbox", checked: tabsVerticales, click: () => alternarTabsVerticales() },
+    { label: "Densidad compacta", type: "checkbox", checked: densidadCompacta, click: () => alternarDensidad() },
+    { label: "Split view", type: "checkbox", checked: Boolean(splitViewId), click: () => alternarSplitView() },
+    { label: "Web panel", type: "checkbox", checked: Boolean(webPanelView), click: () => alternarWebPanel() },
     { type: "separator" },
     { label: "Acercar", accelerator: "CmdOrCtrl+Plus", click: () => ajustarZoom(0.5) },
     { label: "Alejar", accelerator: "CmdOrCtrl+-", click: () => ajustarZoom(-0.5) },
@@ -2402,6 +2486,47 @@ ipcMain.handle("forward", () => {
   if (nav?.canGoForward?.()) { nav.goForward(); return true; }
   if (typeof wc.canGoForward === "function" && wc.canGoForward()) { wc.goForward(); return true; }
   return false;
+});
+
+// Gestos de ratón: ejecuta la acción mapeada por el core (detección pura
+// en renderer/preload). Un gesto = una acción; sin lógica duplicada.
+ipcMain.handle("gesture:accion", (_e, gesto) => {
+  const accion = accionDeGesto(String(gesto || ""));
+  if (!accion) return false;
+  const tab = activeId ? tabs.get(activeId) : null;
+  const nav = tab?.view.webContents.navigationHistory;
+  switch (accion) {
+    case "atras": if (nav?.canGoBack()) nav.goBack(); break;
+    case "adelante": if (nav?.canGoForward()) nav.goForward(); break;
+    case "recargar": tab?.view.webContents.reload(); break;
+    case "nueva-pestana": void abrirEnTab(START_URL); break;
+    case "cerrar-pestana": if (tab) cerrarTab(tab.id); break;
+    default: return false;
+  }
+  return true;
+});
+
+// Paleta de comandos (Cmd/Ctrl+K): lista filtrada + ejecución por id.
+ipcMain.handle("palette:list", (_e, query) => filtrarAcciones(query));
+ipcMain.handle("palette:ejecutar", (_e, id) => {
+  const tab = activeId ? tabs.get(activeId) : null;
+  const nav = tab?.view.webContents.navigationHistory;
+  switch (String(id || "")) {
+    case "nueva-pestana": void abrirEnTab(START_URL); return true;
+    case "cerrar-pestana": if (tab) cerrarTab(tab.id); return true;
+    case "recargar": tab?.view.webContents.reload(); return true;
+    case "atras": if (nav?.canGoBack()) nav.goBack(); return true;
+    case "adelante": if (nav?.canGoForward()) nav.goForward(); return true;
+    case "historial": mostrarPanel("history"); return true;
+    case "favoritos": mostrarPanel("favorites"); return true;
+    case "descargas": mostrarPanel("downloads"); return true;
+    case "ajustes": abrirAjustes(); return true;
+    case "modo-oscuro": alternarDarkForzado(); return true;
+    case "captura": void capturarPagina(); return true;
+    case "pip": void activarPiP(); return true;
+    case "buscar": shellView?.webContents.send("find:open"); return true;
+    default: return false;
+  }
 });
 
 ipcMain.handle("reload", () => {

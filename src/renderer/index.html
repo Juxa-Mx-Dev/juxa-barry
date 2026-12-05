@@ -32,6 +32,10 @@
       <button id="find-next" type="button" aria-label="Siguiente">↓</button>
       <button id="find-close" type="button"><span class="sr-only">Cerrar búsqueda</span><span aria-hidden="true">×</span></button>
     </div>
+    <div id="palette" class="barry-palette" hidden role="dialog" aria-modal="true" aria-label="Paleta de comandos">
+      <input id="palette-input" type="text" placeholder="Escribe un comando…" aria-label="Buscar comando" aria-controls="palette-list" autocomplete="off" />
+      <ul id="palette-list" class="barry-palette-list" role="listbox" aria-label="Comandos"></ul>
+    </div>
     <header class="barry-chrome">
       <h1 class="sr-only">Barry by JUXA</h1>
       <div id="tabs" class="barry-tabs" role="tablist" aria-label="Pestañas"></div>
