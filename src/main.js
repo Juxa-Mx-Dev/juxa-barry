@@ -1839,6 +1839,20 @@ async function abrirModoLectura() {
  */
 function abrirMenuBarry() {
   if (!win) return;
+function descargarVideoPagina() {
+  const t = tabActiva();
+  if (!t) return false;
+  const dominio = (u) => { try { return new URL(String(u)).hostname.replace(/^www\./, ""); } catch { return ""; } };
+  t.view.webContents.executeJavaScript(
+    `(() => { const v = document.querySelector("video"); return v ? (v.currentSrc || v.src || "") : ""; })()`,
+  ).then((src) => {
+    if (!src || !/^https?:/i.test(src)) return;
+    if (!permiteDescargaVideo({ drm: false, mismoOrigen: dominio(src) === dominio(t.url) })) return;
+    session.fromPartition(PARTITION).downloadURL(src);
+  }).catch(() => {});
+  return true;
+}
+
 function guardarWorkspaceActual(nombre) {
   if (!workspacesStore) return false;
   const tabsAct = [...tabs.values()].map((t) => t.url).filter((u) => /^https?:|^file:/i.test(u));
