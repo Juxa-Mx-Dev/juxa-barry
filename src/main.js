@@ -2385,17 +2385,23 @@ ipcMain.handle("navigate", (_e, texto) => {
 });
 
 ipcMain.handle("back", () => {
-  const tab = activeId ? tabs.get(activeId) : null;
-  const nav = tab?.view.webContents.navigationHistory;
-  if (nav?.canGoBack()) nav.goBack();
-  return true;
+  const tab = tabActiva();
+  const wc = tab?.view?.webContents;
+  if (!wc) return false;
+  const nav = wc.navigationHistory;
+  if (nav?.canGoBack?.()) { nav.goBack(); return true; }
+  if (typeof wc.canGoBack === "function" && wc.canGoBack()) { wc.goBack(); return true; }
+  return false;
 });
 
 ipcMain.handle("forward", () => {
-  const tab = activeId ? tabs.get(activeId) : null;
-  const nav = tab?.view.webContents.navigationHistory;
-  if (nav?.canGoForward()) nav.goForward();
-  return true;
+  const tab = tabActiva();
+  const wc = tab?.view?.webContents;
+  if (!wc) return false;
+  const nav = wc.navigationHistory;
+  if (nav?.canGoForward?.()) { nav.goForward(); return true; }
+  if (typeof wc.canGoForward === "function" && wc.canGoForward()) { wc.goForward(); return true; }
+  return false;
 });
 
 ipcMain.handle("reload", () => {
