@@ -173,6 +173,13 @@ html, body {
   cursor: pointer;
 }
 .barry-tab .tab-close:hover { color: var(--b-ink); background: color-mix(in srgb, var(--b-elevated) 70%, transparent); }
+/* "+" al final del strip de tabs (Chrome parity) */
+.tab-new {
+  flex: 0 0 auto; align-self: center; width: 28px; min-width: 28px; height: 28px;
+  margin: 0 3px; padding: 0; border-radius: 8px; display: inline-grid; place-items: center;
+  background: transparent; color: var(--b-muted); font-size: 18px; line-height: 1; -webkit-app-region: no-drag;
+}
+.tab-new:hover { background: var(--b-elevated); color: var(--b-ink); }
 .barry-tab[role="tab"]:focus-visible { outline: 2px solid var(--b-accent); outline-offset: -2px; }
 .barry-tab .tab-close:focus-visible { outline-offset: -2px; }
 

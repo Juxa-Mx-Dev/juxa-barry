@@ -420,6 +420,16 @@ function pintarTabs() {
 
     contenedor.appendChild(tabEl);
   }
+
+  // "+" al final del strip de pestañas (Chrome parity).
+  const nuevo = document.createElement("button");
+  nuevo.type = "button";
+  nuevo.className = "tab-new";
+  nuevo.title = "Nueva pestaña";
+  nuevo.setAttribute("aria-label", "Nueva pestaña");
+  nuevo.textContent = "+";
+  nuevo.addEventListener("click", () => api.tabs.new());
+  contenedor.appendChild(nuevo);
 }
 
 function sincronizarUrl() {
@@ -2280,7 +2290,6 @@ async function iniciar() {
     if (r && r.classList.contains("is-loading")) api.stop?.();
     else api.reload();
   });
-  $("new-tab").addEventListener("click", () => api.tabs.new());
   // Chrome parity: atrás/adelante deshabilitados sin historial; recargar↔detener.
   api.onNavState?.((s) => {
     const back = $("back"), fwd = $("forward"), reload = $("reload");
