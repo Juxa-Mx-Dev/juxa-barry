@@ -209,7 +209,7 @@ html, body {
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--b-accent) 22%, transparent);
 }
 
-.barry-nav { display: inline-flex; gap: 2px; }
+.barry-nav { display: inline-flex; gap: 2px; border-right: 1px solid var(--b-line); padding-right: 8px; }
 button, input, select { font: inherit; -webkit-appearance: none; appearance: none; }
 button {
   color: var(--b-ink);
@@ -377,7 +377,7 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   border-color: color-mix(in srgb, var(--b-accent) 35%, var(--b-line));
 }
 
-.barry-actions { display: inline-flex; gap: 2px; align-items: center; }
+.barry-actions { display: inline-flex; gap: 2px; align-items: center; border-left: 1px solid var(--b-line); padding-left: 8px; }
 .barry-actions button { color: var(--b-muted); }
 .barry-actions button:hover { color: var(--b-ink); }
 .barry-iconbtn { display: inline-grid; place-items: center; width: 30px; min-width: 30px; padding: 0; }
