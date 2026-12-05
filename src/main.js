@@ -109,6 +109,7 @@ const { NotesStore } = require("./notes-store");
 const { NamedSessionsStore } = require("./named-sessions-store");
 const { MediaHistoryStore } = require("./media-history-store");
 const { accionDeGesto } = require("./mouse-gestures");
+const { filtrarAcciones } = require("./command-palette");
 const { UpdateManager, feedDesdeEnv } = require("./update-manager");
 const { LocalFilesStore } = require("./local-files");
 const { SchedulerStore } = require("./scheduler");
@@ -2357,6 +2358,29 @@ ipcMain.handle("gesture:accion", (_e, gesto) => {
     default: return false;
   }
   return true;
+});
+
+// Paleta de comandos (Cmd/Ctrl+K): lista filtrada + ejecución por id.
+ipcMain.handle("palette:list", (_e, query) => filtrarAcciones(query));
+ipcMain.handle("palette:ejecutar", (_e, id) => {
+  const tab = activeId ? tabs.get(activeId) : null;
+  const nav = tab?.view.webContents.navigationHistory;
+  switch (String(id || "")) {
+    case "nueva-pestana": void abrirEnTab(START_URL); return true;
+    case "cerrar-pestana": if (tab) cerrarTab(tab.id); return true;
+    case "recargar": tab?.view.webContents.reload(); return true;
+    case "atras": if (nav?.canGoBack()) nav.goBack(); return true;
+    case "adelante": if (nav?.canGoForward()) nav.goForward(); return true;
+    case "historial": mostrarPanel("history"); return true;
+    case "favoritos": mostrarPanel("favorites"); return true;
+    case "descargas": mostrarPanel("downloads"); return true;
+    case "ajustes": abrirAjustes(); return true;
+    case "modo-oscuro": alternarDarkForzado(); return true;
+    case "captura": void capturarPagina(); return true;
+    case "pip": void activarPiP(); return true;
+    case "buscar": shellView?.webContents.send("find:open"); return true;
+    default: return false;
+  }
 });
 
 ipcMain.handle("reload", () => {
