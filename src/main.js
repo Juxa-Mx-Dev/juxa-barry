@@ -1289,8 +1289,8 @@ function crearTab(url = START_URL, privada = false) {
     enviarPanel();
   });
 
-  view.webContents.on("did-start-loading", () => { if (id === activeId) enviarTabs(false); });
-  view.webContents.on("did-stop-loading", () => { if (id === activeId) enviarTabs(false); });
+  view.webContents.on("did-start-loading", () => enviarTabs(false));
+  view.webContents.on("did-stop-loading", () => enviarTabs(false));
   view.webContents.on("did-navigate-in-page", () => { if (id === activeId) enviarNavEstado(); });
 
   view.webContents.on("dom-ready", () => {
@@ -1997,12 +1997,51 @@ function cargarWorkspace(id) {
 }
 
   const menu = Menu.buildFromTemplate([
-    { label: "Iniciar sesión en JXMail", click: () => abrirEnTab(JXMAIL_URL) },
-    { label: "Cuenta y sesiones…", click: abrirAjustes },
-    { type: "separator" },
+    // ── Pestañas / ventana ──
     { label: "Nueva pestaña", accelerator: "CmdOrCtrl+T", click: () => abrirEnTab(START_URL) },
     { label: "Nueva pestaña de incógnito", accelerator: "CmdOrCtrl+Shift+N", click: () => abrirEnTab(START_URL, true) },
     { label: "Nueva ventana de incógnito", click: () => { crearVentanaPrivada(); } },
+    { type: "separator" },
+    // ── Historial / favoritos / descargas ──
+    { label: "Historial", click: () => mostrarPanel("history") },
+    { label: "Favoritos", click: () => mostrarPanel("favorites") },
+    { label: "Descargas", click: () => mostrarPanel("downloads") },
+    { type: "separator" },
+    // ── Herramientas de página ──
+    { label: "Buscar en página", accelerator: "CmdOrCtrl+F", click: () => shellView?.webContents.send("find:open") },
+    { label: "Imprimir…", accelerator: "CmdOrCtrl+P", click: () => tabActiva()?.view.webContents.print({}) },
+    {
+      label: "Zoom",
+      submenu: [
+        { label: "Acercar", accelerator: "CmdOrCtrl+Plus", click: () => ajustarZoom(0.5) },
+        { label: "Alejar", accelerator: "CmdOrCtrl+-", click: () => ajustarZoom(-0.5) },
+        { label: "Tamaño real", accelerator: "CmdOrCtrl+0", click: () => ajustarZoom("reset") },
+      ],
+    },
+    {
+      label: "Más herramientas",
+      submenu: [
+        { label: "Guardar página…", accelerator: "CmdOrCtrl+S", click: () => { const t = tabActiva(); if (t) void t.view.webContents.savePage(path.join(app.getPath("downloads"), `${(t.title||"pagina").replace(/[^a-z0-9-_ ]/gi,"").slice(0,60)||"pagina"}.html`), "HTMLComplete"); } },
+        { label: "Capturar página…", accelerator: "CmdOrCtrl+Shift+S", click: () => void capturarPagina() },
+        { label: "Picture-in-picture", click: () => void activarPiP() },
+        { label: "Modo lectura", click: () => void abrirModoLectura() },
+        { label: "Traducir página (servicio externo)…", click: traducirPagina },
+        { label: "Copiar vínculo", click: () => { const t = tabActiva(); if (t) clipboard.writeText(t.url); } },
+        { label: "Compartir QR", click: () => shellView?.webContents.send("qr:open") },
+      ],
+    },
+    { type: "separator" },
+    // ── Apariencia / organización ──
+    {
+      label: "Apariencia",
+      submenu: [
+        { label: "Forzar modo oscuro en sitios", type: "checkbox", checked: forzarOscuroSitios, click: () => alternarDarkForzado() },
+        { label: "Pestañas verticales", type: "checkbox", checked: tabsVerticales, click: () => alternarTabsVerticales() },
+        { label: "Densidad compacta", type: "checkbox", checked: densidadCompacta, click: () => alternarDensidad() },
+        { label: "Split view", type: "checkbox", checked: Boolean(splitViewId), click: () => alternarSplitView() },
+        { label: "Web panel", type: "checkbox", checked: Boolean(webPanelView), click: () => alternarWebPanel() },
+      ],
+    },
     {
       label: "Agrupar pestaña",
       submenu: [
@@ -2027,36 +2066,22 @@ function cargarWorkspace(id) {
         ...((workspacesStore?.list() || []).map((w) => ({ label: `${w.nombre} · ${w.tabs.length}`, click: () => cargarWorkspace(w.id) }))),
       ],
     },
-    { label: "Instalar extensión desde carpeta…", click: () => void instalarExtensionDesdeCarpeta() },
-    { label: "Instalar extensión desde ZIP…", click: () => void instalarExtensionDesdeZip() },
-    { label: "Copiar vínculo", click: () => { const t = tabActiva(); if (t) clipboard.writeText(t.url); } },
-    { label: "Compartir QR", click: () => shellView?.webContents.send("qr:open") },
-    { label: "Traducir página (servicio externo)…", click: traducirPagina },
-    { label: "Modo lectura", click: () => void abrirModoLectura() },
-    { label: "Buscar en página", accelerator: "CmdOrCtrl+F", click: () => shellView?.webContents.send("find:open") },
-    { label: "Guardar página…", accelerator: "CmdOrCtrl+S", click: () => { const t = tabActiva(); if (t) void t.view.webContents.savePage(path.join(app.getPath("downloads"), `${(t.title||"pagina").replace(/[^a-z0-9-_ ]/gi,"").slice(0,60)||"pagina"}.html`), "HTMLComplete"); } },
-    { label: "Imprimir…", accelerator: "CmdOrCtrl+P", click: () => tabActiva()?.view.webContents.print({}) },
-    { label: "Capturar página…", accelerator: "CmdOrCtrl+Shift+S", click: () => void capturarPagina() },
-    { label: "Picture-in-picture", click: () => void activarPiP() },
-    { label: "Forzar modo oscuro en sitios", type: "checkbox", checked: forzarOscuroSitios, click: () => alternarDarkForzado() },
-    { label: "Pestañas verticales", type: "checkbox", checked: tabsVerticales, click: () => alternarTabsVerticales() },
-    { label: "Densidad compacta", type: "checkbox", checked: densidadCompacta, click: () => alternarDensidad() },
-    { label: "Split view", type: "checkbox", checked: Boolean(splitViewId), click: () => alternarSplitView() },
-    { label: "Web panel", type: "checkbox", checked: Boolean(webPanelView), click: () => alternarWebPanel() },
+    {
+      label: "Extensiones",
+      submenu: [
+        { label: "Instalar desde carpeta…", click: () => void instalarExtensionDesdeCarpeta() },
+        { label: "Instalar desde ZIP…", click: () => void instalarExtensionDesdeZip() },
+        { label: "Gestionar extensiones…", click: abrirAjustes },
+      ],
+    },
     { type: "separator" },
-    { label: "Acercar", accelerator: "CmdOrCtrl+Plus", click: () => ajustarZoom(0.5) },
-    { label: "Alejar", accelerator: "CmdOrCtrl+-", click: () => ajustarZoom(-0.5) },
-    { label: "Tamaño real", accelerator: "CmdOrCtrl+0", click: () => ajustarZoom("reset") },
-    { type: "separator" },
-    { label: "Historial", click: () => mostrarPanel("history") },
-    { label: "Favoritos", click: () => mostrarPanel("favorites") },
-    { label: "Descargas", click: () => mostrarPanel("downloads") },
-    { label: "Extensiones…", click: abrirAjustes },
-    { type: "separator" },
+    // ── Cuenta y servicios JUXA ──
+    { label: "Iniciar sesión en JXMail", click: () => abrirEnTab(JXMAIL_URL) },
+    { label: "Cuenta y sesiones…", click: abrirAjustes },
     { label: "Abrir JUXA", click: () => abrirEnTab("https://juxa.io") },
     { label: "Abrir Harness", click: () => abrirEnTab(HARNESS_URL) },
-    { label: "Abrir JXMail", click: () => abrirEnTab(JXMAIL_URL) },
     { type: "separator" },
+    // ── Ajustes e info ──
     { label: "Archivos locales…", click: abrirAjustes },
     { label: "Tareas programadas…", click: abrirAjustes },
     { label: "ID de dispositivo…", click: mostrarIdDispositivo },
