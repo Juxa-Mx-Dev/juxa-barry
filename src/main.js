@@ -107,6 +107,7 @@ const {
 const { BookmarksStore } = require("./bookmarks-store");
 const { NotesStore } = require("./notes-store");
 const { NamedSessionsStore } = require("./named-sessions-store");
+const { MediaHistoryStore } = require("./media-history-store");
 const { UpdateManager, feedDesdeEnv } = require("./update-manager");
 const { LocalFilesStore } = require("./local-files");
 const { SchedulerStore } = require("./scheduler");
@@ -184,6 +185,7 @@ let settingsStore = null;
 let bookmarksStore = null;
 let notesStore = null;
 let namedSessionsStore = null;
+let mediaHistoryStore = null;
 let localFilesStore = null;
 let schedulerStore = null;
 let schedulerTimer = null;
@@ -1243,6 +1245,13 @@ function crearTab(url = START_URL, privada = false) {
     void aplicarDarkForzado(tab);
   });
 
+  view.webContents.on("media-started-playing", () => {
+    if (!mediaHistoryStore || tab.privada) return;
+    const url = view.webContents.getURL();
+    const title = view.webContents.getTitle();
+    if (/^https?:/i.test(url)) mediaHistoryStore.agregar({ url, title });
+  });
+
   view.webContents.on("did-finish-load", () => {
     void inyectarContentScriptsEnTab(tab, "document_idle");
     void capturarCwvSiCorresponde(tab);
@@ -2167,6 +2176,7 @@ function crearVentana() {
   bookmarksStore = new BookmarksStore(path.join(app.getPath("userData"), `bookmarks-${perfilActivo}.json`));
   notesStore = new NotesStore(path.join(app.getPath("userData"), `notes-${perfilActivo}.json`));
   namedSessionsStore = new NamedSessionsStore(path.join(app.getPath("userData"), `named-sessions-${perfilActivo}.json`));
+  mediaHistoryStore = new MediaHistoryStore(path.join(app.getPath("userData"), `media-history-${perfilActivo}.json`));
   cwvStore = new CWVStore(path.join(app.getPath("userData"), `cwv-${perfilActivo}.json`));
   const motorGuardado = settingsStore.get("searchEngine", "barry");
   searchEngine = Object.prototype.hasOwnProperty.call(SEARCH_ENGINES, motorGuardado)
@@ -3055,6 +3065,7 @@ ipcMain.handle("sessions:load", (_e, nombre) => {
   return true;
 });
 ipcMain.handle("sessions:remove", (_e, nombre) => (namedSessionsStore ? namedSessionsStore.eliminar(String(nombre || "")) : false));
+ipcMain.handle("media:list", () => (mediaHistoryStore ? mediaHistoryStore.list() : []));
 ipcMain.handle("bookmarks:has", (_e, url) => (bookmarksStore ? bookmarksStore.has(String(url || "")) : false));
 ipcMain.handle("bookmarks:toggle", (_e, input) => {
   if (!bookmarksStore) return { active: false, changed: false };
