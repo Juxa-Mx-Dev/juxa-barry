@@ -419,6 +419,18 @@ function pintarTabs() {
 function sincronizarUrl() {
   const tab = activa();
   const input = $("url");
+  // Candado de seguridad (Chrome): https→seguro, http→inseguro, sin URL→oculto.
+  const lock = $("lock");
+  if (lock) {
+    const u = tab?.url || "";
+    const https = /^https:\/\//i.test(u);
+    const http = /^http:\/\//i.test(u);
+    lock.hidden = !(https || http);
+    lock.dataset.estado = https ? "seguro" : "inseguro";
+    const label = https ? "Conexión segura (HTTPS)" : "Conexión no segura (HTTP)";
+    lock.setAttribute("aria-label", label);
+    lock.title = label;
+  }
   // No pisar lo que el usuario está escribiendo mientras la página carga.
   if (document.activeElement === input) return;
   input.value = tab && tab.url !== "about:blank" ? tab.url : "";

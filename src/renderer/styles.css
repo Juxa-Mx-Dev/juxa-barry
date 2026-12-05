@@ -249,6 +249,14 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--b-focus) 18%, transparent);
 }
 .barry-glyph { color: var(--b-muted); flex: 0 0 auto; display: block; }
+/* Candado de seguridad del omnibox (Chrome parity) */
+.barry-lock { flex: 0 0 auto; display: inline-flex; align-items: center; color: var(--b-muted); }
+.barry-lock[hidden] { display: none; }
+.barry-lock[data-estado="seguro"] { color: color-mix(in srgb, #16a34a 72%, var(--b-muted)); }
+.barry-lock[data-estado="inseguro"] { color: #d97706; }
+.barry-lock .lock-bad { display: none; }
+.barry-lock[data-estado="inseguro"] .lock-ok { display: none; }
+.barry-lock[data-estado="inseguro"] .lock-bad { display: inline; }
 .barry-omnibox input {
   flex: 1 1 auto;
   min-width: 0;
