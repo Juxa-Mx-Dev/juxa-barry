@@ -2417,6 +2417,8 @@ function crearVentana() {
   }
   activarTab(inicial.id);
   actualizarBounds();
+  // Ventana adaptativa (Chrome-like): abre maximizada al área útil; el usuario puede restaurar.
+  try { win.maximize(); } catch { /* sin maximize */ }
 }
 
 ipcMain.handle("tabs:list", () => ({
