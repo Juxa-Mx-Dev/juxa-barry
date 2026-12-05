@@ -112,6 +112,7 @@ const { accionDeGesto } = require("./mouse-gestures");
 const { filtrarAcciones } = require("./command-palette");
 const { cssTabsVerticales } = require("./layout-tabs");
 const { cssDensidad } = require("./ui-density");
+const { boundsSplitDoble } = require("./split-view");
 const { UpdateManager, feedDesdeEnv } = require("./update-manager");
 const { LocalFilesStore } = require("./local-files");
 const { SchedulerStore } = require("./scheduler");
@@ -432,7 +433,14 @@ function actualizarBounds() {
   const alto = Math.min(altoSuperior(), Math.max(TOOLBAR_HEIGHT, height - 120));
   shellView.setBounds({ x: 0, y: 0, width, height: alto });
   const activa = activeId ? tabs.get(activeId) : null;
-  if (activa) activa.view.setBounds(boundsPagina());
+  const otra = splitViewId && splitViewId !== activeId ? tabs.get(splitViewId) : null;
+  if (activa && otra) {
+    const { izquierda, derecha } = boundsSplitDoble(boundsPagina());
+    activa.view.setBounds(izquierda);
+    otra.view.setBounds(derecha);
+  } else if (activa) {
+    activa.view.setBounds(boundsPagina());
+  }
 }
 
 function enviarPanel() {
@@ -1523,6 +1531,24 @@ function alternarDensidad() {
   }
 }
 
+// Split view: muestra una segunda pestaña al lado de la activa.
+let splitViewId = null;
+function alternarSplitView() {
+  if (splitViewId) {
+    const otra = tabs.get(splitViewId);
+    if (otra && win && !win.isDestroyed()) win.contentView.removeChildView(otra.view);
+    splitViewId = null;
+  } else {
+    const candidato = [...tabs.keys()].find((id) => id !== activeId);
+    if (!candidato) return false;
+    splitViewId = candidato;
+    const otra = tabs.get(splitViewId);
+    if (otra && win && !win.isDestroyed()) win.contentView.addChildView(otra.view);
+  }
+  try { actualizarBounds(); } catch { /* sin ventana */ }
+  return true;
+}
+
 async function inyectarContentScriptsEnTab(tab, runAt) {
   if (!extensionStore || !extensionInstaller || !tab || tab.privada) return;
   const wc = tab.view.webContents;
@@ -1907,6 +1933,7 @@ function abrirMenuBarry() {
     { label: "Forzar modo oscuro en sitios", type: "checkbox", checked: forzarOscuroSitios, click: () => alternarDarkForzado() },
     { label: "Pestañas verticales", type: "checkbox", checked: tabsVerticales, click: () => alternarTabsVerticales() },
     { label: "Densidad compacta", type: "checkbox", checked: densidadCompacta, click: () => alternarDensidad() },
+    { label: "Split view", type: "checkbox", checked: Boolean(splitViewId), click: () => alternarSplitView() },
     { type: "separator" },
     { label: "Acercar", accelerator: "CmdOrCtrl+Plus", click: () => ajustarZoom(0.5) },
     { label: "Alejar", accelerator: "CmdOrCtrl+-", click: () => ajustarZoom(-0.5) },
