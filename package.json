@@ -28,7 +28,7 @@
     "qrcode": "^1.5.4"
   },
   "build": {
-    "appId": "io.juxa.barry",
+    "appId": "io.juxa.juxy",
     "productName": "Juxy by JUXA",
     "directories": {
       "output": "release",
