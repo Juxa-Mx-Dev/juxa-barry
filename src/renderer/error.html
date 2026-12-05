@@ -108,6 +108,22 @@
       const failed = params.get("url") || "";
       const code = params.get("code") || "";
       const desc = params.get("desc") || "";
+      // Mensajes específicos por código (paridad Chrome).
+      const MENSAJES = {
+        "-105": ["No se puede acceder a este sitio", "No se pudo encontrar la dirección del servidor. Comprueba el nombre del sitio."],
+        "-102": ["No se puede acceder a este sitio", "El sitio rechazó la conexión. Puede que esté caído o no acepte conexiones."],
+        "-106": ["No hay conexión a Internet", "Comprueba tu conexión de red e inténtalo de nuevo."],
+        "-7": ["Se agotó el tiempo de espera", "El sitio tardó demasiado en responder."],
+        "-118": ["Se agotó el tiempo de espera", "El sitio tardó demasiado en responder."],
+        "-109": ["No se puede acceder a este sitio", "El servidor no es accesible en este momento."],
+        "-101": ["No se puede acceder a este sitio", "La conexión se restableció."],
+        "-21": ["No se pudo cargar la red", "Se perdió la conexión mientras cargaba la página."],
+        "-2": ["No se pudo cargar el sitio", "Se produjo un error de red."],
+      };
+      const [titulo, sub] = MENSAJES[String(code)] || ["No se pudo cargar el sitio", "Revisa la dirección o tu conexión e inténtalo de nuevo."];
+      document.querySelector("h1").textContent = titulo;
+      const primera = document.querySelector(".card > p");
+      if (primera) primera.textContent = sub;
       const urlEl = document.getElementById("failed-url");
       if (failed) urlEl.textContent = failed;
       const retry = document.getElementById("retry");
