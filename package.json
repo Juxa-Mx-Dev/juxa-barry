@@ -1,6 +1,6 @@
 {
   "name": "barry-by-juxa",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "private": true,
   "description": "Barry by JUXA — navegador de trabajo con búsqueda e IA propias.",
   "main": "src/main.js",
