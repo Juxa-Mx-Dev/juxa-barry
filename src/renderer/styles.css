@@ -216,6 +216,10 @@ button {
 }
 button:hover { background: var(--b-elevated); border-color: var(--b-line); }
 button:disabled { opacity: .4; cursor: default; background: transparent; border-color: transparent; }
+/* Recargar ↔ Detener (Chrome): alterna el ícono según .is-loading. */
+.barry-iconbtn .icon-stop { display: none; }
+.barry-iconbtn.is-loading .icon-reload { display: none; }
+.barry-iconbtn.is-loading .icon-stop { display: inline; }
 button:active { transform: translateY(1px); }
 button:focus-visible, input:focus-visible, select:focus-visible {
   outline: 2px solid var(--b-focus);

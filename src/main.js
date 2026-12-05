@@ -534,6 +534,21 @@ function enviarTabs() {
     tabs: [...tabs.values()].map(tabPublico),
   });
   guardarSesion();
+  enviarNavEstado();
+}
+
+// Estado de navegación del tab activo (Chrome parity): habilita/deshabilita
+// atrás/adelante e indica si está cargando (para recargar↔detener).
+function enviarNavEstado(tab) {
+  if (!shellView || shellView.webContents.isDestroyed()) return;
+  const t = tab || (activeId ? tabs.get(activeId) : null);
+  const wc = t?.view?.webContents;
+  if (!wc) { shellView.webContents.send("nav:state", { canGoBack: false, canGoForward: false, loading: false }); return; }
+  const nav = wc.navigationHistory;
+  const canGoBack = Boolean(nav?.canGoBack?.() ?? wc.canGoBack?.());
+  const canGoForward = Boolean(nav?.canGoForward?.() ?? wc.canGoForward?.());
+  const loading = Boolean(wc.isLoading?.());
+  shellView.webContents.send("nav:state", { canGoBack, canGoForward, loading });
 }
 
 ipcMain.handle("tabs:group", (_e, grupo) => {
@@ -1252,6 +1267,7 @@ function crearTab(url = START_URL, privada = false) {
   view.webContents.on("did-navigate", (_e, destino) => {
     const t = tabs.get(id);
     if (!t) return;
+    enviarNavEstado(tab);
     // Las hojas insertadas por insertCSS mueren con la navegación.
     t.extensionCss = new Map();
     // La página de error es local: el omnibox conserva la URL que falló.
@@ -1263,6 +1279,10 @@ function crearTab(url = START_URL, privada = false) {
     enviarTabs();
     enviarPanel();
   });
+
+  view.webContents.on("did-start-loading", () => { if (id === activeId) enviarNavEstado(); });
+  view.webContents.on("did-stop-loading", () => { if (id === activeId) enviarNavEstado(); });
+  view.webContents.on("did-navigate-in-page", () => { if (id === activeId) enviarNavEstado(); });
 
   view.webContents.on("dom-ready", () => {
     void inyectarContentScriptsEnTab(tab, "document_end");
@@ -2532,6 +2552,12 @@ ipcMain.handle("palette:ejecutar", (_e, id) => {
 ipcMain.handle("reload", () => {
   const tab = activeId ? tabs.get(activeId) : null;
   tab?.view.webContents.reload();
+  return true;
+});
+
+ipcMain.handle("stop", () => {
+  const tab = activeId ? tabs.get(activeId) : null;
+  tab?.view.webContents.stop();
   return true;
 });
 

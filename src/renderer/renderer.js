@@ -2257,8 +2257,24 @@ async function iniciar() {
 
   $("back").addEventListener("click", () => api.back());
   $("forward").addEventListener("click", () => api.forward());
-  $("reload").addEventListener("click", () => api.reload());
+  $("reload").addEventListener("click", () => {
+    const r = $("reload");
+    if (r && r.classList.contains("is-loading")) api.stop?.();
+    else api.reload();
+  });
   $("new-tab").addEventListener("click", () => api.tabs.new());
+  // Chrome parity: atrás/adelante deshabilitados sin historial; recargar↔detener.
+  api.onNavState?.((s) => {
+    const back = $("back"), fwd = $("forward"), reload = $("reload");
+    if (back) back.disabled = !s.canGoBack;
+    if (fwd) fwd.disabled = !s.canGoForward;
+    if (reload) {
+      reload.classList.toggle("is-loading", Boolean(s.loading));
+      const label = s.loading ? "Detener" : "Recargar";
+      reload.setAttribute("aria-label", label);
+      reload.title = label;
+    }
+  });
   $("bookmark").addEventListener("click", async () => {
     const tab = activa();
     if (!tab) return;

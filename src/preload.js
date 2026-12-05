@@ -24,6 +24,12 @@ contextBridge.exposeInMainWorld("barry", {
   back: () => ipcRenderer.invoke("back"),
   forward: () => ipcRenderer.invoke("forward"),
   reload: () => ipcRenderer.invoke("reload"),
+  stop: () => ipcRenderer.invoke("stop"),
+  onNavState: (cb) => {
+    const listener = (_event, data) => cb(data);
+    ipcRenderer.on("nav:state", listener);
+    return () => ipcRenderer.removeListener("nav:state", listener);
+  },
   panel: {
     open: (kind) => ipcRenderer.invoke("panel:open", kind),
     close: () => ipcRenderer.invoke("panel:close"),
