@@ -9,7 +9,7 @@ const DIA = 86400000;
 test("fortaleza clasifica por entropía", () => {
   assert.equal(fortaleza("abc"), "débil");
   assert.equal(fortaleza("Abcd1234!"), "media");
-  assert.equal(fortaleza("Abcd1234!Abcd1234!"), "fuerte");
+  assert.equal(fortaleza("Abcd1234Abcd1234"), "fuerte");
 });
 
 test("diagnostica antigüedad, reutilización y debilidad", () => {
