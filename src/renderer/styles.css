@@ -215,6 +215,7 @@ button {
   transition: background var(--b-motion) ease, border-color var(--b-motion) ease, color var(--b-motion) ease, transform var(--b-motion) ease;
 }
 button:hover { background: var(--b-elevated); border-color: var(--b-line); }
+button:disabled { opacity: .4; cursor: default; background: transparent; border-color: transparent; }
 button:active { transform: translateY(1px); }
 button:focus-visible, input:focus-visible, select:focus-visible {
   outline: 2px solid var(--b-focus);
