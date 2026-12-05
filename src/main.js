@@ -110,6 +110,7 @@ const { NamedSessionsStore } = require("./named-sessions-store");
 const { MediaHistoryStore } = require("./media-history-store");
 const { accionDeGesto } = require("./mouse-gestures");
 const { filtrarAcciones } = require("./command-palette");
+const { cssTabsVerticales } = require("./layout-tabs");
 const { UpdateManager, feedDesdeEnv } = require("./update-manager");
 const { LocalFilesStore } = require("./local-files");
 const { SchedulerStore } = require("./scheduler");
@@ -1492,6 +1493,19 @@ function alternarDarkForzado() {
   forzarOscuroSitios = !forzarOscuroSitios;
   for (const tab of tabs.values()) void aplicarDarkForzado(tab);
 }
+// Pestañas verticales (opcional, layout por CSS en el shell).
+let tabsVerticales = false;
+function alternarTabsVerticales() {
+  tabsVerticales = !tabsVerticales;
+  const wc = shellView?.webContents;
+  if (!wc || wc.isDestroyed()) return;
+  try {
+    wc.insertCSS(cssTabsVerticales());
+    wc.executeJavaScript(`document.body.classList.toggle('tabs-verticales', ${tabsVerticales})`);
+  } catch {
+    /* best-effort */
+  }
+}
 
 async function inyectarContentScriptsEnTab(tab, runAt) {
   if (!extensionStore || !extensionInstaller || !tab || tab.privada) return;
@@ -1875,6 +1889,7 @@ function abrirMenuBarry() {
     { label: "Capturar página…", accelerator: "CmdOrCtrl+Shift+S", click: () => void capturarPagina() },
     { label: "Picture-in-picture", click: () => void activarPiP() },
     { label: "Forzar modo oscuro en sitios", type: "checkbox", checked: forzarOscuroSitios, click: () => alternarDarkForzado() },
+    { label: "Pestañas verticales", type: "checkbox", checked: tabsVerticales, click: () => alternarTabsVerticales() },
     { type: "separator" },
     { label: "Acercar", accelerator: "CmdOrCtrl+Plus", click: () => ajustarZoom(0.5) },
     { label: "Alejar", accelerator: "CmdOrCtrl+-", click: () => ajustarZoom(-0.5) },
