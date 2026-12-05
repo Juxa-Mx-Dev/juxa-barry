@@ -555,6 +555,45 @@ class PasswordVault {
   }
 }
 
+// ── Generador de contraseñas fuertes (crypto.randomInt, sin sesgo) ──────────
+const CARACTERES = {
+  minusculas: "abcdefghijkmnopqrstuvwxyz",   // sin l
+  mayusculas: "ABCDEFGHJKLMNPQRSTUVWXYZ",    // sin I/O
+  digitos: "23456789",                        // sin 0/1
+  simbolos: "!@#$%^&*()-_=+[]{};:,.<>?",
+};
+
+function generarContrasena(opts = {}) {
+  const longitud = Math.min(64, Math.max(8, Number(opts.longitud) || 16));
+  const conSimbolos = opts.simbolos !== false;
+  const uno = (s) => s[crypto.randomInt(s.length)];
+  const obligatorios = [
+    uno(CARACTERES.minusculas),
+    uno(CARACTERES.mayusculas),
+    uno(CARACTERES.digitos),
+    ...(conSimbolos ? [uno(CARACTERES.simbolos)] : []),
+  ];
+  const pool = CARACTERES.minusculas + CARACTERES.mayusculas + CARACTERES.digitos + (conSimbolos ? CARACTERES.simbolos : "");
+  const resto = Array.from({ length: Math.max(0, longitud - obligatorios.length) }, () => uno(pool));
+  const todos = [...obligatorios, ...resto];
+  // Fisher-Yates con crypto.randomInt (uniforme).
+  for (let i = todos.length - 1; i > 0; i--) {
+    const j = crypto.randomInt(i + 1);
+    [todos[i], todos[j]] = [todos[j], todos[i]];
+  }
+  return todos.join("");
+}
+
+function fortalezaContrasena(password) {
+  const p = String(password || "");
+  const clases = [/[a-z]/, /[A-Z]/, /[0-9]/, /[^a-zA-Z0-9]/].filter((re) => re.test(p)).length;
+  const bits = Math.round(p.length * Math.log2(clases >= 3 ? 72 : 62));
+  if (bits >= 100) return "muy fuerte";
+  if (bits >= 70) return "fuerte";
+  if (bits >= 50) return "media";
+  return "débil";
+}
+
 module.exports = {
   PasswordVault,
   VaultError,
@@ -563,4 +602,6 @@ module.exports = {
   LOCK_MS_DEFECTO,
   normalizarTotp,
   importarCSV,
+  generarContrasena,
+  fortalezaContrasena,
 };

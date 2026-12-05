@@ -105,6 +105,8 @@ const {
   esPendiente,
 } = require("./search-overview");
 const { BookmarksStore } = require("./bookmarks-store");
+const { NotesStore } = require("./notes-store");
+const { NamedSessionsStore } = require("./named-sessions-store");
 const { UpdateManager, feedDesdeEnv } = require("./update-manager");
 const { LocalFilesStore } = require("./local-files");
 const { SchedulerStore } = require("./scheduler");
@@ -116,6 +118,7 @@ const { describirPermiso } = require("./extensions/permisos");
 const { indiceTab } = require("./tab-shortcuts");
 const { serializar: serializarSesion, normalizar: normalizarSesion } = require("./tab-session");
 const { evaluarSubrecurso: evaluarSubrecursoAd } = require("./adblock");
+const { cabecerasFiltradas } = require("./anti-fingerprint");
 const { extraerArticulo: extraerArticuloLector } = require("./reader-mode");
 const { CWVStore, parsearMuestra: parsearMuestraCwv, origenDeUrl: origenCwv, MEDICION_SRC: MEDICION_CWV } = require("./cwv");
 const { PermissionsStore, normalizarOrigen, nombrePermiso, PERMISOS } = require("./permissions-store");
@@ -177,6 +180,8 @@ let cuentaJxmail = null;
 let historyStore = null;
 let settingsStore = null;
 let bookmarksStore = null;
+let notesStore = null;
+let namedSessionsStore = null;
 let localFilesStore = null;
 let schedulerStore = null;
 let schedulerTimer = null;
@@ -714,18 +719,24 @@ ipcMain.handle("find:stop", () => {
   tabActiva()?.view.webContents.stopFindInPage("clearSelection");
   return true;
 });
-ipcMain.handle("zoom:set", (_e, delta) => {
+// Zoom por dominio (persistente): nivel por hostname, se reaplica al navegar.
+const zoomPorDominio = new Map();
+function dominioDeUrl(url) {
+  try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return ""; }
+}
+function ajustarZoom(delta) {
   const t = tabActiva();
   if (!t) return false;
   const wc = t.view.webContents;
-  if (delta === "reset") {
-    wc.setZoomLevel(0);
-    return 0;
-  }
-  const nivel = Math.max(-3, Math.min(3, wc.getZoomLevel() + (Number(delta) || 0)));
+  const nivel = delta === "reset"
+    ? 0
+    : Math.max(-3, Math.min(3, wc.getZoomLevel() + (Number(delta) || 0)));
   wc.setZoomLevel(nivel);
+  const dom = dominioDeUrl(t.url);
+  if (dom) zoomPorDominio.set(dom, nivel);
   return nivel;
-});
+}
+ipcMain.handle("zoom:set", (_e, delta) => ajustarZoom(delta));
 ipcMain.handle("page:print", () => {
   const t = tabActiva();
   if (!t) return false;
@@ -745,6 +756,22 @@ ipcMain.handle("page:save", async () => {
   await t.view.webContents.savePage(filePath, "HTMLComplete");
   return true;
 });
+
+async function capturarPagina() {
+  const t = tabActiva();
+  if (!t) return false;
+  const imagen = await t.view.webContents.capturePage();
+  const nombre = (t.title || "barry-captura").replace(/[^a-z0-9-_ ]/gi, "").trim().slice(0, 60) || "barry-captura";
+  const { canceled, filePath } = await dialog.showSaveDialog(win, {
+    title: "Guardar captura de pantalla",
+    defaultPath: path.join(app.getPath("downloads"), `${nombre}.png`),
+    filters: [{ name: "PNG", extensions: ["png"] }],
+  });
+  if (canceled || !filePath) return false;
+  await fs.promises.writeFile(filePath, imagen.toPNG());
+  return true;
+}
+ipcMain.handle("capture:page", () => capturarPagina());
 
 // El contexto de página viaja al BFF/IA: se redactan identificadores directos
 // antes de salir del proceso main. No sustituye a la redacción server-side.
@@ -1177,6 +1204,8 @@ function crearTab(url = START_URL, privada = false) {
     // La página de error es local: el omnibox conserva la URL que falló.
     if (destino.startsWith(ERROR_URL)) return;
     t.url = destino;
+    const zoomGuardado = zoomPorDominio.get(dominioDeUrl(destino));
+    if (typeof zoomGuardado === "number") view.webContents.setZoomLevel(zoomGuardado);
     if (historyStore && !t.privada && /^https?:\/\//i.test(destino)) historyStore.add({ url: destino, title: t.title });
     enviarTabs();
     enviarPanel();
@@ -1761,6 +1790,11 @@ function abrirMenuBarry() {
     { label: "Buscar en página", accelerator: "CmdOrCtrl+F", click: () => shellView?.webContents.send("find:open") },
     { label: "Guardar página…", accelerator: "CmdOrCtrl+S", click: () => { const t = tabActiva(); if (t) void t.view.webContents.savePage(path.join(app.getPath("downloads"), `${(t.title||"pagina").replace(/[^a-z0-9-_ ]/gi,"").slice(0,60)||"pagina"}.html`), "HTMLComplete"); } },
     { label: "Imprimir…", accelerator: "CmdOrCtrl+P", click: () => tabActiva()?.view.webContents.print({}) },
+    { label: "Capturar página…", accelerator: "CmdOrCtrl+Shift+S", click: () => void capturarPagina() },
+    { type: "separator" },
+    { label: "Acercar", accelerator: "CmdOrCtrl+Plus", click: () => ajustarZoom(0.5) },
+    { label: "Alejar", accelerator: "CmdOrCtrl+-", click: () => ajustarZoom(-0.5) },
+    { label: "Tamaño real", accelerator: "CmdOrCtrl+0", click: () => ajustarZoom("reset") },
     { type: "separator" },
     { label: "Historial", click: () => mostrarPanel("history") },
     { label: "Favoritos", click: () => mostrarPanel("favorites") },
@@ -1941,6 +1975,19 @@ function registrarAdblock() {
   }
 }
 
+// Anti-fingerprinting: estandariza el UA y filtra cabeceras que delatan navegador.
+function registrarAntiFingerprint() {
+  try {
+    const ses = session.fromPartition(PARTITION);
+    ses.setUserAgent(String(ses.getUserAgent() || "").replace(/\s*Barry\/[\d.]+/i, "").trim());
+    ses.webRequest.onBeforeSendHeaders({ urls: ["http://*/*", "https://*/*"] }, (detalles, callback) => {
+      callback({ requestHeaders: cabecerasFiltradas(detalles.requestHeaders) });
+    });
+  } catch {
+    /* best-effort: si falla, navega sin anti-fingerprint */
+  }
+}
+
 function crearVentanaPrivada() {
   if (!app.isReady()) return null;
   const privada = new BaseWindow({
@@ -2045,6 +2092,8 @@ function crearVentana() {
   historyStore = new HistoryStore(path.join(app.getPath("userData"), `history-${perfilActivo}.json`));
   settingsStore = new SettingsStore(path.join(app.getPath("userData"), `settings-${perfilActivo}.json`));
   bookmarksStore = new BookmarksStore(path.join(app.getPath("userData"), `bookmarks-${perfilActivo}.json`));
+  notesStore = new NotesStore(path.join(app.getPath("userData"), `notes-${perfilActivo}.json`));
+  namedSessionsStore = new NamedSessionsStore(path.join(app.getPath("userData"), `named-sessions-${perfilActivo}.json`));
   cwvStore = new CWVStore(path.join(app.getPath("userData"), `cwv-${perfilActivo}.json`));
   const motorGuardado = settingsStore.get("searchEngine", "barry");
   searchEngine = Object.prototype.hasOwnProperty.call(SEARCH_ENGINES, motorGuardado)
@@ -2903,6 +2952,36 @@ ipcMain.handle("start:recent", (_e, limite = 6) => {
     .map((item) => ({ url: item.url, title: item.title || item.url, visitado: item.visitedAt || item.updatedAt || null }));
 });
 ipcMain.handle("bookmarks:list", () => (bookmarksStore ? bookmarksStore.list() : []));
+ipcMain.handle("notes:list", () => (notesStore ? notesStore.list() : []));
+ipcMain.handle("notes:add", (_e, texto) => {
+  if (!notesStore) return null;
+  const nota = notesStore.agregar(String(texto || ""));
+  enviarPanel();
+  return nota;
+});
+ipcMain.handle("notes:update", (_e, id, texto) => (notesStore ? notesStore.actualizar(String(id || ""), String(texto || "")) : false));
+ipcMain.handle("notes:remove", (_e, id) => {
+  if (!notesStore) return false;
+  const ok = notesStore.eliminar(String(id || ""));
+  enviarPanel();
+  return ok;
+});
+ipcMain.handle("sessions:list", () => (namedSessionsStore ? namedSessionsStore.list() : []));
+ipcMain.handle("sessions:save", (_e, nombre) => {
+  if (!namedSessionsStore) return null;
+  const lista = [...tabs.values()].map((t) => ({
+    id: t.id, url: t.url, privada: t.privada, pinned: t.pinned, grupo: t.grupo, muted: t.muted,
+  }));
+  const activeId = tabActiva()?.id || null;
+  return namedSessionsStore.guardarSesion(nombre, lista, activeId);
+});
+ipcMain.handle("sessions:load", (_e, nombre) => {
+  const s = namedSessionsStore?.cargarSesion(nombre);
+  if (!s) return false;
+  for (const t of s.tabs) void abrirEnTab(t.url);
+  return true;
+});
+ipcMain.handle("sessions:remove", (_e, nombre) => (namedSessionsStore ? namedSessionsStore.eliminar(String(nombre || "")) : false));
 ipcMain.handle("bookmarks:has", (_e, url) => (bookmarksStore ? bookmarksStore.has(String(url || "")) : false));
 ipcMain.handle("bookmarks:toggle", (_e, input) => {
   if (!bookmarksStore) return { active: false, changed: false };
@@ -2980,6 +3059,7 @@ app.whenReady().then(async () => {
   profileStore = new ProfileStore(path.join(app.getPath("userData"), "profiles.json"));
   PARTITION = profileStore.partitionFor(profileStore.active().id);
   registrarAdblock();
+  registrarAntiFingerprint();
   const perfilPw = profileStore?.active()?.id || "principal";
   passwordStore = new PasswordVault(
     path.join(app.getPath("userData"), `passwords-vault-${perfilPw}.json`),
