@@ -357,6 +357,12 @@ function pintarTabs() {
     const label = document.createElement("span");
     label.className = "tab-label";
     label.textContent = nombre;
+    if (tab.loading) {
+      const sp = document.createElement("span");
+      sp.className = "tab-spinner";
+      sp.setAttribute("aria-hidden", "true");
+      tabEl.appendChild(sp);
+    }
     tabEl.appendChild(label);
 
     if (tab.privada) {

@@ -146,6 +146,14 @@ html, body {
   pointer-events: none;
 }
 .barry-tab[data-active="true"] .tab-label { color: var(--b-ink); font-weight: 550; }
+.barry-tab .tab-spinner {
+  width: 12px; height: 12px; flex: 0 0 auto; border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--b-accent) 30%, transparent);
+  border-top-color: var(--b-accent);
+  animation: tab-spin .7s linear infinite;
+}
+@keyframes tab-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .barry-tab .tab-spinner { animation-duration: 1.6s; } }
 .barry-tab .tab-close {
   display: inline-flex;
   align-items: center;

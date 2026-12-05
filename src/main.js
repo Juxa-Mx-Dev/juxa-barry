@@ -524,16 +524,17 @@ function tabPublico(t) {
     privada: Boolean(t.privada),
     muted: t.view.webContents.isAudioMuted(),
     pinned: Boolean(t.pinned),
+    loading: Boolean(t.view.webContents.isLoading()),
   };
 }
 
-function enviarTabs() {
+function enviarTabs(guardar = true) {
   if (!shellView || shellView.webContents.isDestroyed()) return;
   shellView.webContents.send("tabs:update", {
     activeId,
     tabs: [...tabs.values()].map(tabPublico),
   });
-  guardarSesion();
+  if (guardar) guardarSesion();
   enviarNavEstado();
 }
 
@@ -1280,8 +1281,8 @@ function crearTab(url = START_URL, privada = false) {
     enviarPanel();
   });
 
-  view.webContents.on("did-start-loading", () => { if (id === activeId) enviarNavEstado(); });
-  view.webContents.on("did-stop-loading", () => { if (id === activeId) enviarNavEstado(); });
+  view.webContents.on("did-start-loading", () => { if (id === activeId) enviarTabs(false); });
+  view.webContents.on("did-stop-loading", () => { if (id === activeId) enviarTabs(false); });
   view.webContents.on("did-navigate-in-page", () => { if (id === activeId) enviarNavEstado(); });
 
   view.webContents.on("dom-ready", () => {
