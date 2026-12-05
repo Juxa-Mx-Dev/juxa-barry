@@ -120,6 +120,7 @@ const { serializar: serializarSesion, normalizar: normalizarSesion } = require("
 const { evaluarSubrecurso: evaluarSubrecursoAd } = require("./adblock");
 const { cabecerasFiltradas } = require("./anti-fingerprint");
 const { cssOcultarCookies } = require("./cookie-banners");
+const { cssDarkForzado } = require("./dark-mode-sites");
 const { extraerArticulo: extraerArticuloLector } = require("./reader-mode");
 const { CWVStore, parsearMuestra: parsearMuestraCwv, origenDeUrl: origenCwv, MEDICION_SRC: MEDICION_CWV } = require("./cwv");
 const { PermissionsStore, normalizarOrigen, nombrePermiso, PERMISOS } = require("./permissions-store");
@@ -1239,6 +1240,7 @@ function crearTab(url = START_URL, privada = false) {
   view.webContents.on("dom-ready", () => {
     void inyectarContentScriptsEnTab(tab, "document_end");
     void ocultarBannersCookies(tab);
+    void aplicarDarkForzado(tab);
   });
 
   view.webContents.on("did-finish-load", () => {
@@ -1450,6 +1452,34 @@ async function ocultarBannersCookies(tab) {
   } catch {
     /* best-effort */
   }
+}
+
+// Modo oscuro forzado (opt-in): invierte el sitio y re-invierte media.
+let forzarOscuroSitios = false;
+async function aplicarDarkForzado(tab) {
+  if (!tab || tab.privada) return;
+  const wc = tab.view?.webContents;
+  if (!wc || wc.isDestroyed()) return;
+  tab.darkCssKeys = tab.darkCssKeys || [];
+  for (const k of tab.darkCssKeys) {
+    try {
+      await wc.removeInsertedCSS(k);
+    } catch {
+      /* la hoja pudo morir con la navegación */
+    }
+  }
+  tab.darkCssKeys = [];
+  if (!forzarOscuroSitios) return;
+  try {
+    const key = await wc.insertCSS(cssDarkForzado(), { cssOrigin: "author" });
+    tab.darkCssKeys.push(key);
+  } catch {
+    /* best-effort */
+  }
+}
+function alternarDarkForzado() {
+  forzarOscuroSitios = !forzarOscuroSitios;
+  for (const tab of tabs.values()) void aplicarDarkForzado(tab);
 }
 
 async function inyectarContentScriptsEnTab(tab, runAt) {
@@ -1833,6 +1863,7 @@ function abrirMenuBarry() {
     { label: "Imprimir…", accelerator: "CmdOrCtrl+P", click: () => tabActiva()?.view.webContents.print({}) },
     { label: "Capturar página…", accelerator: "CmdOrCtrl+Shift+S", click: () => void capturarPagina() },
     { label: "Picture-in-picture", click: () => void activarPiP() },
+    { label: "Forzar modo oscuro en sitios", type: "checkbox", checked: forzarOscuroSitios, click: () => alternarDarkForzado() },
     { type: "separator" },
     { label: "Acercar", accelerator: "CmdOrCtrl+Plus", click: () => ajustarZoom(0.5) },
     { label: "Alejar", accelerator: "CmdOrCtrl+-", click: () => ajustarZoom(-0.5) },
