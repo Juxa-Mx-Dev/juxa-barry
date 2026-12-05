@@ -111,6 +111,7 @@ const { MediaHistoryStore } = require("./media-history-store");
 const { accionDeGesto } = require("./mouse-gestures");
 const { filtrarAcciones } = require("./command-palette");
 const { cssTabsVerticales } = require("./layout-tabs");
+const { cssDensidad } = require("./ui-density");
 const { UpdateManager, feedDesdeEnv } = require("./update-manager");
 const { LocalFilesStore } = require("./local-files");
 const { SchedulerStore } = require("./scheduler");
@@ -1507,6 +1508,21 @@ function alternarTabsVerticales() {
   }
 }
 
+// Densidad de UI (compacta/cómoda). Additive.
+let densidadCompacta = false;
+function alternarDensidad() {
+  densidadCompacta = !densidadCompacta;
+  const wc = shellView?.webContents;
+  if (!wc || wc.isDestroyed()) return;
+  try {
+    const css = cssDensidad(densidadCompacta);
+    if (css) wc.insertCSS(css);
+    wc.executeJavaScript(`document.body.classList.toggle('densidad-compacta', ${densidadCompacta})`);
+  } catch {
+    /* best-effort */
+  }
+}
+
 async function inyectarContentScriptsEnTab(tab, runAt) {
   if (!extensionStore || !extensionInstaller || !tab || tab.privada) return;
   const wc = tab.view.webContents;
@@ -1890,6 +1906,7 @@ function abrirMenuBarry() {
     { label: "Picture-in-picture", click: () => void activarPiP() },
     { label: "Forzar modo oscuro en sitios", type: "checkbox", checked: forzarOscuroSitios, click: () => alternarDarkForzado() },
     { label: "Pestañas verticales", type: "checkbox", checked: tabsVerticales, click: () => alternarTabsVerticales() },
+    { label: "Densidad compacta", type: "checkbox", checked: densidadCompacta, click: () => alternarDensidad() },
     { type: "separator" },
     { label: "Acercar", accelerator: "CmdOrCtrl+Plus", click: () => ajustarZoom(0.5) },
     { label: "Alejar", accelerator: "CmdOrCtrl+-", click: () => ajustarZoom(-0.5) },
