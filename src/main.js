@@ -107,6 +107,7 @@ const {
 const { BookmarksStore } = require("./bookmarks-store");
 const { NotesStore } = require("./notes-store");
 const { NamedSessionsStore } = require("./named-sessions-store");
+const { MediaHistoryStore } = require("./media-history-store");
 const { UpdateManager, feedDesdeEnv } = require("./update-manager");
 const { LocalFilesStore } = require("./local-files");
 const { SchedulerStore } = require("./scheduler");
@@ -119,6 +120,8 @@ const { indiceTab } = require("./tab-shortcuts");
 const { serializar: serializarSesion, normalizar: normalizarSesion } = require("./tab-session");
 const { evaluarSubrecurso: evaluarSubrecursoAd } = require("./adblock");
 const { cabecerasFiltradas } = require("./anti-fingerprint");
+const { cssOcultarCookies } = require("./cookie-banners");
+const { cssDarkForzado } = require("./dark-mode-sites");
 const { extraerArticulo: extraerArticuloLector } = require("./reader-mode");
 const { CWVStore, parsearMuestra: parsearMuestraCwv, origenDeUrl: origenCwv, MEDICION_SRC: MEDICION_CWV } = require("./cwv");
 const { PermissionsStore, normalizarOrigen, nombrePermiso, PERMISOS } = require("./permissions-store");
@@ -182,6 +185,7 @@ let settingsStore = null;
 let bookmarksStore = null;
 let notesStore = null;
 let namedSessionsStore = null;
+let mediaHistoryStore = null;
 let localFilesStore = null;
 let schedulerStore = null;
 let schedulerTimer = null;
@@ -773,6 +777,30 @@ async function capturarPagina() {
 }
 ipcMain.handle("capture:page", () => capturarPagina());
 
+// Picture-in-picture: manda el primer <video> de la pestaña activa a PiP.
+async function activarPiP() {
+  const t = tabActiva();
+  if (!t) return false;
+  const wc = t.view?.webContents;
+  if (!wc || wc.isDestroyed()) return false;
+  try {
+    return await wc.executeJavaScript(
+      `(() => {
+        if (!document.pictureInPictureEnabled) return "unsupported";
+        const v = document.querySelector("video");
+        if (!v) return "no-video";
+        if (document.pictureInPictureElement) { document.exitPictureInPicture().catch(() => {}); return "exit"; }
+        v.requestPictureInPicture().then(() => {}).catch(() => {});
+        return "ok";
+      })()`,
+      true,
+    );
+  } catch {
+    return false;
+  }
+}
+ipcMain.handle("page:pip", () => activarPiP());
+
 // El contexto de página viaja al BFF/IA: se redactan identificadores directos
 // antes de salir del proceso main. No sustituye a la redacción server-side.
 function redactarPII(texto) {
@@ -1213,6 +1241,15 @@ function crearTab(url = START_URL, privada = false) {
 
   view.webContents.on("dom-ready", () => {
     void inyectarContentScriptsEnTab(tab, "document_end");
+    void ocultarBannersCookies(tab);
+    void aplicarDarkForzado(tab);
+  });
+
+  view.webContents.on("media-started-playing", () => {
+    if (!mediaHistoryStore || tab.privada) return;
+    const url = view.webContents.getURL();
+    const title = view.webContents.getTitle();
+    if (/^https?:/i.test(url)) mediaHistoryStore.agregar({ url, title });
   });
 
   view.webContents.on("did-finish-load", () => {
@@ -1409,6 +1446,49 @@ async function insertarCssExtension(tab, extension, ruta) {
   const key = await wc.insertCSS(css, { cssOrigin: "author" });
   porExtension.set(ruta, key);
   tab.extensionCss.set(extension.id, porExtension);
+}
+
+// Oculta banners de cookies comunes inyectando CSS (sin scripts de terceros).
+async function ocultarBannersCookies(tab) {
+  if (!tab || tab.privada) return;
+  const wc = tab.view?.webContents;
+  if (!wc || wc.isDestroyed()) return;
+  const css = cssOcultarCookies();
+  if (!css) return;
+  try {
+    const key = await wc.insertCSS(css, { cssOrigin: "author" });
+    if (tab.bannerCssKeys) tab.bannerCssKeys.push(key);
+  } catch {
+    /* best-effort */
+  }
+}
+
+// Modo oscuro forzado (opt-in): invierte el sitio y re-invierte media.
+let forzarOscuroSitios = false;
+async function aplicarDarkForzado(tab) {
+  if (!tab || tab.privada) return;
+  const wc = tab.view?.webContents;
+  if (!wc || wc.isDestroyed()) return;
+  tab.darkCssKeys = tab.darkCssKeys || [];
+  for (const k of tab.darkCssKeys) {
+    try {
+      await wc.removeInsertedCSS(k);
+    } catch {
+      /* la hoja pudo morir con la navegación */
+    }
+  }
+  tab.darkCssKeys = [];
+  if (!forzarOscuroSitios) return;
+  try {
+    const key = await wc.insertCSS(cssDarkForzado(), { cssOrigin: "author" });
+    tab.darkCssKeys.push(key);
+  } catch {
+    /* best-effort */
+  }
+}
+function alternarDarkForzado() {
+  forzarOscuroSitios = !forzarOscuroSitios;
+  for (const tab of tabs.values()) void aplicarDarkForzado(tab);
 }
 
 async function inyectarContentScriptsEnTab(tab, runAt) {
@@ -1791,6 +1871,8 @@ function abrirMenuBarry() {
     { label: "Guardar página…", accelerator: "CmdOrCtrl+S", click: () => { const t = tabActiva(); if (t) void t.view.webContents.savePage(path.join(app.getPath("downloads"), `${(t.title||"pagina").replace(/[^a-z0-9-_ ]/gi,"").slice(0,60)||"pagina"}.html`), "HTMLComplete"); } },
     { label: "Imprimir…", accelerator: "CmdOrCtrl+P", click: () => tabActiva()?.view.webContents.print({}) },
     { label: "Capturar página…", accelerator: "CmdOrCtrl+Shift+S", click: () => void capturarPagina() },
+    { label: "Picture-in-picture", click: () => void activarPiP() },
+    { label: "Forzar modo oscuro en sitios", type: "checkbox", checked: forzarOscuroSitios, click: () => alternarDarkForzado() },
     { type: "separator" },
     { label: "Acercar", accelerator: "CmdOrCtrl+Plus", click: () => ajustarZoom(0.5) },
     { label: "Alejar", accelerator: "CmdOrCtrl+-", click: () => ajustarZoom(-0.5) },
@@ -2094,6 +2176,7 @@ function crearVentana() {
   bookmarksStore = new BookmarksStore(path.join(app.getPath("userData"), `bookmarks-${perfilActivo}.json`));
   notesStore = new NotesStore(path.join(app.getPath("userData"), `notes-${perfilActivo}.json`));
   namedSessionsStore = new NamedSessionsStore(path.join(app.getPath("userData"), `named-sessions-${perfilActivo}.json`));
+  mediaHistoryStore = new MediaHistoryStore(path.join(app.getPath("userData"), `media-history-${perfilActivo}.json`));
   cwvStore = new CWVStore(path.join(app.getPath("userData"), `cwv-${perfilActivo}.json`));
   const motorGuardado = settingsStore.get("searchEngine", "barry");
   searchEngine = Object.prototype.hasOwnProperty.call(SEARCH_ENGINES, motorGuardado)
@@ -2982,6 +3065,7 @@ ipcMain.handle("sessions:load", (_e, nombre) => {
   return true;
 });
 ipcMain.handle("sessions:remove", (_e, nombre) => (namedSessionsStore ? namedSessionsStore.eliminar(String(nombre || "")) : false));
+ipcMain.handle("media:list", () => (mediaHistoryStore ? mediaHistoryStore.list() : []));
 ipcMain.handle("bookmarks:has", (_e, url) => (bookmarksStore ? bookmarksStore.has(String(url || "")) : false));
 ipcMain.handle("bookmarks:toggle", (_e, input) => {
   if (!bookmarksStore) return { active: false, changed: false };
