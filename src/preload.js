@@ -70,6 +70,7 @@ contextBridge.exposeInMainWorld("barry", {
     touch: () => ipcRenderer.invoke("passwords:touch"),
     save: (input) => ipcRenderer.invoke("passwords:save", input),
     remove: (id) => ipcRenderer.invoke("passwords:remove", id),
+    hygiene: () => ipcRenderer.invoke("passwords:hygiene"),
     generate: (opciones) => ipcRenderer.invoke("password:generate", opciones),
     totp: (id) => ipcRenderer.invoke("passwords:totp", id),
     hibp: (password) => ipcRenderer.invoke("passwords:hibp", password),

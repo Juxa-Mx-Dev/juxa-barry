@@ -974,6 +974,11 @@ ipcMain.handle("passwords:list", () => {
   if (estado.desbloqueada) tocarBoveda();
   return { ...estado, entradas: estado.entradas };
 });
+ipcMain.handle("passwords:hygiene", () => {
+  if (!passwordStore || !passwordStore.estaDesbloqueada?.()) return [];
+  tocarBoveda();
+  return passwordStore.diagnosticoHygiene();
+});
 ipcMain.handle("passwords:crear", (_e, password) => resultadoBoveda(() => {
   const resultado = passwordStore.crear(password);
   programarBloqueoBoveda();

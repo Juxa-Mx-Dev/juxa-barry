@@ -129,6 +129,8 @@ function normalizarEntrada(entrada, { permitirTotpInvalido = false } = {}) {
       password,
       note,
       ...(totp ? { totp } : {}),
+      createdAt: typeof entrada.createdAt === "string" ? entrada.createdAt : new Date().toISOString(),
+      updatedAt: typeof entrada.updatedAt === "string" ? entrada.updatedAt : new Date().toISOString(),
     },
     totpInvalido,
   };
@@ -399,6 +401,12 @@ class PasswordVault {
       username: entrada.username,
       tieneTotp: Boolean(entrada.totp),
     }));
+  }
+
+  diagnosticoHygiene() {
+    if (!this.estaDesbloqueada()) return [];
+    const { diagnosticarHygiene } = require("./password-hygiene");
+    return diagnosticarHygiene(this.entradas);
   }
 
   obtener(id) {
