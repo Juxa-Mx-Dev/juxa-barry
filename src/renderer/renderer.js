@@ -317,12 +317,14 @@ async function actualizarSugerencias() {
       const populares = await api.suggest(consulta);
       if (token !== sugerenciasToken || document.activeElement !== input) return;
       const yaHay = new Set(sugerenciasActuales.items.map((i) => String(i.consulta || i.title || "").toLowerCase()));
+      const nuevos = [];
       for (const q of populares) {
         if (!q || yaHay.has(q.toLowerCase())) continue;
         yaHay.add(q.toLowerCase());
-        sugerenciasActuales.items.push({ tipo: "buscar", consulta: q });
+        nuevos.push({ tipo: "buscar", consulta: q });
       }
-      sugerenciasActuales.items = sugerenciasActuales.items.slice(0, SUGERENCIA_LIMITE);
+      // Las queries populares van PRIMERO (como Chrome), luego historial.
+      sugerenciasActuales.items = [...nuevos, ...sugerenciasActuales.items].slice(0, SUGERENCIA_LIMITE);
     }
   } catch { /* sin red */ }
   sugerenciaActiva = -1;

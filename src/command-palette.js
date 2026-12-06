@@ -19,6 +19,7 @@ const ACCIONES = [
   { id: "captura", label: "Capturar página", keywords: "screenshot captura" },
   { id: "pip", label: "Picture-in-picture", keywords: "pip video" },
   { id: "buscar", label: "Buscar en página", keywords: "find search" },
+  { id: "summarize", label: "Resumir página", keywords: "summarize resumen leer lectura reader" },
 ];
 
 function filtrarAcciones(query, acciones = ACCIONES) {

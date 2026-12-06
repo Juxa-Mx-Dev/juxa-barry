@@ -124,7 +124,8 @@ html, body {
 .barry-tab {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  gap: 6px;
+  padding: 0 10px 0 8px;
   flex: 0 0 auto;
   max-width: 210px;
   border: 1px solid transparent;
@@ -149,11 +150,13 @@ html, body {
   white-space: nowrap;
   height: 30px;
   line-height: 30px;
-  font-size: 12px;
-  color: var(--b-muted);
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--b-ink);
+  opacity: 0.86;
   pointer-events: none;
 }
-.barry-tab[data-active="true"] .tab-label { color: var(--b-ink); font-weight: 550; }
+.barry-tab[data-active="true"] .tab-label { color: var(--b-ink); font-weight: 600; opacity: 1; }
 .barry-tab .tab-spinner {
   width: 12px; height: 12px; flex: 0 0 auto; border-radius: 50%;
   border: 2px solid color-mix(in srgb, var(--b-accent) 30%, transparent);
@@ -855,4 +858,15 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 }
 .barry-palette-list li[aria-selected="true"], .barry-palette-list li:hover {
   background: color-mix(in srgb, var(--b-ink) 8%, transparent);
+}
+
+
+/* Favicon del sitio en la pestaña (paridad Chrome/Brave/Arc) */
+.barry-tab .tab-favicon {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  border-radius: 3px;
+  object-fit: contain;
+  background: transparent;
 }
