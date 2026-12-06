@@ -113,7 +113,28 @@ const { WorkspacesStore } = require("./workspaces-store");
 const { limiteVpn } = require("./vpn-tier");
 const { permiteDescargaVideo } = require("./multimedia-policy");
 const { accionDeGesto } = require("./mouse-gestures");
-const { filtrarAcciones } = require("./command-palette");
+const { ACCIONES, filtrarAcciones } = require("./command-palette");
+const EXTENSIONS_URL = process.env.EXTENSIONS_URL || "https://juxa-extensions-staging-571188952452.us-central1.run.app/api/v1";
+let extensionesCache = [];
+async function cargarExtensiones() {
+  try {
+    const r = await fetch(`${EXTENSIONS_URL}/extensions`, { signal: AbortSignal.timeout(4000) });
+    const j = await r.json();
+    extensionesCache = (j.extensions || []).map((e) => ({ id: `ext:${e.id}`, label: e.nombre, keywords: e.descripcion || "" }));
+  } catch { extensionesCache = []; }
+}
+async function ejecutarExtension(extId) {
+  try {
+    const r = await fetch(`${EXTENSIONS_URL}/extensions/${extId}/exec`, { method: "POST", signal: AbortSignal.timeout(4000) });
+    const j = await r.json();
+    const a = j.accion;
+    if (!a) return;
+    if (a.accion === "open") void abrirEnTab(a.payload);
+    else if (a.accion === "search") void abrirEnTab(`${BARRY_SEARCH_URL}/search/?q=${encodeURIComponent(a.payload)}`);
+    else if (a.accion === "comando") ejecutarAccion(a.payload);
+  } catch { /* sin red */ }
+}
+
 const { cssTabsVerticales } = require("./layout-tabs");
 const { cssDensidad } = require("./ui-density");
 const { boundsSplitDoble } = require("./split-view");
@@ -2588,8 +2609,8 @@ ipcMain.handle("gesture:accion", (_e, gesto) => {
 });
 
 // Paleta de comandos (Cmd/Ctrl+K): lista filtrada + ejecución por id.
-ipcMain.handle("palette:list", (_e, query) => filtrarAcciones(query));
-ipcMain.handle("palette:ejecutar", (_e, id) => {
+ipcMain.handle("palette:list", async (_e, query) => { await cargarExtensiones(); return filtrarAcciones(query, [...ACCIONES, ...extensionesCache]); });
+function ejecutarAccion(id) {
   const tab = activeId ? tabs.get(activeId) : null;
   const nav = tab?.view.webContents.navigationHistory;
   switch (String(id || "")) {
@@ -2608,6 +2629,11 @@ ipcMain.handle("palette:ejecutar", (_e, id) => {
     case "buscar": shellView?.webContents.send("find:open"); return true;
     default: return false;
   }
+}
+
+ipcMain.handle("palette:ejecutar", (_e, id) => {
+  if (String(id).startsWith("ext:")) { void ejecutarExtension(String(id).slice(4)); return true; }
+  return ejecutarAccion(id);
 });
 
 ipcMain.handle("reload", () => {
