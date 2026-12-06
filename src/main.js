@@ -2048,6 +2048,7 @@ function abrirMenuJuxy() {
     { label: "Historial", click: () => mostrarPanel("history") },
     { label: "Favoritos", click: () => mostrarPanel("favorites") },
     { label: "Descargas", click: () => mostrarPanel("downloads") },
+    { label: "DevTools", accelerator: "CmdOrCtrl+Alt+I", click: () => { const t = tabActiva(); t?.view.webContents.openDevTools({ mode: "detach" }); } },
     { type: "separator" },
     // ── Herramientas de página ──
     { label: "Buscar en página", accelerator: "CmdOrCtrl+F", click: () => shellView?.webContents.send("find:open") },
