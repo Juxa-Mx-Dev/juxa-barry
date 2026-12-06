@@ -960,6 +960,15 @@ async function cerrarDrawer() {
 
 const NOMBRES_MOTOR = {
   barry: "Juxy Search",
+  google: "Google",
+  bing: "Bing",
+  brave: "Brave Search",
+  duckduckgo: "DuckDuckGo",
+  startpage: "Startpage",
+  ecosia: "Ecosia",
+  qwant: "Qwant",
+  yahoo: "Yahoo",
+  custom: "Personalizado",
 };
 
 function tarjetaSettings(titulo) {
@@ -1093,6 +1102,51 @@ function pintarSettings(data) {
   });
   filaBusqueda.append(guardar, estadoMotor);
   busqueda.append(etiqueta, filaBusqueda);
+
+  // Buscador personalizado: URL https con {query}. Los motores externos
+  // aplican su propia política; Juxy solo conserva la elección local.
+  const custom = data.settings?.custom;
+  const customBox = document.createElement("div");
+  customBox.className = "barry-setting-custom";
+  const customTitle = document.createElement("strong");
+  customTitle.textContent = "Buscador personalizado";
+  const customHint = document.createElement("p");
+  customHint.className = "barry-setting-hint";
+  customHint.textContent = "Nombre y URL https con el marcador {query}. Ejemplo: https://mi-buscador.com/?q={query}";
+  const customName = document.createElement("input");
+  customName.className = "barry-setting-input";
+  customName.type = "text";
+  customName.placeholder = "Mi buscador";
+  customName.value = custom?.name || "";
+  customName.setAttribute("aria-label", "Nombre del buscador personalizado");
+  const customUrl = document.createElement("input");
+  customUrl.className = "barry-setting-input";
+  customUrl.type = "url";
+  customUrl.placeholder = "https://mi-buscador.com/?q={query}";
+  customUrl.value = custom?.template || "";
+  customUrl.setAttribute("aria-label", "URL del buscador personalizado");
+  const customSave = document.createElement("button");
+  customSave.type = "button";
+  customSave.className = "barry-secondary";
+  customSave.textContent = "Guardar personalizado";
+  const customStatus = document.createElement("span");
+  customStatus.className = "barry-setting-status";
+  customSave.addEventListener("click", async () => {
+    const res = await api.settings.setCustomSearch({ name: customName.value, template: customUrl.value });
+    if (res?.ok) {
+      customStatus.textContent = "Buscador personalizado guardado y activo.";
+      select.value = "custom";
+      estadoMotor.textContent = "";
+    } else {
+      customStatus.textContent = res?.error || "No se pudo guardar.";
+    }
+  });
+  customBox.append(customTitle, customHint, customName, customUrl, customSave, customStatus);
+  busqueda.append(customBox);
+  const privacidadMotor = document.createElement("p");
+  privacidadMotor.className = "barry-setting-hint";
+  privacidadMotor.textContent = "Los motores externos aplican su propia política de privacidad; Juxy solo guarda tu elección en este equipo.";
+  busqueda.append(privacidadMotor);
 
   // Privacidad — limpia cookies/caché de la partición, no la cuenta JXMail.
   const privacidad = tarjetaSettings("Privacidad");

@@ -131,6 +131,7 @@ contextBridge.exposeInMainWorld("barry", {
   settings: {
     get: () => ipcRenderer.invoke("settings:get"),
     setSearch: (engine) => ipcRenderer.invoke("settings:set-search", engine),
+    setCustomSearch: (payload) => ipcRenderer.invoke("settings:set-custom-search", payload),
   },
   cwv: {
     get: () => ipcRenderer.invoke("cwv:get"),

@@ -37,6 +37,9 @@
     "files": [
       "src/**/*",
       "assets/identity/**/*",
+      "assets/brand/**/*",
+      "assets/sites/**/*",
+      "assets/fonts/**/*",
       "assets/juxa-logo-white.png",
       "assets/juxa-logo.png",
       "assets/barry-mark-clean.svg",

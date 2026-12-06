@@ -190,9 +190,28 @@ const SESION_PATH = () => path.join(app.getPath("userData"), "session-restore.js
 const JXMAIL_URL = process.env.BARRY_JXMAIL_URL || "https://jxmail-web-staging-an44q7h2fq-uc.a.run.app";
 const JXMAIL_ME = `${JXMAIL_URL}/api/me`;
 const HARNESS_URL = process.env.BARRY_HARNESS_URL || "https://juxa-harness-staging-an44q7h2fq-uc.a.run.app";
-const SEARCH_ENGINES = { barry: "" };
+const MOTORES_DEFECTO = Object.freeze({
+  barry: "",
+  google: "https://www.google.com/search?q=",
+  bing: "https://www.bing.com/search?q=",
+  brave: "https://search.brave.com/search?q=",
+  duckduckgo: "https://duckduckgo.com/?q=",
+  startpage: "https://www.startpage.com/sp/search?query=",
+  ecosia: "https://www.ecosia.org/search?q=",
+  qwant: "https://www.qwant.com/?q=",
+  yahoo: "https://search.yahoo.com/search?p=",
+});
+let SEARCH_ENGINES = { ...MOTORES_DEFECTO };
+let customSearch = null;
 let searchEngine = "barry";
 let searchTemplate = "";
+
+function motorPersonalizadoValido(nombre, plantilla) {
+  const name = String(nombre || "").trim().slice(0, 40) || "Personalizado";
+  const template = String(plantilla || "").trim().replace(/%s/g, "{query}");
+  if (!/^https:\/\//i.test(template) || !template.includes("{query}") || template.length > 500) return null;
+  return { name, template };
+}
 
 /** @type {BaseWindow | null} */
 let win = null;
@@ -431,6 +450,7 @@ function normalizarEntrada(texto) {
   if (/^https?:\/\//i.test(t)) return t;
   if (/^[\w-]+(\.[\w-]+)+([/?#].*)?$/.test(t)) return `https://${t}`;
   if (searchEngine === "barry") return `${SEARCH_PAGE_URL}?q=${encodeURIComponent(t)}`;
+  if (searchEngine === "custom") return String(searchTemplate || "").replace(/\{query\}/g, encodeURIComponent(t));
   return `${searchTemplate}${encodeURIComponent(t)}`;
 }
 
@@ -2426,11 +2446,16 @@ function crearVentana() {
   mediaHistoryStore = new MediaHistoryStore(path.join(app.getPath("userData"), `media-history-${perfilActivo}.json`));
   workspacesStore = new WorkspacesStore(path.join(app.getPath("userData"), `workspaces-${perfilActivo}.json`));
   cwvStore = new CWVStore(path.join(app.getPath("userData"), `cwv-${perfilActivo}.json`));
+  const customGuardado = settingsStore.get("customSearch", null);
+  const customValido = customGuardado ? motorPersonalizadoValido(customGuardado.name, customGuardado.template) : null;
+  if (customValido) {
+    customSearch = customValido;
+    SEARCH_ENGINES.custom = customValido.template;
+  }
   const motorGuardado = settingsStore.get("searchEngine", "barry");
-  searchEngine = Object.prototype.hasOwnProperty.call(SEARCH_ENGINES, motorGuardado)
-    ? motorGuardado
-    : "barry";
-  searchTemplate = SEARCH_ENGINES[searchEngine];
+  searchEngine = Object.prototype.hasOwnProperty.call(SEARCH_ENGINES, motorGuardado) ? motorGuardado : "barry";
+  if (searchEngine === "custom" && !customSearch) searchEngine = "barry";
+  searchTemplate = SEARCH_ENGINES[searchEngine] || "";
   registrarDescargas();
   construirMenu();
   const sesion = leerSesion();
@@ -2568,8 +2593,12 @@ ipcMain.handle("tabs:activate", (_e, id) => {
 
 ipcMain.handle("navigate", (_e, texto) => {
   const url = normalizarEntrada(texto);
+  if (!url) return false;
   const tab = activeId ? tabs.get(activeId) : null;
-  if (!url || !tab) return false;
+  if (!tab) {
+    abrirEnTab(url);
+    return true;
+  }
   tab.url = url;
   tab.view.webContents.loadURL(url);
   enviarTabs();
@@ -2624,6 +2653,14 @@ ipcMain.handle("omnibox:suggest", async (_e, q) => {
     return Array.isArray(j.sugerencias) ? j.sugerencias : [];
   } catch { return []; }
 });
+// Typeahead de la página de inicio (paridad Google en el nuevo tab).
+ipcMain.handle("start:suggest", async (_e, q) => {
+  try {
+    const r = await fetch(`${BARRY_SEARCH_URL}/api/v1/suggest?q=${encodeURIComponent(String(q || ""))}&limit=6`, { signal: AbortSignal.timeout(3000) });
+    const j = await r.json();
+    return Array.isArray(j.sugerencias) ? j.sugerencias : [];
+  } catch { return []; }
+});
 function ejecutarAccion(id) {
   const tab = activeId ? tabs.get(activeId) : null;
   const nav = tab?.view.webContents.navigationHistory;
@@ -2669,7 +2706,7 @@ function datosPanel() {
     history: historyStore ? historyStore.list() : [],
     favorites: bookmarksStore ? bookmarksStore.list() : [],
     downloads,
-    settings: { engine: searchEngine, engines: Object.keys(SEARCH_ENGINES) },
+    settings: { engine: searchEngine, engines: Object.keys(SEARCH_ENGINES), custom: customSearch },
   };
 }
 
@@ -3074,8 +3111,14 @@ ipcMain.handle("start:login", () => {
 
 ipcMain.handle("start:search", async (_e, texto) => {
   const url = normalizarEntrada(texto);
+  if (!url) return false;
   const tab = activeId ? tabs.get(activeId) : null;
-  if (!url || !tab) return false;
+  // Si la búsqueda llega sin pestaña activa (arranque, sesión restaurada o
+  // pestaña privada), abrir una nueva en vez de fallar en silencio.
+  if (!tab) {
+    abrirEnTab(url);
+    return true;
+  }
   await tab.view.webContents.loadURL(url);
   return true;
 });
@@ -3095,13 +3138,26 @@ ipcMain.handle("start:settings", () => {
 ipcMain.handle("settings:get", () => ({
   engine: searchEngine,
   engines: Object.keys(SEARCH_ENGINES),
+  custom: customSearch,
 }));
 ipcMain.handle("settings:set-search", (_e, engine) => {
   if (!Object.prototype.hasOwnProperty.call(SEARCH_ENGINES, engine)) return false;
+  if (engine === "custom" && !customSearch) return false;
   searchEngine = engine;
-  searchTemplate = SEARCH_ENGINES[engine];
+  searchTemplate = SEARCH_ENGINES[engine] || "";
   settingsStore?.set("searchEngine", engine);
   return true;
+});
+ipcMain.handle("settings:set-custom-search", (_e, payload) => {
+  const motor = motorPersonalizadoValido(payload?.name, payload?.template);
+  if (!motor) return { ok: false, error: "Usa una URL https con el marcador {query}." };
+  customSearch = motor;
+  SEARCH_ENGINES.custom = motor.template;
+  searchEngine = "custom";
+  searchTemplate = motor.template;
+  settingsStore?.set("customSearch", motor);
+  settingsStore?.set("searchEngine", "custom");
+  return { ok: true, custom: motor };
 });
 ipcMain.handle("cwv:get", () => ({
   enabled: cwvHabilitado(),

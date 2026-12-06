@@ -12,6 +12,7 @@ const esPaginaLocal =
 if (esPaginaLocal) {
   contextBridge.exposeInMainWorld("barryStart", {
     search: (texto) => ipcRenderer.invoke("start:search", texto),
+    suggest: (texto) => ipcRenderer.invoke("start:suggest", texto),
     open: (url) => ipcRenderer.invoke("start:open", url),
     settings: () => ipcRenderer.invoke("start:settings"),
     recent: () => ipcRenderer.invoke("start:recent"),

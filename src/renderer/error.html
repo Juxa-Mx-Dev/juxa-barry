@@ -49,17 +49,19 @@
         width:min(560px,100%); background:var(--surface); border:1px solid var(--line);
         border-radius:20px; box-shadow:var(--shadow); padding:28px;
       }
-      .head { display:flex; align-items:center; margin-bottom:16px; }
-      .head .lockup { height:22px; width:auto; display:block; }
-      .head .lockup.juxa-dark { display:none; }
-      @media (prefers-color-scheme: dark) {
-        :root:not([data-theme="light"]) .head .lockup.juxa-light { display:none; }
-        :root:not([data-theme="light"]) .head .lockup.juxa-dark { display:block; }
+      @font-face {
+        font-family: "Figtree";
+        src: url("../../assets/fonts/Figtree-Variable.woff2") format("woff2");
+        font-weight: 400 700;
+        font-style: normal;
+        font-display: swap;
       }
-      :root[data-theme="dark"] .head .lockup.juxa-light { display:none; }
-      :root[data-theme="dark"] .head .lockup.juxa-dark { display:block; }
-      :root[data-theme="light"] .head .lockup.juxa-light { display:block; }
-      :root[data-theme="light"] .head .lockup.juxa-dark { display:none; }
+      .head { display:flex; align-items:center; gap:7px; margin-bottom:16px; }
+      .head .brand-mark { height:22px; width:auto; display:block; }
+      .head .brand-word {
+        font-family:"Figtree", Inter, "SF Pro Display", system-ui, sans-serif;
+        font-size:19px; font-weight:600; letter-spacing:-.025em; line-height:1; color:var(--ink);
+      }
       h1 { margin:0 0 8px; font-size:24px; letter-spacing:-.035em; }
       p { margin:0 0 10px; color:var(--muted); font-size:13px; line-height:1.55; }
       code { font-family:"SF Mono", ui-monospace, Menlo, monospace; font-size:11px; color:var(--ink); background:var(--elevated); border-radius:5px; padding:2px 5px; word-break:break-all; }
@@ -84,8 +86,8 @@
   <body>
     <main class="card">
       <div class="head">
-        <img class="lockup juxa-light" src="../../assets/barry-logo.svg" alt="Juxy by JUXA" width="124" height="22" />
-        <img class="lockup juxa-dark" src="../../assets/barry-logo-dark.svg" alt="Juxy by JUXA" width="124" height="22" />
+        <img class="brand-mark" src="../../assets/brand/juxy-mark.svg" alt="" width="18" height="22" />
+        <span class="brand-word">Juxy</span>
       </div>
       <h1>No se pudo cargar el sitio</h1>
       <p>Revisa la dirección o tu conexión e inténtalo de nuevo.</p>

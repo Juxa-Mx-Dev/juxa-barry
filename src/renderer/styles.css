@@ -6,6 +6,14 @@
    - Detalle: capas, elevación, hairlines, foco dual, motion 150 ms.
    ============================================================================= */
 
+@font-face {
+  font-family: "Figtree";
+  src: url("../../assets/fonts/Figtree-Variable.woff2") format("woff2");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root, :root[data-theme="light"] {
   color-scheme: light;
   --b-bg: #fafaf9;
@@ -207,22 +215,23 @@ html, body {
 .barry-brand {
   display: inline-flex;
   align-items: center;
+  gap: 7px;
   white-space: nowrap;
+  padding-left: 2px;
 }
-.barry-lockup {
+.barry-brand .barry-mark {
   display: block;
   height: 22px;
   width: auto;
 }
-.barry-lockup.juxa-dark { display: none; }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .barry-lockup.juxa-light { display: none; }
-  :root:not([data-theme="light"]) .barry-lockup.juxa-dark { display: block; }
+.barry-brand .barry-wordmark {
+  font-family: "Figtree", Inter, "SF Pro Display", system-ui, sans-serif;
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1;
+  color: var(--b-ink);
 }
-:root[data-theme="dark"] .barry-lockup.juxa-light { display: none; }
-:root[data-theme="dark"] .barry-lockup.juxa-dark { display: block; }
-:root[data-theme="light"] .barry-lockup.juxa-light { display: block; }
-:root[data-theme="light"] .barry-lockup.juxa-dark { display: none; }
 .barry-env {
   display: inline-flex;
   align-items: center;
@@ -870,3 +879,11 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   object-fit: contain;
   background: transparent;
 }
+
+/* Buscador personalizado en Ajustes */
+.barry-setting-custom {
+  display: flex; flex-direction: column; gap: 8px;
+  padding-top: 12px; border-top: 1px solid var(--b-line);
+}
+.barry-setting-custom strong { font-size: 12px; color: var(--b-ink); }
+.barry-setting-custom .barry-setting-input { width: 100%; flex: none; }
