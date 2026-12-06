@@ -548,6 +548,7 @@ function tabPublico(t) {
     muted: t.view.webContents.isAudioMuted(),
     pinned: Boolean(t.pinned),
     loading: Boolean(t.view.webContents.isLoading()),
+    favicon: t.favicon || "",
   };
 }
 
@@ -1278,10 +1279,14 @@ function crearTab(url = START_URL, privada = false) {
     title: "Nueva pestaña",
     view,
     privada: Boolean(privada),
+    favicon: "",
     extensionCss: new Map(),
     extensionWorlds: new Map(),
   };
   tabs.set(id, tab);
+  view.webContents.on("page-favicon-updated", (_e, urls) => {
+    if (Array.isArray(urls) && urls[0]) { tab.favicon = urls[0]; enviarTabs(false); }
+  });
   view.webContents.setWindowOpenHandler(({ url: destino }) => {
     const politica = politicaUrlActiva();
     const permiso = evaluarUrl(destino, politica);
@@ -2610,6 +2615,14 @@ ipcMain.handle("gesture:accion", (_e, gesto) => {
 
 // Paleta de comandos (Cmd/Ctrl+K): lista filtrada + ejecución por id.
 ipcMain.handle("palette:list", async (_e, query) => { await cargarExtensiones(); return filtrarAcciones(query, [...ACCIONES, ...extensionesCache]); });
+
+ipcMain.handle("omnibox:suggest", async (_e, q) => {
+  try {
+    const r = await fetch(`${BARRY_SEARCH_URL}/api/v1/suggest?q=${encodeURIComponent(String(q || ""))}&limit=5`, { signal: AbortSignal.timeout(3000) });
+    const j = await r.json();
+    return Array.isArray(j.sugerencias) ? j.sugerencias : [];
+  } catch { return []; }
+});
 function ejecutarAccion(id) {
   const tab = activeId ? tabs.get(activeId) : null;
   const nav = tab?.view.webContents.navigationHistory;
@@ -2627,6 +2640,7 @@ function ejecutarAccion(id) {
     case "captura": void capturarPagina(); return true;
     case "pip": void activarPiP(); return true;
     case "buscar": shellView?.webContents.send("find:open"); return true;
+    case "summarize": case "resumir": void abrirModoLectura(); return true;
     default: return false;
   }
 }

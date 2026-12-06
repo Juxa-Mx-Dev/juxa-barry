@@ -311,6 +311,20 @@ async function actualizarSugerencias() {
     limit: SUGERENCIA_LIMITE,
   });
   sugerenciasActuales = resultado || { search: null, items: [] };
+  // Google-Suggest: queries populares del servicio (paridad Chrome omnibox).
+  try {
+    if (api.suggest && consulta.length >= 2) {
+      const populares = await api.suggest(consulta);
+      if (token !== sugerenciasToken || document.activeElement !== input) return;
+      const yaHay = new Set(sugerenciasActuales.items.map((i) => String(i.consulta || i.title || "").toLowerCase()));
+      for (const q of populares) {
+        if (!q || yaHay.has(q.toLowerCase())) continue;
+        yaHay.add(q.toLowerCase());
+        sugerenciasActuales.items.push({ tipo: "buscar", consulta: q });
+      }
+      sugerenciasActuales.items = sugerenciasActuales.items.slice(0, SUGERENCIA_LIMITE);
+    }
+  } catch { /* sin red */ }
   sugerenciaActiva = -1;
   if (!sugerenciasActuales.search && sugerenciasActuales.items.length === 0) {
     cerrarSugerencias();
@@ -431,6 +445,17 @@ function pintarTabs() {
       sp.className = "tab-spinner";
       sp.setAttribute("aria-hidden", "true");
       tabEl.appendChild(sp);
+    } else {
+      const dom = (() => { try { return new URL(tab.url).hostname; } catch { return ""; } })();
+      const srcFav = tab.favicon || (dom ? `https://icons.duckduckgo.com/ip3/${dom}.ico` : "");
+      if (srcFav) {
+        const fav = document.createElement("img");
+        fav.className = "tab-favicon";
+        fav.width = 16; fav.height = 16; fav.alt = ""; fav.loading = "lazy";
+        fav.src = srcFav;
+        fav.addEventListener("error", () => { fav.style.visibility = "hidden"; });
+        tabEl.appendChild(fav);
+      }
     }
     tabEl.appendChild(label);
 

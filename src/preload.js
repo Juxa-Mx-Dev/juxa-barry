@@ -123,6 +123,7 @@ contextBridge.exposeInMainWorld("barry", {
   setZoom: (delta) => ipcRenderer.invoke("zoom:set", delta),
   print: () => ipcRenderer.invoke("page:print"),
   savePage: () => ipcRenderer.invoke("page:save"),
+  suggest: (q) => ipcRenderer.invoke("omnibox:suggest", q),
   palette: {
     list: (query) => ipcRenderer.invoke("palette:list", query),
     ejecutar: (id) => ipcRenderer.invoke("palette:ejecutar", id),
