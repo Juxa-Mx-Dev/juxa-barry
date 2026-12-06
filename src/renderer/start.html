@@ -87,7 +87,7 @@
         display: grid;
         grid-template-rows: 1fr auto;
         background:
-          radial-gradient(820px 440px at 50% -12%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 70%),
+          radial-gradient(680px 360px at 50% -10%, color-mix(in srgb, var(--accent) 6%, transparent), transparent 70%),
           var(--bg);
         color: var(--ink);
         font-family: var(--font);
@@ -124,7 +124,7 @@
       }
 
       .brand { display: flex; justify-content: center; margin-bottom: 20px; }
-      .brand-lockup { display: block; width: 300px; max-width: 72vw; height: auto; }
+      .brand-lockup { display: block; width: 180px; max-width: 60vw; height: auto; }
       .brand-lockup.juxa-dark { display: none; }
       @media (prefers-color-scheme: dark) {
         :root:not([data-theme="light"]) .brand-lockup.juxa-light { display: none; }
@@ -136,7 +136,7 @@
       :root[data-theme="light"] .brand-lockup.juxa-dark { display: none; }
 
       h1 {
-        text-align: center; font-size: clamp(28px, 3.4vw, 38px); line-height: 1.04;
+        text-align: center; font-size: clamp(19px, 2.2vw, 24px); line-height: 1.1; letter-spacing: -0.01em;
         letter-spacing: -0.045em; font-weight: 730; margin: 0 0 8px;
       }
       .tagline { text-align: center; color: var(--muted); font-size: 13px; margin: 0 0 20px; }
