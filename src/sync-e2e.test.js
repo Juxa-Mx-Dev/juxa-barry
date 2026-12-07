@@ -2,7 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { normalizarCodigo, derivarDeCodigo, cifrarItem, descifrarItem } = require("./sync-e2e");
+const { normalizarCodigo, derivarDeCodigo, idCable, cifrarItem, descifrarItem } = require("./sync-e2e");
 
 const RAPIDO = { N: 1024 };
 const CODIGO = "ABCD-EFGH-IJKL";
@@ -25,6 +25,27 @@ test("derivarDeCodigo: códigos distintos → claves distintas", () => {
   const b = derivarDeCodigo("ZZZZ-ZZZZ-ZZZZ", RAPIDO);
   assert.notEqual(a.syncId, b.syncId);
   assert.equal(a.encKey.equals(b.encKey), false);
+});
+
+test("derivarDeCodigo: deriva idKey distinta de encKey/syncId y estable", () => {
+  const a = derivarDeCodigo(CODIGO, RAPIDO);
+  const b = derivarDeCodigo("abcd efgh ijkl", RAPIDO);
+  assert.equal(a.idKey.equals(b.idKey), true);
+  assert.equal(a.idKey.equals(a.encKey), false);
+  assert.equal(a.syncId, b.syncId); // no cambia por derivar idKey
+  assert.equal(a.encKey.equals(b.encKey), true); // no cambia encKey
+});
+
+test("idCable: opaco, determinista y sin el id en claro", () => {
+  const { idKey } = derivarDeCodigo(CODIGO, RAPIDO);
+  const idLocal = "https://secreta.example/a?b=c";
+  const a = idCable(idKey, idLocal);
+  const b = idCable(idKey, idLocal);
+  assert.equal(a, b); // determinista
+  assert.match(a, /^v2_[A-Za-z0-9_-]+$/); // base64url sin padding
+  assert.equal(a.includes(idLocal), false);
+  assert.ok(a.length <= 160); // límite del servidor
+  assert.notEqual(idCable(idKey, "https://secreta.example/otro"), a);
 });
 
 test("derivarDeCodigo: código corto → error", () => {
