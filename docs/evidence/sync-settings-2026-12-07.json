@@ -1,0 +1,9 @@
+{
+  "shell": true,
+  "errores": [],
+  "modalAbierto": true,
+  "tieneInput": true,
+  "tieneEstado": true,
+  "titulo": 1,
+  "estadoCorto": "El código debe tener al menos 8 caracteres."
+}

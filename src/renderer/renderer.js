@@ -2435,9 +2435,77 @@ function pintarSettings(data) {
   version.textContent = "Juxy by JUXA · navegador de trabajo · JX Labs.";
   acerca.appendChild(version);
 
+  // Sincronizar entre dispositivos (E2E: el servidor nunca ve los favoritos).
+  const syncCard = tarjetaSettings("Sincronizar entre dispositivos");
+  const notaSync = document.createElement("p");
+  notaSync.className = "barry-setting-hint";
+  notaSync.textContent =
+    "Cifrado extremo-a-extremo: el servidor nunca ve tus favoritos. Usa el mismo código en tus equipos.";
+  const filaSync = document.createElement("div");
+  filaSync.className = "barry-account-row";
+  const inputSync = document.createElement("input");
+  inputSync.type = "text";
+  inputSync.className = "barry-setting-select";
+  inputSync.id = "settings-sync-codigo";
+  inputSync.placeholder = "Código de emparejamiento (ej. ABCD-EFGH)";
+  inputSync.setAttribute("aria-label", "Código de emparejamiento");
+  const btnEmparejar = document.createElement("button");
+  btnEmparejar.type = "button";
+  btnEmparejar.className = "barry-primary";
+  btnEmparejar.textContent = "Emparejar";
+  const btnSyncAhora = document.createElement("button");
+  btnSyncAhora.type = "button";
+  btnSyncAhora.className = "barry-secondary";
+  btnSyncAhora.textContent = "Sincronizar ahora";
+  const btnDesemparejar = document.createElement("button");
+  btnDesemparejar.type = "button";
+  btnDesemparejar.className = "barry-secondary";
+  btnDesemparejar.textContent = "Desconectar";
+  const estadoSync = document.createElement("span");
+  estadoSync.className = "barry-setting-hint";
+  estadoSync.id = "settings-sync-estado";
+  filaSync.append(inputSync, btnEmparejar, btnSyncAhora, btnDesemparejar);
+  syncCard.append(notaSync, filaSync, estadoSync);
+
+  async function refrescarSync() {
+    try {
+      const e = await api.sync?.estado?.();
+      if (!e || e.error) {
+        estadoSync.textContent = "Sync no disponible en este equipo.";
+      } else if (e.emparejado) {
+        estadoSync.textContent = `Emparejado (${e.codigo}). Usa «Sincronizar ahora».`;
+      } else {
+        estadoSync.textContent = "Sin emparejar.";
+      }
+    } catch {
+      estadoSync.textContent = "Sync no disponible.";
+    }
+  }
+  btnEmparejar.addEventListener("click", async () => {
+    const r = await api.sync?.emparejar?.(inputSync.value);
+    if (!r || r.error) {
+      estadoSync.textContent =
+        r?.error === "codigo_corto" ? "El código debe tener al menos 8 caracteres." : `Error: ${r?.error || "no disponible"}`;
+      return;
+    }
+    inputSync.value = "";
+    await refrescarSync();
+  });
+  btnSyncAhora.addEventListener("click", async () => {
+    estadoSync.textContent = "Sincronizando…";
+    const r = await api.sync?.ahora?.();
+    estadoSync.textContent = r?.error ? `Error: ${r.error}` : `Sincronizado: ${r.total} ítems (${r.agregados} nuevos).`;
+  });
+  btnDesemparejar.addEventListener("click", async () => {
+    await api.sync?.desemparejar?.();
+    await refrescarSync();
+  });
+  void refrescarSync();
+
   body.append(
     cuenta,
     perfil,
+    syncCard,
     apariencia,
     busqueda,
     privacidad,

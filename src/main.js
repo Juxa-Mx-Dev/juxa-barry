@@ -211,6 +211,7 @@ const { UpdateManager, feedDesdeEnv } = require("./update-manager");
 const { LocalFilesStore } = require("./local-files");
 const { SchedulerStore } = require("./scheduler");
 const { DevicePairingStore } = require("./device-pairing");
+const { crearSyncManager } = require("./sync-manager");
 const { ExtensionStore } = require("./extensions/store");
 const { ExtensionInstaller, ExtensionError } = require("./extensions/installer");
 const { seleccionarParaUrl } = require("./extensions/runtime");
@@ -317,6 +318,7 @@ let localFilesStore = null;
 let schedulerStore = null;
 let schedulerTimer = null;
 let devicePairingStore = null;
+let syncManager = null;
 let extensionStore = null;
 let extensionInstaller = null;
 let extensionWorldSeq = 0;
@@ -4077,6 +4079,48 @@ ipcMain.handle("bookmarks:remove", (_e, url) => {
   const ok = bookmarksStore.remove(String(url || ""));
   enviarPanel();
   return ok;
+});
+// Sync E2E entre dispositivos (favoritos cifrados). El código se guarda en
+// settings (persistente por perfil); la clave AES nunca sale del equipo.
+function obtenerSyncManager() {
+  if (syncManager) return syncManager;
+  if (!bookmarksStore || !devicePairingStore) return null;
+  syncManager = crearSyncManager({
+    deviceId: devicePairingStore.id(),
+    bookmarks: bookmarksStore,
+    storage: {
+      get: () => (settingsStore ? settingsStore.get("syncCode", "") : "") || "",
+      set: (valor) => settingsStore?.set("syncCode", String(valor || "")),
+      clear: () => settingsStore?.set("syncCode", "")
+    }
+  });
+  return syncManager;
+}
+ipcMain.handle("sync:estado", () => {
+  const m = obtenerSyncManager();
+  return m ? m.estado() : { emparejado: false, codigo: "", error: "no_disponible" };
+});
+ipcMain.handle("sync:emparejar", (_e, codigo) => {
+  const m = obtenerSyncManager();
+  if (!m) return { error: "no_disponible" };
+  try {
+    return m.emparejar(String(codigo || ""));
+  } catch (error) {
+    return { error: String(error?.message || error) };
+  }
+});
+ipcMain.handle("sync:desemparejar", () => {
+  const m = obtenerSyncManager();
+  return m ? m.desemparejar() : { emparejado: false };
+});
+ipcMain.handle("sync:ahora", async () => {
+  const m = obtenerSyncManager();
+  if (!m) return { error: "no_disponible" };
+  try {
+    return await m.sincronizar();
+  } catch (error) {
+    return { error: String(error?.message || error) };
+  }
 });
 ipcMain.handle("history:search", (_e, query) =>
 historyStore ? historyStore.list({ query: String(query || ""), limit: 200 }) : []
