@@ -2471,8 +2471,19 @@ function pintarSettings(data) {
   btnCambiar.type = "button";
   btnCambiar.className = "barry-secondary";
   btnCambiar.textContent = "Cambiar código";
+  const chkHistorial = document.createElement("input");
+  chkHistorial.type = "checkbox";
+  chkHistorial.id = "settings-sync-history";
+  chkHistorial.addEventListener("change", async () => {
+    await api.settings?.setSyncHistory?.(chkHistorial.checked);
+  });
+  const filaHistorial = document.createElement("label");
+  filaHistorial.className = "barry-setting-hint";
+  filaHistorial.htmlFor = "settings-sync-history";
+  filaHistorial.append(chkHistorial, document.createTextNode(" Sincronizar también el historial (opt-in)"));
+  void api.settings?.get?.().then((s) => { chkHistorial.checked = s?.syncHistory === true; }).catch(() => {});
   filaSync.append(inputSync, btnEmparejar, btnSyncAhora, btnDesemparejar);
-  syncCard.append(notaSync, filaSync, estadoSync, btnCambiar, dispositivosSync);
+  syncCard.append(notaSync, filaSync, estadoSync, btnCambiar, dispositivosSync, filaHistorial);
 
   async function refrescarSync() {
     try {

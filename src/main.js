@@ -3614,6 +3614,7 @@ ipcMain.handle("settings:get", () => ({
   engines: Object.keys(SEARCH_ENGINES),
   custom: customSearch,
   startBackground: settingsStore?.get("startBackground", "default") || "default",
+  syncHistory: settingsStore?.get("syncHistory", false) === true,
 }));
 ipcMain.handle("settings:set-search", (_e, engine) => {
   if (!Object.prototype.hasOwnProperty.call(SEARCH_ENGINES, engine)) return false;
@@ -3635,6 +3636,10 @@ ipcMain.handle("settings:set-start-background", (evento, valor) => {
     }
   }
   return true;
+});
+ipcMain.handle("settings:set-sync-history", (_e, valor) => {
+  settingsStore?.set("syncHistory", valor === true);
+  return valor === true;
 });
 ipcMain.handle("settings:set-custom-search", (_e, payload) => {
   const motor = motorPersonalizadoValido(payload?.name, payload?.template);
@@ -4089,7 +4094,9 @@ function obtenerSyncManager() {
   syncManager = crearSyncManager({
     deviceId: devicePairingStore.id(),
     bookmarks: bookmarksStore,
+    history: historyStore,
     storage: {
+      isHistoryEnabled: () => (settingsStore ? settingsStore.get("syncHistory", false) === true : false),
       get: () => (settingsStore ? settingsStore.get("syncCode", "") : "") || "",
       set: (valor) => settingsStore?.set("syncCode", String(valor || "")),
       clear: () => settingsStore?.set("syncCode", ""),
