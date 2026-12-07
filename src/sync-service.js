@@ -39,9 +39,13 @@ function crearSyncService({ baseUrl, deviceId, fetchImpl = fetch, ahora = Date.n
     const ahoraMs = ahora();
     const sobres = (locales || [])
       .map((it) => {
-        if (!it || typeof it.id !== "string" || !it.datos) return null;
-        const sobre = cifrarItem(sesion.encKey, it.datos);
-        return empaquetarSync({ id: it.id, updatedAt: Number(it.updatedAt) || ahoraMs, tipo: it.tipo, deviceId, ...sobre });
+        if (!it || typeof it.id !== "string") return null;
+        const borrado = it.deleted === true;
+        const payload = borrado ? { deleted: true } : it.datos;
+        if (!payload) return null;
+        const sobre = cifrarItem(sesion.encKey, payload);
+        const env = empaquetarSync({ id: it.id, updatedAt: Number(it.updatedAt) || ahoraMs, tipo: it.tipo, deviceId, ...sobre });
+        return env ? { ...env, deleted: borrado } : null;
       })
       .filter(Boolean);
 
@@ -57,8 +61,12 @@ function crearSyncService({ baseUrl, deviceId, fetchImpl = fetch, ahora = Date.n
     const plan = planSync(sobres, remoto);
     const estado = [];
     for (const envoltura of plan) {
+      if (envoltura.deleted === true) {
+        estado.push({ id: envoltura.id, updatedAt: envoltura.updatedAt, deleted: true, datos: null });
+        continue;
+      }
       try {
-        estado.push({ id: envoltura.id, updatedAt: envoltura.updatedAt, datos: descifrarItem(sesion.encKey, envoltura) });
+        estado.push({ id: envoltura.id, updatedAt: envoltura.updatedAt, deleted: false, datos: descifrarItem(sesion.encKey, envoltura) });
       } catch {
         /* sobre de otra clave (no debería por el aislamiento): se ignora */
       }

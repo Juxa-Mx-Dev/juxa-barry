@@ -62,23 +62,53 @@ function crearSyncManager({ baseUrl = SYNC_URL_DEFECTO, deviceId, bookmarks, fet
   async function sincronizar() {
     if (!servicio) throw new Error("no_emparejado");
     const lista = bookmarks.list({ limit: 2000 }) || [];
+    const urlsActuales = new Set(lista.map((b) => b.url));
+    let previas = new Set();
+    try {
+      previas = new Set(JSON.parse(storage?.getSnapshot?.() || "[]"));
+    } catch {
+      previas = new Set();
+    }
+
     const locales = lista.map((b) => ({
       id: b.url,
       updatedAt: Date.parse(b.createdAt) || 0,
       tipo: "bookmarks",
       datos: { url: b.url, title: b.title, createdAt: b.createdAt },
     }));
+    // Tombstones: URLs que estaban en el último sync y ya no están localmente.
+    for (const u of previas) {
+      if (!urlsActuales.has(u)) locales.push({ id: u, updatedAt: ahora(), tipo: "bookmarks", deleted: true });
+    }
+
     const remotos = await servicio.sincronizar(locales);
     let agregados = 0;
+    let borrados = 0;
     for (const it of remotos) {
-      const d = it && it.datos;
+      if (it.deleted === true) {
+        if (bookmarks.has(it.id)) {
+          bookmarks.remove(it.id);
+          borrados += 1;
+        }
+        continue;
+      }
+      const d = it.datos;
       if (!d || typeof d.url !== "string") continue;
       if (!bookmarks.has(d.url)) {
         bookmarks.toggle({ url: d.url, title: d.title });
         agregados += 1;
       }
     }
-    return { total: remotos.length, agregados };
+
+    // Snapshot = URLs actuales tras aplicar remotos (base para detectar borrados).
+    const finales = (bookmarks.list({ limit: 2000 }) || []).map((b) => b.url);
+    try {
+      storage?.setSnapshot?.(JSON.stringify(finales));
+    } catch {
+      /* snapshot best-effort */
+    }
+
+    return { total: remotos.length, agregados, borrados };
   }
 
   async function dispositivos() {

@@ -4092,7 +4092,9 @@ function obtenerSyncManager() {
     storage: {
       get: () => (settingsStore ? settingsStore.get("syncCode", "") : "") || "",
       set: (valor) => settingsStore?.set("syncCode", String(valor || "")),
-      clear: () => settingsStore?.set("syncCode", "")
+      clear: () => settingsStore?.set("syncCode", ""),
+      getSnapshot: () => (settingsStore ? settingsStore.get("syncSnapshot", "[]") : "[]") || "[]",
+      setSnapshot: (valor) => settingsStore?.set("syncSnapshot", String(valor || "[]"))
     }
   });
   return syncManager;
@@ -4116,13 +4118,16 @@ ipcMain.handle("sync:emparejar", (_e, codigo) => {
   const m = obtenerSyncManager();
   if (!m) return { error: "no_disponible" };
   try {
-    return m.emparejar(String(codigo || ""));
+    const r = m.emparejar(String(codigo || ""));
+    settingsStore?.set("syncSnapshot", "[]"); // nuevo buzón: sin snapshot previo
+    return r;
   } catch (error) {
     return { error: String(error?.message || error) };
   }
 });
 ipcMain.handle("sync:desemparejar", () => {
   const m = obtenerSyncManager();
+  settingsStore?.set("syncSnapshot", "[]");
   return m ? m.desemparejar() : { emparejado: false };
 });
 ipcMain.handle("sync:ahora", async () => {
