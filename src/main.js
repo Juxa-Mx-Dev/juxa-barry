@@ -4155,6 +4155,35 @@ ipcMain.handle("sync:dispositivos", async () => {
     return [];
   }
 });
+async function qrDeCodigo(codigo) {
+  try {
+    return await QRCode.toDataURL(codigo, { margin: 1, width: 240, errorCorrectionLevel: "M" });
+  } catch {
+    return null;
+  }
+}
+ipcMain.handle("sync:qr", async () => {
+  const m = obtenerSyncManager();
+  const codigo = m?.codigoActual?.();
+  if (!codigo) return { error: "no_emparejado" };
+  return { codigo, qr: await qrDeCodigo(codigo) };
+});
+ipcMain.handle("sync:generar", async () => {
+  const m = obtenerSyncManager();
+  if (!m) return { error: "no_disponible" };
+  const ALFABETO = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // sin 0/1/I/O
+  const bytes = require("node:crypto").randomBytes(12);
+  let crudo = "";
+  for (let i = 0; i < 12; i += 1) crudo += ALFABETO[bytes[i] % ALFABETO.length];
+  const codigo = `${crudo.slice(0, 4)}-${crudo.slice(4, 8)}-${crudo.slice(8, 12)}`;
+  try {
+    m.emparejar(codigo);
+    settingsStore?.set("syncSnapshot", "[]");
+    return { codigo, qr: await qrDeCodigo(codigo) };
+  } catch (error) {
+    return { error: String(error?.message || error) };
+  }
+});
 ipcMain.handle("history:search", (_e, query) =>
 historyStore ? historyStore.list({ query: String(query || ""), limit: 200 }) : []
 );
