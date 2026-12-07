@@ -2081,9 +2081,15 @@ function pintarSettings(data) {
   abrirCarpetaExtensiones.type = "button";
   abrirCarpetaExtensiones.className = "barry-secondary";
   abrirCarpetaExtensiones.textContent = "Abrir carpeta";
+  const abrirMarketplace = document.createElement("button");
+  abrirMarketplace.type = "button";
+  abrirMarketplace.className = "barry-secondary";
+  abrirMarketplace.textContent = "Marketplace…";
+  abrirMarketplace.addEventListener("click", () => void api.extensions?.openMarketplace?.());
   const estadoExtensiones = document.createElement("span");
   estadoExtensiones.className = "barry-setting-status";
   filaExtensiones.append(
+    abrirMarketplace,
     instalarCarpeta,
     instalarZip,
     abrirCarpetaExtensiones,

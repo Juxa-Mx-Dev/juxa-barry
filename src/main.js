@@ -11,6 +11,7 @@
 const {
   app,
   BaseWindow,
+  BrowserWindow,
   WebContentsView,
   ipcMain,
   session,
@@ -215,6 +216,8 @@ function motorPersonalizadoValido(nombre, plantilla) {
 
 /** @type {BaseWindow | null} */
 let win = null;
+let marketplaceWin = null;
+const ventanasAuxiliares = new Set();
 const vistasPrivadas = new Set();
 /** @type {WebContentsView | null} */
 let shellView = null;
@@ -1742,7 +1745,66 @@ function resultadoInstalacion(registro) {
   return { ok: true, extension: extensionPublica(registro), warnings: [] };
 }
 
-async function instalarExtension(tipo) {
+async function catalogoExtensiones() {
+  try {
+    const r = await fetch(`${EXTENSIONS_URL}/extensions`, { signal: AbortSignal.timeout(5000) });
+    const j = await r.json();
+    return {
+      ok: true,
+      extensions: (Array.isArray(j.extensions) ? j.extensions : []).map((e) => ({
+        id: String(e.id || ""),
+        nombre: String(e.nombre || e.name || "").slice(0, 80),
+        descripcion: String(e.descripcion || e.description || "").slice(0, 240),
+        version: String(e.version || "").slice(0, 20),
+        autor: String(e.autor || e.author || "").slice(0, 60),
+        url: /^https?:\/\//i.test(e.url || "") ? e.url : null,
+      })).filter((e) => e.id),
+    };
+  } catch (error) {
+    return { ok: false, error: String(error?.message || "catalogo_no_disponible") };
+  }
+}
+
+function esContextoMarketplace(evento) {
+  return Boolean(
+    marketplaceWin &&
+      !marketplaceWin.isDestroyed() &&
+      evento?.sender?.id === marketplaceWin.webContents.id,
+  );
+}
+
+function abrirMarketplace() {
+  if (marketplaceWin && !marketplaceWin.isDestroyed()) {
+    marketplaceWin.show();
+    marketplaceWin.focus();
+    return true;
+  }
+  const bounds = boundsAuxiliares(0.78);
+  marketplaceWin = new BrowserWindow({
+    ...bounds,
+    minWidth: 900,
+    minHeight: 620,
+    title: "Marketplace de extensiones — Juxy by JUXA",
+    icon: iconoJuxy(512),
+    backgroundColor: colorFondoApp(),
+    autoHideMenuBar: false,
+    webPreferences: {
+      preload: path.join(__dirname, "renderer", "marketplace-preload.js"),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+    },
+  });
+  ventanasAuxiliares.add(marketplaceWin);
+  marketplaceWin.on("closed", () => {
+    ventanasAuxiliares.delete(marketplaceWin);
+    marketplaceWin = null;
+  });
+  marketplaceWin.loadFile(path.join(__dirname, "renderer", "marketplace.html"));
+  return true;
+}
+
+async function instalarExtension(tipo, parent = win) {
   if (!extensionStore || !extensionInstaller) return { ok: false, error: "extension_manager_no_disponible" };
   if (tipo === "folder" && !extensionStore.developerMode()) {
     return {
@@ -1754,7 +1816,7 @@ async function instalarExtension(tipo) {
   const opciones = tipo === "folder"
     ? { properties: ["openDirectory"], title: "Instalar extensión desde carpeta" }
     : { properties: ["openFile"], filters: [{ name: "Extensión ZIP", extensions: ["zip"] }], title: "Instalar extensión desde ZIP" };
-  const seleccion = await dialog.showOpenDialog(win, opciones);
+  const seleccion = await dialog.showOpenDialog(parent || win, opciones);
   if (seleccion.canceled || !seleccion.filePaths[0]) return { ok: false, error: "cancelado" };
   try {
     let registro;
@@ -2132,9 +2194,11 @@ function abrirMenuJuxy() {
     {
       label: "Extensiones",
       submenu: [
+        { label: "Marketplace de extensiones…", click: abrirMarketplace },
+        { label: "Gestionar extensiones…", click: abrirAjustes },
+        { type: "separator" },
         { label: "Instalar desde carpeta…", click: () => void instalarExtensionDesdeCarpeta() },
         { label: "Instalar desde ZIP…", click: () => void instalarExtensionDesdeZip() },
-        { label: "Gestionar extensiones…", click: abrirAjustes },
       ],
     },
     { type: "separator" },
@@ -2196,6 +2260,11 @@ function construirMenu() {
           },
         },
         {
+          label: "Nueva ventana de incógnito",
+          accelerator: "CmdOrCtrl+Shift+N",
+          click: () => { crearVentanaPrivada(); },
+        },
+        {
           label: "Reabrir pestaña cerrada",
           accelerator: "CmdOrCtrl+Shift+T",
           click: reabrirTabCerrada,
@@ -2212,6 +2281,7 @@ function construirMenu() {
         { label: "Ajustes…", accelerator: "CmdOrCtrl+,", click: abrirAjustes },
         { type: "separator" },
         { role: "close" },
+        ...(!esMac ? [{ type: "separator" }, { role: "quit", label: "Salir" }] : []),
       ],
     },
     {
@@ -2277,8 +2347,24 @@ function construirMenu() {
       ],
     },
     {
+      label: "Extensiones",
+      submenu: [
+        { label: "Marketplace de extensiones…", click: abrirMarketplace },
+        { label: "Gestionar extensiones…", click: abrirAjustes },
+        { type: "separator" },
+        { label: "Instalar desde carpeta…", click: () => void instalarExtensionDesdeCarpeta() },
+        { label: "Instalar desde ZIP…", click: () => void instalarExtensionDesdeZip() },
+      ],
+    },
+    {
       label: "Ventana",
-      submenu: [{ role: "minimize" }, { role: "zoom" }, { type: "separator" }, { role: "close" }],
+      submenu: [
+        { role: "minimize" },
+        { role: "zoom" },
+        ...(esMac ? [{ role: "front" }] : []),
+        { type: "separator" },
+        { role: "close" },
+      ],
     },
     {
       label: "Ayuda",
@@ -2328,16 +2414,68 @@ function registrarAntiFingerprint() {
   }
 }
 
+function boundsValidos(bounds) {
+  if (!bounds || typeof bounds !== "object") return false;
+  const { x, y, width, height } = bounds;
+  if (![x, y, width, height].every((n) => Number.isFinite(n))) return false;
+  if (width < 900 || height < 600) return false;
+  return screen.getAllDisplays().some((display) => {
+    const a = display.workArea;
+    const ix = Math.max(0, Math.min(x + width, a.x + a.width) - Math.max(x, a.x));
+    const iy = Math.max(0, Math.min(y + height, a.y + a.height) - Math.max(y, a.y));
+    return ix * iy > width * height * 0.25;
+  });
+}
+
+function boundsGuardados() {
+  try {
+    const archivo = path.join(app.getPath("userData"), "window-bounds.json");
+    const data = JSON.parse(fs.readFileSync(archivo, "utf8"));
+    return boundsValidos(data?.main) ? data.main : null;
+  } catch {
+    return null;
+  }
+}
+
+function guardarBoundsVentana() {
+  if (!win) return;
+  try {
+    const archivo = path.join(app.getPath("userData"), "window-bounds.json");
+    const temporal = `${archivo}.tmp`;
+    fs.mkdirSync(path.dirname(archivo), { recursive: true });
+    fs.writeFileSync(temporal, JSON.stringify({ main: win.getBounds() }, null, 2), "utf8");
+    fs.renameSync(temporal, archivo);
+  } catch { /* bounds best-effort */ }
+}
+
+// Ventanas auxiliares (incógnito/marketplace): la primera ocupa 78% del área
+// útil y las siguientes se reducen y escalonan, como ventanas secundarias.
+function boundsAuxiliares(ratioBase = 0.78) {
+  const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+  const area = display.workArea;
+  const indice = ventanasAuxiliares.size;
+  const ratios = [0.78, 0.72, 0.66];
+  const ratio = ratios[Math.min(indice, ratios.length - 1)] || ratioBase;
+  const width = Math.max(900, Math.round(area.width * ratio));
+  const height = Math.max(620, Math.round(area.height * ratio));
+  const offset = 28 * indice;
+  const x = Math.min(area.x + area.width - width, area.x + Math.round((area.width - width) / 2) + offset);
+  const y = Math.min(area.y + area.height - height, area.y + Math.round((area.height - height) / 2) + offset);
+  return { x, y, width, height };
+}
+
 function crearVentanaPrivada() {
   if (!app.isReady()) return null;
+  const bounds = boundsAuxiliares();
   const privada = new BaseWindow({
-    width: 1100,
-    height: 760,
+    ...bounds,
     minWidth: 900,
     minHeight: 600,
     title: "Juxy · Incógnito",
     icon: iconoJuxy(512),
   });
+  ventanasAuxiliares.add(privada);
+  privada.on("closed", () => ventanasAuxiliares.delete(privada));
   const view = new WebContentsView({
     webPreferences: {
       partition: "incognito",
@@ -2365,11 +2503,15 @@ function crearVentana() {
   const workArea = screen.getPrimaryDisplay().workArea;
   const anchoInicial = Math.max(1024, Math.round(workArea.width * 0.92));
   const altoInicial = Math.max(680, Math.round(workArea.height * 0.92));
-  win = new BaseWindow({
+  const guardado = boundsGuardados();
+  const bounds = guardado || {
     width: anchoInicial,
     height: altoInicial,
     x: Math.round(workArea.x + (workArea.width - anchoInicial) / 2),
     y: Math.round(workArea.y + (workArea.height - altoInicial) / 2),
+  };
+  win = new BaseWindow({
+    ...bounds,
     minWidth: 900,
     minHeight: 600,
     title: "Juxy by JUXA",
@@ -2424,7 +2566,15 @@ function crearVentana() {
     actualizarBounds();
   });
 
+  let timerBounds = null;
+  const programarGuardarBounds = () => {
+    if (timerBounds) clearTimeout(timerBounds);
+    timerBounds = setTimeout(guardarBoundsVentana, 250);
+  };
   win.on("resize", actualizarBounds);
+  win.on("resize", programarGuardarBounds);
+  win.on("move", programarGuardarBounds);
+  win.on("hide", guardarBoundsVentana);
   win.on("close", (evento) => {
     // Mac/Windows: cerrar oculta a bandeja. "Salir" (bandeja o Cmd+Q) sí cierra.
     if (saliendo || !tray) return;
@@ -2469,8 +2619,8 @@ function crearVentana() {
   }
   activarTab(inicial.id);
   actualizarBounds();
-  // Ventana adaptativa (Chrome-like): abre maximizada al área útil; el usuario puede restaurar.
-  try { win.maximize(); } catch { /* sin maximize */ }
+  // Ventana adaptativa: 92% del área útil o los bounds restaurados. Las
+  // ventanas auxiliares (incógnito/marketplace) abren más pequeñas y en cascada.
 }
 
 ipcMain.handle("tabs:list", () => ({
@@ -3177,6 +3327,86 @@ ipcMain.handle("cwv:clear", () => {
 ipcMain.handle("extensions:list", (evento) => {
   if (!esContextoShell(evento)) return { ok: false, error: "origen_no_autorizado" };
   return estadoExtensiones();
+});
+ipcMain.handle("extensions:open-marketplace", (evento) => {
+  if (!esContextoShell(evento)) return false;
+  return abrirMarketplace();
+});
+ipcMain.handle("marketplace:data", async (evento) => {
+  if (!esContextoMarketplace(evento)) return { ok: false, error: "origen_no_autorizado" };
+  const catalogo = await catalogoExtensiones();
+  return { ...estadoExtensiones(), remote: catalogo.extensions || [], remoteOk: catalogo.ok, remoteError: catalogo.error || null };
+});
+ipcMain.handle("marketplace:install-folder", async (evento) => {
+  if (!esContextoMarketplace(evento)) return { ok: false, error: "origen_no_autorizado" };
+  return instalarExtension("folder", marketplaceWin);
+});
+ipcMain.handle("marketplace:install-zip", async (evento) => {
+  if (!esContextoMarketplace(evento)) return { ok: false, error: "origen_no_autorizado" };
+  return instalarExtension("zip", marketplaceWin);
+});
+ipcMain.handle("marketplace:set-enabled", async (evento, key, enabled) => {
+  if (!esContextoMarketplace(evento)) return { ok: false, error: "origen_no_autorizado" };
+  if (!extensionStore || !extensionInstaller) return { ok: false, error: "extension_manager_no_disponible" };
+  const id = String(key || "");
+  const registro = extensionStore.get(id);
+  if (!registro) return { ok: false, error: "extension_no_encontrada" };
+  extensionStore.setEnabled(id, enabled === true);
+  const actualizado = extensionStore.get(id);
+  if (actualizado.enabled) {
+    limpiarErrorExtension(id);
+    await aplicarExtensionEnTabs(actualizado);
+  } else {
+    await retirarCssExtension(id);
+  }
+  return { ok: true, extension: extensionPublica(actualizado) };
+});
+ipcMain.handle("marketplace:remove", async (evento, key) => {
+  if (!esContextoMarketplace(evento)) return { ok: false, error: "origen_no_autorizado" };
+  if (!extensionStore || !extensionInstaller) return { ok: false, error: "extension_manager_no_disponible" };
+  const id = String(key || "");
+  const registro = extensionStore.get(id);
+  if (!registro) return { ok: false, error: "extension_no_encontrada" };
+  const confirmacion = await dialog.showMessageBox(marketplaceWin, {
+    type: "warning",
+    title: "Eliminar extensión",
+    message: `¿Eliminar ${registro.name}?`,
+    detail: "Se borra su carpeta local y sus scripts dejan de inyectarse.",
+    buttons: ["Eliminar", "Cancelar"],
+    defaultId: 1,
+    cancelId: 1,
+  });
+  if (confirmacion.response !== 0) return { ok: false, error: "cancelado" };
+  try {
+    await retirarCssExtension(id);
+    const resultado = extensionInstaller.desinstalar(id);
+    limpiarErrorExtension(id);
+    return { ok: true, warning: resultado.warning || null };
+  } catch (error) {
+    return detalleErrorExtension(error);
+  }
+});
+ipcMain.handle("marketplace:open-folder", async (evento) => {
+  if (!esContextoMarketplace(evento)) return { ok: false, error: "origen_no_autorizado" };
+  if (!extensionInstaller) return { ok: false, error: "extension_manager_no_disponible" };
+  try {
+    fs.mkdirSync(extensionInstaller.filesRoot, { recursive: true });
+    const error = await shell.openPath(extensionInstaller.filesRoot);
+    return { ok: !error, detail: error || null };
+  } catch (error) {
+    return { ok: false, detail: String(error?.message || error) };
+  }
+});
+ipcMain.handle("marketplace:open-settings", (evento) => {
+  if (!esContextoMarketplace(evento)) return false;
+  if (win) { win.show(); win.focus(); }
+  abrirAjustes();
+  return true;
+});
+ipcMain.handle("marketplace:close", (evento) => {
+  if (!esContextoMarketplace(evento)) return false;
+  marketplaceWin?.close();
+  return true;
 });
 ipcMain.handle("extensions:install-folder", async (evento) => {
   if (!esContextoShell(evento)) return { ok: false, error: "origen_no_autorizado" };

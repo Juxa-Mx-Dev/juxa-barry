@@ -1,0 +1,57 @@
+{
+  "date": "2026-12-07",
+  "platform": "darwin",
+  "menuLabels": [
+    "Juxy by JUXA",
+    "Archivo",
+    "Editar",
+    "Ver",
+    "Historial",
+    "Herramientas",
+    "Extensiones",
+    "Ventana",
+    "Ayuda"
+  ],
+  "hasMarketplace": true,
+  "hasNewIncognito": true,
+  "bounds": {
+    "workArea": {
+      "x": 0,
+      "y": 33,
+      "width": 1512,
+      "height": 847
+    },
+    "main": {
+      "x": 61,
+      "y": 67,
+      "width": 1391,
+      "height": 779,
+      "ratio": 0.92
+    },
+    "marketplace": {
+      "x": 167,
+      "y": 126,
+      "width": 1179,
+      "height": 661,
+      "ratio": 0.78
+    },
+    "incognito": {
+      "x": 240,
+      "y": 175,
+      "width": 1089,
+      "height": 620,
+      "ratio": 0.72
+    }
+  },
+  "marketplace": {
+    "url": "file:///.../marketplace.html",
+    "title": "Marketplace de extensiones — Juxy by JUXA",
+    "installed": 0,
+    "remote": 0,
+    "remoteOk": true,
+    "axe": []
+  },
+  "noProduction": true,
+  "applicationsUntouched": true,
+  "pr": 9
+}

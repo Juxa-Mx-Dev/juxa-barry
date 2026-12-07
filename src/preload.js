@@ -148,6 +148,7 @@ contextBridge.exposeInMainWorld("barry", {
       ipcRenderer.invoke("extensions:set-developer-mode", enabled === true),
     remove: (key) => ipcRenderer.invoke("extensions:remove", String(key || "")),
     openFolder: () => ipcRenderer.invoke("extensions:open-folder"),
+    openMarketplace: () => ipcRenderer.invoke("extensions:open-marketplace"),
   },
   policy: {
     get: () => ipcRenderer.invoke("policy:get"),
