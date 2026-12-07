@@ -1,0 +1,72 @@
+"use strict";
+
+/**
+ * Orquestador de sincronización cifrada (cliente). Reutiliza:
+ *   - `sync-e2e`  → derivar clave del código de emparejamiento + cifrar/descifrar.
+ *   - `sync-core` → empaquetar (zero-knowledge) + resolver LWW entre dispositivos.
+ *
+ * Flujo: emparejar con código → cifrar locales → POST /sync → GET /sync →
+ * planSync (LWW) → descifrar estado final. Nunca envía claro ni la clave.
+ * `fetchImpl`, `deviceId` y `ahora` son inyectables para probar sin red.
+ */
+const { derivarDeCodigo, cifrarItem, descifrarItem } = require("./sync-e2e");
+const { planSync, empaquetarSync } = require("./sync-core");
+
+function crearSyncService({ baseUrl, deviceId, fetchImpl = fetch, ahora = Date.now } = {}) {
+  let sesion = null;
+
+  function emparejar(codigo, opts) {
+    const par = derivarDeCodigo(codigo, opts);
+    sesion = { syncId: par.syncId, encKey: par.encKey };
+    return { syncId: sesion.syncId };
+  }
+  function desemparejar() {
+    sesion = null;
+  }
+  function estaEmparejado() {
+    return sesion != null;
+  }
+  function cabeceras() {
+    return { "content-type": "application/json", "x-sync-owner": sesion.syncId };
+  }
+
+  /**
+   * Empuja los ítems locales y devuelve el estado fusionado descifrado.
+   * @param {Array<{id:string, updatedAt:number, tipo?:string, datos:object}>} locales
+   */
+  async function sincronizar(locales) {
+    if (!sesion) throw new Error("no_emparejado");
+    const ahoraMs = ahora();
+    const sobres = (locales || [])
+      .map((it) => {
+        if (!it || typeof it.id !== "string" || !it.datos) return null;
+        const sobre = cifrarItem(sesion.encKey, it.datos);
+        return empaquetarSync({ id: it.id, updatedAt: Number(it.updatedAt) || ahoraMs, tipo: it.tipo, deviceId, ...sobre });
+      })
+      .filter(Boolean);
+
+    await fetchImpl(`${baseUrl}/sync`, {
+      method: "POST",
+      headers: cabeceras(),
+      body: JSON.stringify({ deviceId, items: sobres }),
+    });
+
+    const res = await fetchImpl(`${baseUrl}/sync`, { headers: cabeceras() });
+    const remoto = res && res.ok ? (await res.json()).items || [] : [];
+
+    const plan = planSync(sobres, remoto);
+    const estado = [];
+    for (const envoltura of plan) {
+      try {
+        estado.push({ id: envoltura.id, updatedAt: envoltura.updatedAt, datos: descifrarItem(sesion.encKey, envoltura) });
+      } catch {
+        /* sobre de otra clave (no debería por el aislamiento): se ignora */
+      }
+    }
+    return estado;
+  }
+
+  return { emparejar, desemparejar, estaEmparejado, sincronizar };
+}
+
+module.exports = { crearSyncService };
