@@ -730,6 +730,7 @@ function pintarDrawer(kind, data) {
     const selectPerfil = document.createElement("select");
     selectPerfil.className = "barry-setting-select";
     selectPerfil.id = "settings-perfil";
+  selectPerfil.setAttribute("aria-label", "Perfil");
     const estadoPerfil = document.createElement("span");
     estadoPerfil.className = "barry-setting-status";
     const crearPerfil = document.createElement("button");
@@ -1088,6 +1089,7 @@ function pintarSettings(data) {
   const selectPerfil = document.createElement("select");
   selectPerfil.className = "barry-setting-select";
   selectPerfil.id = "settings-perfil";
+  selectPerfil.setAttribute("aria-label", "Perfil");
   const crearPerfil = document.createElement("button");
   crearPerfil.type = "button";
   crearPerfil.className = "barry-secondary";
@@ -1712,6 +1714,7 @@ function pintarSettings(data) {
   const idioma = tarjetaSettings("Idioma");
   const selectIdioma = document.createElement("select");
   selectIdioma.className = "barry-setting-select";
+  selectIdioma.setAttribute("aria-label", "Idioma");
   for (const [id, nombre] of [["es", "Español"], ["en", "English"]]) {
     const opcion = document.createElement("option");
     opcion.value = id;
@@ -1918,6 +1921,7 @@ function pintarSettings(data) {
   notaTareas.textContent = "Abrir una URL, buscar o mostrar un recordatorio. La cola vive en este equipo.";
   const tipoTarea = document.createElement("select");
   tipoTarea.className = "barry-setting-select";
+  tipoTarea.setAttribute("aria-label", "Tipo de tarea");
   for (const [valor, etiqueta] of [
     ["open_url", "Abrir URL"],
     ["search", "Buscar en Juxy"],
