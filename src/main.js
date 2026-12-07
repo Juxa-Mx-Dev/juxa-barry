@@ -212,6 +212,7 @@ const { LocalFilesStore } = require("./local-files");
 const { SchedulerStore } = require("./scheduler");
 const { DevicePairingStore } = require("./device-pairing");
 const { crearSyncManager } = require("./sync-manager");
+const { debeMostrarPatrocinado } = require("./sponsored-start");
 const { ExtensionStore } = require("./extensions/store");
 const { ExtensionInstaller, ExtensionError } = require("./extensions/installer");
 const { seleccionarParaUrl } = require("./extensions/runtime");
@@ -3577,6 +3578,12 @@ ipcMain.handle("start:cuenta", async (evento) => {
   if (cuentaJxmail === null) await actualizarCuentaJxmail();
   return cuentaJxmail;
 });
+ipcMain.handle("start:publicidad", async (evento) => {
+  if (evento?.sender && vistasPrivadas.has(evento.sender.id)) return { mostrar: false };
+  const enabled = settingsStore ? settingsStore.get("sponsoredNewTab", false) === true : false;
+  const plan = cuentaJxmail?.plan || "free";
+  return { enabled, plan, mostrar: debeMostrarPatrocinado({ enabled, plan }) };
+});
 
 ipcMain.handle("start:login", () => {
   abrirEnTab(JXMAIL_URL);
@@ -3615,6 +3622,7 @@ ipcMain.handle("settings:get", () => ({
   custom: customSearch,
   startBackground: settingsStore?.get("startBackground", "default") || "default",
   syncHistory: settingsStore?.get("syncHistory", false) === true,
+  sponsoredNewTab: settingsStore?.get("sponsoredNewTab", false) === true,
 }));
 ipcMain.handle("settings:set-search", (_e, engine) => {
   if (!Object.prototype.hasOwnProperty.call(SEARCH_ENGINES, engine)) return false;
@@ -3639,6 +3647,10 @@ ipcMain.handle("settings:set-start-background", (evento, valor) => {
 });
 ipcMain.handle("settings:set-sync-history", (_e, valor) => {
   settingsStore?.set("syncHistory", valor === true);
+  return valor === true;
+});
+ipcMain.handle("settings:set-sponsored-newtab", (_e, valor) => {
+  settingsStore?.set("sponsoredNewTab", valor === true);
   return valor === true;
 });
 ipcMain.handle("settings:set-custom-search", (_e, payload) => {

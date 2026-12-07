@@ -1,0 +1,13 @@
+{
+  "antes": {
+    "enabled": false,
+    "plan": "free",
+    "mostrar": false
+  },
+  "tieneToggle": true,
+  "despues": {
+    "enabled": true,
+    "plan": "free",
+    "mostrar": true
+  }
+}
