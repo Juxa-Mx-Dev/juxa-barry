@@ -170,7 +170,23 @@ const ICONOS_SUGERENCIA = {
     '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9Z"/></svg>',
   historial:
     '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>',
+  accion:
+    '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+  ajustes:
+    '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>',
+  estrella:
+    '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9Z"/></svg>',
+  descargas:
+    '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7 11 5 5 5-5"/><path d="M5 20h14"/></svg>',
 };
+
+const ACCIONES_OMNIBOX = [
+  { tipo: "accion", accion: "nueva-pestana", title: "Nueva pestaña", detalle: "Cmd/Ctrl + T" },
+  { tipo: "accion", accion: "ajustes", title: "Abrir ajustes", detalle: "Cmd/Ctrl + ," },
+  { tipo: "accion", accion: "historial", title: "Ver historial", detalle: "Panel lateral" },
+  { tipo: "accion", accion: "favoritos", title: "Ver favoritos", detalle: "Panel lateral" },
+  { tipo: "accion", accion: "descargas", title: "Ver descargas", detalle: "Panel lateral" },
+];
 let sugerenciasAbiertas = false;
 let sugerenciasShellAbiertas = false;
 let sugerenciaActiva = -1;
@@ -180,6 +196,7 @@ let sugerenciasActuales = { search: null, items: [] };
 
 function opcionesSugeridas() {
   return [
+    ...(sugerenciasActuales.acciones || []),
     ...(sugerenciasActuales.search ? [sugerenciasActuales.search] : []),
     ...sugerenciasActuales.items,
   ];
@@ -198,7 +215,7 @@ function cerrarSugerencias() {
   }
   sugerenciasToken += 1;
   sugerenciasAbiertas = false;
-  sugerenciasActuales = { search: null, items: [] };
+  sugerenciasActuales = { search: null, items: [], acciones: [] };
   sugerenciaActiva = -1;
   const contenedor = $("omnibox-suggest");
   if (contenedor) contenedor.hidden = true;
@@ -237,7 +254,9 @@ function crearOpcionSugerencia(opcion, indice) {
 
   const icono = document.createElement("span");
   icono.className = "barry-suggest-icon";
-  icono.innerHTML = ICONOS_SUGERENCIA[opcion.tipo] || ICONOS_SUGERENCIA.historial;
+  icono.innerHTML = opcion.tipo === "accion"
+    ? (ICONOS_SUGERENCIA[opcion.accion] || ICONOS_SUGERENCIA.accion)
+    : (ICONOS_SUGERENCIA[opcion.tipo] || ICONOS_SUGERENCIA.historial);
 
   const texto = document.createElement("span");
   texto.className = "barry-suggest-text";
@@ -249,15 +268,15 @@ function crearOpcionSugerencia(opcion, indice) {
   }
   const detalle = document.createElement("span");
   detalle.className = "barry-suggest-detail";
-  detalle.textContent = opcion.tipo === "buscar" ? "JUXA Search" : opcion.host || opcion.url;
+  detalle.textContent = opcion.tipo === "buscar" ? "JUXA Search" : (opcion.detalle || opcion.host || opcion.url);
   texto.append(titulo, detalle);
 
   const tipo = document.createElement("span");
   tipo.className = "barry-suggest-kind";
   tipo.textContent =
-    opcion.tipo === "buscar" ? "Intro" : opcion.tipo === "favorito" ? "Favorito" : "Historial";
+    opcion.tipo === "accion" ? "Acción" : opcion.tipo === "buscar" ? "Intro" : opcion.tipo === "favorito" ? "Favorito" : "Historial";
 
-  item.title = opcion.tipo === "buscar" ? opcion.consulta : opcion.url;
+  item.title = opcion.tipo === "buscar" ? opcion.consulta : opcion.tipo === "accion" ? opcion.title : opcion.url;
   item.append(icono, texto, tipo);
   item.addEventListener("pointerenter", () => marcarSugerenciaActiva(indice));
   item.addEventListener("pointerdown", (event) => event.preventDefault());
@@ -286,6 +305,16 @@ function pintarSugerencias() {
 
 async function activarSugerencia(opcion) {
   if (!opcion) return;
+  if (opcion.tipo === "accion") {
+    cerrarSugerencias();
+    $("url")?.blur();
+    if (opcion.accion === "nueva-pestana") void api.tabs.new();
+    else if (opcion.accion === "ajustes") void abrirAjustesModal();
+    else if (opcion.accion === "historial") $("history")?.click();
+    else if (opcion.accion === "favoritos") $("favorites")?.click();
+    else if (opcion.accion === "descargas") $("downloads")?.click();
+    return;
+  }
   const destino = opcion.tipo === "buscar" ? opcion.consulta : opcion.url;
   cerrarSugerencias();
   $("url")?.blur();
@@ -298,6 +327,11 @@ async function actualizarSugerencias() {
   if (!$("settings-modal").hidden) return;
   if (!$("drawer").hidden) await cerrarDrawer();
   const consulta = input.value.trim();
+  if (!consulta) {
+    sugerenciasActuales = { search: null, items: [], acciones: ACCIONES_OMNIBOX };
+    pintarSugerencias();
+    return;
+  }
   const token = ++sugerenciasToken;
   const [favoritos, historial] = await Promise.all([
     api.bookmarks?.list ? api.bookmarks.list() : [],
