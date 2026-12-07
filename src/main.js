@@ -319,6 +319,7 @@ let schedulerStore = null;
 let schedulerTimer = null;
 let devicePairingStore = null;
 let syncManager = null;
+let syncTimer = null;
 let extensionStore = null;
 let extensionInstaller = null;
 let extensionWorldSeq = 0;
@@ -4096,6 +4097,17 @@ function obtenerSyncManager() {
   });
   return syncManager;
 }
+// Sync automático en segundo plano cuando está emparejado (como un navegador):
+// primer intento diferido + cada 10 min. Merge LWW (nunca borra).
+function iniciarAutoSync() {
+  if (syncTimer) return;
+  const intentar = () => {
+    const m = obtenerSyncManager();
+    if (m && m.estado().emparejado) m.sincronizar().catch(() => {});
+  };
+  syncTimer = setInterval(intentar, 10 * 60 * 1000);
+  setTimeout(intentar, 8000);
+}
 ipcMain.handle("sync:estado", () => {
   const m = obtenerSyncManager();
   return m ? m.estado() : { emparejado: false, codigo: "", error: "no_disponible" };
@@ -4246,6 +4258,7 @@ app.whenReady().then(async () => {
     permissionsStore = null;
   }
   restaurarVentanas();
+  iniciarAutoSync();
   if (!settingsStore?.get("onboardingDone", false)) abrirOnboarding();
   crearTray();
   registrarAtajoGlobal();
@@ -4293,6 +4306,8 @@ app.on("will-quit", () => {
     /* atajo best-effort */}
   if (schedulerTimer) clearInterval(schedulerTimer);
   schedulerTimer = null;
+  if (syncTimer) clearInterval(syncTimer);
+  syncTimer = null;
   updateManager?.stop();
   if (tray) {
     try {
