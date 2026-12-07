@@ -30,6 +30,13 @@ const {
 // Nombre de producto antes de menús/ventanas: nunca "Electron".
 app.setName("Juxy by JUXA");
 
+// Directorio de datos aislado (E2E/portable/Windows-Linux): si se define
+// BARRY_USER_DATA_DIR, la sesión, bounds, historial y stores viven ahí en vez
+// del perfil del usuario. Debe ir antes de cualquier app.getPath("userData").
+if (process.env.BARRY_USER_DATA_DIR) {
+  app.setPath("userData", process.env.BARRY_USER_DATA_DIR);
+}
+
 // ── Contexto por ventana ────────────────────────────────────────────────────
 // El estado de navegación (ventana, shell, tabs, paneles) vive por ventana.
 // AsyncLocalStorage conserva el contexto correcto a través de awaits; los
@@ -208,8 +215,13 @@ const { ExtensionStore } = require("./extensions/store");
 const { ExtensionInstaller, ExtensionError } = require("./extensions/installer");
 const { seleccionarParaUrl } = require("./extensions/runtime");
 const { describirPermiso } = require("./extensions/permisos");
+const { listarBundled } = require("./extensions/bundled");
 const { indiceTab } = require("./tab-shortcuts");
-const { serializar: serializarSesion, normalizar: normalizarSesion } = require("./tab-session");
+const {
+  normalizar: normalizarSesion,
+  serializarVentanas,
+  normalizarVentanas,
+} = require("./tab-session");
 const { evaluarSubrecurso: evaluarSubrecursoAd } = require("./adblock");
 const { cabecerasFiltradas } = require("./anti-fingerprint");
 const { cssOcultarCookies } = require("./cookie-banners");
@@ -277,6 +289,7 @@ function motorPersonalizadoValido(nombre, plantilla) {
 /** @type {BaseWindow | null} */
 
 let marketplaceWin = null;
+let onboardingWin = null;
 const ventanasAuxiliares = new Set();
 const vistasPrivadas = new Set();
 /** @type {WebContentsView | null} */
@@ -572,18 +585,27 @@ const GRUPOS_TAB = {
   rojo: "#ff3b30", morado: "#af52de", gris: "#8e8e93"
 };
 
-function guardarSesion() {const __ctx = contextoActual();
-  if (contextoPrincipal && __ctx !== contextoPrincipal) return;
+function guardarSesion() {
   try {
-    const lista = [...__ctx.tabs.values()].map((t) => ({
-      id: t.id,
-      url: t.url,
-      privada: Boolean(t.privada),
-      pinned: Boolean(t.pinned),
-      grupo: t.grupo || null,
-      muted: t.view.webContents.isAudioMuted()
-    }));
-    fs.writeFileSync(SESION_PATH(), JSON.stringify(serializarSesion(lista, __ctx.activeId), null, 2));
+    // Persiste TODAS las ventanas principales (tabs + bounds) para restaurarlas
+    // entre reinicios. Incógnito (`auxiliar`) y el marketplace (fuera de
+    // `contextosVentana`) son efímeros y no se guardan.
+    const ventanas = [];
+    for (const ctx of contextosVentana) {
+      if (ctx.auxiliar) continue;
+      if (!ctx.win || ctx.win.isDestroyed()) continue;
+      const tabs = [...ctx.tabs.values()].map((t) => ({
+        id: t.id,
+        url: t.url,
+        privada: Boolean(t.privada),
+        pinned: Boolean(t.pinned),
+        grupo: t.grupo || null,
+        muted: t.view.webContents.isAudioMuted()
+      }));
+      ventanas.push({ bounds: ctx.win.getBounds(), tabs, activeId: ctx.activeId });
+    }
+    if (!ventanas.length) return;
+    fs.writeFileSync(SESION_PATH(), JSON.stringify(serializarVentanas(ventanas), null, 2));
   } catch {/* best effort */}
 }
 
@@ -594,6 +616,14 @@ function leerSesion() {
   } catch {return null;}
 }
 
+// Lee la sesión multi-ventana persistida: [{ bounds, tabs, activeIndex }] o null.
+function leerVentanas() {
+  try {
+    const data = JSON.parse(fs.readFileSync(SESION_PATH(), "utf8"));
+    return normalizarVentanas(data);
+  } catch {return null;}
+}
+
 // Crea una pestaña y le reaplica el estado persistido de la sesión anterior.
 function restaurarTabSesion(entrada) {
   const tab = crearTab(entrada.url);
@@ -601,6 +631,21 @@ function restaurarTabSesion(entrada) {
   if (entrada.grupo) tab.grupo = entrada.grupo;
   if (entrada.muted) tab.view.webContents.setAudioMuted(true);
   return tab;
+}
+
+// Restaura las pestañas de una ventana desde una entrada de sesión
+// `{ tabs, activeIndex }` (o null). Si no hay pestañas persistibles, abre una
+// pestaña de inicio. Corre dentro del contexto ALS de la ventana.
+function restaurarTabsDeSesion(ctx, sesion) {
+  const entradas = sesion?.tabs?.length ? sesion.tabs : null;
+  const inicial = entradas ? restaurarTabSesion(entradas[0]) : crearTab(START_URL);
+  if (entradas) {
+    for (const entrada of entradas.slice(1)) restaurarTabSesion(entrada);
+    const idx = Number.isInteger(sesion.activeIndex) ? sesion.activeIndex : 0;
+    const ids = [...ctx.tabs.keys()];
+    if (ids[idx]) activarTab(ids[idx]);
+  }
+  activarTab(inicial.id);
 }
 
 // Core Web Vitals de campo: consentimiento explícito + agregación local.
@@ -1870,6 +1915,47 @@ function abrirMarketplace() {
   return true;
 }
 
+function esContextoOnboarding(evento) {
+  return Boolean(
+    onboardingWin &&
+    !onboardingWin.isDestroyed() &&
+    evento?.sender?.id === onboardingWin.webContents.id
+  );
+}
+
+// Onboarding de primer uso (estilo grandes navegadores): bienvenida → motor →
+// listo. Se muestra una sola vez (settingsStore.onboardingDone).
+function abrirOnboarding() {
+  if (onboardingWin && !onboardingWin.isDestroyed()) {
+    onboardingWin.show();
+    onboardingWin.focus();
+    return true;
+  }
+  const bounds = boundsAuxiliares(0.72);
+  onboardingWin = new BrowserWindow({
+    ...bounds,
+    minWidth: 720,
+    minHeight: 560,
+    title: "Bienvenido a Juxy — JUXA",
+    icon: iconoJuxy(512),
+    backgroundColor: colorFondoApp(),
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: path.join(__dirname, "renderer", "onboarding-preload.js"),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false
+    }
+  });
+  ventanasAuxiliares.add(onboardingWin);
+  onboardingWin.on("closed", () => {
+    ventanasAuxiliares.delete(onboardingWin);
+    onboardingWin = null;
+  });
+  onboardingWin.loadFile(path.join(__dirname, "renderer", "onboarding.html"));
+  return true;
+}
+
 async function instalarExtension(tipo, parent = __ctx.win) {const __ctx = contextoActual();
   if (!extensionStore || !extensionInstaller) return { ok: false, error: "extension_manager_no_disponible" };
   if (tipo === "folder" && !extensionStore.developerMode()) {
@@ -2550,7 +2636,7 @@ function boundsNuevaVentanaPrincipal() {
   return { x, y, width, height };
 }
 
-function crearVentanaPrincipal({ primera = false, nueva = false } = {}) {
+function crearVentanaPrincipal({ primera = false, nueva = false, restaurar = null } = {}) {
   if (primera && contextoPrincipal && !contextoPrincipal.win) {
     contextosVentana.delete(contextoPrincipal);
     contextoPrincipal = null;
@@ -2561,10 +2647,24 @@ function crearVentanaPrincipal({ primera = false, nueva = false } = {}) {
   if (!contextoPrincipal) contextoPrincipal = ctx;
   contextoFoco = ctx;
   contextoMenu = ctx;
-  return alsContexto.run(ctx, () => crearVentana({ primera: ctx.principal, nueva }));
+  return alsContexto.run(ctx, () => crearVentana({ primera: ctx.principal, nueva, restaurar }));
 }
 function crearNuevaVentanaPrincipal() {
   return crearVentanaPrincipal({ primera: false, nueva: true });
+}
+
+// Restaura las ventanas principales persistidas entre reinicios: la primera
+// pasa a ser la principal y las siguientes, principales secundarias (cada una
+// con sus tabs, pestaña activa y bounds). Incógnito/marketplace no se restauran.
+function restaurarVentanas() {
+  const ventanas = leerVentanas();
+  if (!ventanas || !ventanas.length) {
+    crearVentanaPrincipal({ primera: true });
+    return;
+  }
+  ventanas.forEach((v, i) => {
+    crearVentanaPrincipal({ primera: i === 0, restaurar: v });
+  });
 }
 
 function crearVentanaPrivada() {
@@ -2632,8 +2732,10 @@ function crearVentana(opciones = {}) {const __ctx = contextoActual();
   const workArea = screen.getPrimaryDisplay().workArea;
   const anchoInicial = Math.max(1024, Math.round(workArea.width * 0.92));
   const altoInicial = Math.max(680, Math.round(workArea.height * 0.92));
-  const guardado = opciones.nueva ? null : boundsGuardados();
-  const bounds = guardado || (opciones.nueva
+  // Bounds restaurados de la sesión multi-ventana (validados contra pantalla).
+  const restaurado = opciones.restaurar && boundsValidos(opciones.restaurar.bounds) ? opciones.restaurar.bounds : null;
+  const guardado = (opciones.nueva || opciones.restaurar) ? null : boundsGuardados();
+  const bounds = restaurado || guardado || (opciones.nueva
     ? boundsNuevaVentanaPrincipal()
     : {
       width: anchoInicial,
@@ -2732,12 +2834,10 @@ function crearVentana(opciones = {}) {const __ctx = contextoActual();
     if (contextoPrincipal === ctxCerrado) {
       contextoPrincipal = [...contextosVentana][0] || null;
     }
+    // Cierre normal (no quit): re-persiste para reflejar la ventana cerrada.
+    // En quit, la sesión autoritativa ya se guardó en before-quit con todas.
+    if (!saliendo) guardarSesion();
   }));
-
-  if (opciones.nueva) {
-    activarTab(crearTab(START_URL).id);
-    return;
-  }
 
   const perfilActivo = profileStore?.active()?.id || "principal";
   if (!settingsStore) {
@@ -2762,16 +2862,17 @@ function crearVentana(opciones = {}) {const __ctx = contextoActual();
     registrarDescargas();
     construirMenu();
   }
-  const sesion = leerSesion();
-  const entradas = sesion?.tabs?.length ? sesion.tabs : null;
-  const inicial = entradas ? restaurarTabSesion(entradas[0]) : crearTab(START_URL);
-  if (entradas) {
-    for (const entrada of entradas.slice(1)) restaurarTabSesion(entrada);
-    const idx = Number.isInteger(sesion.activeIndex) ? sesion.activeIndex : 0;
-    const ids = [...__ctx.tabs.keys()];
-    if (ids[idx]) activarTab(ids[idx]);
+  if (opciones.restaurar) {
+    restaurarTabsDeSesion(__ctx, opciones.restaurar);
+    actualizarBounds();
+    return;
   }
-  activarTab(inicial.id);
+  if (opciones.nueva) {
+    activarTab(crearTab(START_URL).id);
+    return;
+  }
+  const sesion = leerSesion();
+  restaurarTabsDeSesion(__ctx, sesion);
   actualizarBounds();
   // Ventana adaptativa: 92% del área útil o los bounds restaurados. Las
   // ventanas auxiliares (incógnito/marketplace) abren más pequeñas y en cascada.
@@ -3569,7 +3670,32 @@ ipcMain.handle("extensions:open-marketplace", (evento) => {
 ipcMain.handle("marketplace:data", async (evento) => {
   if (!esContextoMarketplace(evento)) return { ok: false, error: "origen_no_autorizado" };
   const catalogo = await catalogoExtensiones();
-  return { ...estadoExtensiones(), remote: catalogo.extensions || [], remoteOk: catalogo.ok, remoteError: catalogo.error || null };
+  const bundled = extensionStore
+    ? listarBundled().map((b) => ({
+        slug: b.slug,
+        id: b.id,
+        name: b.name,
+        description: b.description,
+        version: b.version,
+        installed: extensionStore.get(b.id) != null,
+        enabled: extensionStore.get(b.id)?.enabled === true
+      }))
+    : [];
+  return { ...estadoExtensiones(), remote: catalogo.extensions || [], remoteOk: catalogo.ok, remoteError: catalogo.error || null, bundled };
+});
+ipcMain.handle("marketplace:install-bundled", async (evento, slug) => {
+  if (!esContextoMarketplace(evento)) return { ok: false, error: "origen_no_autorizado" };
+  if (!extensionInstaller || !extensionStore) return { ok: false, error: "extension_manager_no_disponible" };
+  const objetivo = listarBundled().find((b) => b.slug === String(slug || ""));
+  if (!objetivo) return { ok: false, error: "bundled_no_encontrado" };
+  try {
+    const registro = extensionInstaller.instalarDesdeCarpeta(objetivo.dir);
+    limpiarErrorExtension(registro.id);
+    await aplicarExtensionEnTabs(registro);
+    return resultadoInstalacion(registro);
+  } catch (error) {
+    return detalleErrorExtension(error);
+  }
 });
 ipcMain.handle("marketplace:install-folder", async (evento) => {
   if (!esContextoMarketplace(evento)) return { ok: false, error: "origen_no_autorizado" };
@@ -3640,6 +3766,35 @@ ipcMain.handle("marketplace:open-settings", (evento) => {const __ctx = contextoA
 ipcMain.handle("marketplace:close", (evento) => {
   if (!esContextoMarketplace(evento)) return false;
   marketplaceWin?.close();
+  return true;
+});
+ipcMain.handle("onboarding:state", (evento) => {
+  if (!esContextoOnboarding(evento)) return { ok: false, error: "origen_no_autorizado" };
+  return {
+    engine: searchEngine,
+    engines: Object.keys(SEARCH_ENGINES),
+    done: settingsStore?.get("onboardingDone", false) === true
+  };
+});
+ipcMain.handle("onboarding:set-engine", (evento, engine) => {
+  if (!esContextoOnboarding(evento)) return false;
+  const id = String(engine || "");
+  if (!Object.prototype.hasOwnProperty.call(SEARCH_ENGINES, id)) return false;
+  if (id === "custom" && !customSearch) return false;
+  searchEngine = id;
+  searchTemplate = SEARCH_ENGINES[id] || "";
+  settingsStore?.set("searchEngine", id);
+  return true;
+});
+ipcMain.handle("onboarding:complete", (evento) => {
+  if (!esContextoOnboarding(evento)) return false;
+  settingsStore?.set("onboardingDone", true);
+  onboardingWin?.close();
+  return true;
+});
+ipcMain.handle("onboarding:close", (evento) => {
+  if (!esContextoOnboarding(evento)) return false;
+  onboardingWin?.close();
   return true;
 });
 ipcMain.handle("extensions:install-folder", async (evento) => {
@@ -4037,7 +4192,8 @@ app.whenReady().then(async () => {
     console.error("No se pudo inicializar el store de permisos:", error);
     permissionsStore = null;
   }
-  crearVentanaPrincipal({ primera: true });
+  restaurarVentanas();
+  if (!settingsStore?.get("onboardingDone", false)) abrirOnboarding();
   crearTray();
   registrarAtajoGlobal();
   iniciarScheduler();
@@ -4062,7 +4218,7 @@ app.whenReady().then(async () => {
   void actualizarCuentaJxmail();
   app.on("activate", () => {
     if (!contextoPrincipal || !contextoPrincipal.win || contextoPrincipal.win.isDestroyed()) {
-      crearVentanaPrincipal({ primera: true });
+      restaurarVentanas();
     } else {
       contextoPrincipal.win.show();
       contextoPrincipal.win.focus();
@@ -4072,6 +4228,7 @@ app.whenReady().then(async () => {
 
 app.on("before-quit", () => {
   ocultarPreviewTab();
+  guardarSesion();
   saliendo = true;
 });
 

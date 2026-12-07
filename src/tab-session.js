@@ -70,4 +70,73 @@ function normalizar(datos) {
   return { tabs, activeIndex: Number.isInteger(datos.activeIndex) ? datos.activeIndex : 0 };
 }
 
-module.exports = { serializar, normalizar, esUrlPersistible, grupoValido, GRUPOS_VALIDOS };
+/**
+ * Validación de forma de bounds de ventana (sin depender de Electron `screen`):
+ * números finitos, dimensiones positivas. La validación de que queden dentro de
+ * un monitor la hace `main.js` con `boundsValidos` antes de restaurar.
+ */
+function esBoundsVentana(bounds) {
+  if (!bounds || typeof bounds !== "object" || Array.isArray(bounds)) return false;
+  const { x, y, width, height } = bounds;
+  if (![x, y, width, height].every((n) => Number.isFinite(n))) return false;
+  return width > 0 && height > 0;
+}
+
+/**
+ * Serializa MÚLTIPLES ventanas (cada una con sus tabs, pestaña activa y bounds)
+ * en el documento persistido `{ version: 2, windows: [...] }`. Las pestañas de
+ * incógnito y las URLs no persistibles se omiten (lo hace `serializar`); una
+ * ventana puede quedar con `tabs: []` y aun así conservar sus bounds.
+ * @param {Array<{bounds?:object,tabs:Array,activeId:string|null}>} ventanas
+ */
+function serializarVentanas(ventanas) {
+  const windows = [];
+  for (const w of ventanas || []) {
+    if (!w || !Array.isArray(w.tabs)) continue;
+    const doc = serializar(w.tabs, w.activeId);
+    windows.push({
+      bounds: esBoundsVentana(w.bounds) ? w.bounds : null,
+      tabs: doc.tabs,
+      activeIndex: doc.activeIndex,
+    });
+  }
+  return { version: 2, windows };
+}
+
+/**
+ * Normaliza el documento persistido de ventanas a un array
+ * `[{ bounds, tabs, activeIndex }]`, o `null` si no es usable. Compatible con el
+ * formato multi-ventana `{ version, windows }` y con el legado de una sola
+ * ventana `{ tabs, activeIndex }` / `{ urls, activeIndex }`.
+ */
+function normalizarVentanas(datos) {
+  if (!datos || typeof datos !== "object" || Array.isArray(datos)) return null;
+  if (Array.isArray(datos.windows)) {
+    const windows = [];
+    for (const w of datos.windows) {
+      const doc = normalizar(w);
+      if (!doc) continue;
+      windows.push({
+        bounds: esBoundsVentana(w && w.bounds) ? w.bounds : null,
+        tabs: doc.tabs,
+        activeIndex: doc.activeIndex,
+      });
+    }
+    return windows.length ? windows : null;
+  }
+  // Legado de una sola ventana.
+  const doc = normalizar(datos);
+  if (!doc) return null;
+  return [{ bounds: null, tabs: doc.tabs, activeIndex: doc.activeIndex }];
+}
+
+module.exports = {
+  serializar,
+  normalizar,
+  serializarVentanas,
+  normalizarVentanas,
+  esUrlPersistible,
+  esBoundsVentana,
+  grupoValido,
+  GRUPOS_VALIDOS,
+};

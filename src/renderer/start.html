@@ -459,7 +459,7 @@
   <body data-mode="search">
     <header class="page-top">
       <a class="account" href="https://jxmail-web-staging-an44q7h2fq-uc.a.run.app" data-open id="signin" title="Iniciar sesión en JXMail">
-        <span class="avatar" id="signin-avatar" aria-hidden="true">JX</span><span id="signin-label">Iniciar sesión</span>
+        <span class="avatar" id="signin-avatar">JX</span><span id="signin-label">Iniciar sesión</span>
       </a>
     </header>
 
@@ -755,11 +755,10 @@
           label.textContent = cuenta.plan ? `${cuenta.email} · ${cuenta.plan}` : cuenta.email;
           const etiqueta = cuenta.plan ? `Cuenta JXMail · ${cuenta.email} · ${cuenta.plan}` : `Cuenta JXMail · ${cuenta.email}`;
           signin.setAttribute("title", etiqueta);
-            } else {
+        } else {
           avatar.textContent = "JX";
           label.textContent = "Iniciar sesión";
           signin.setAttribute("title", "Iniciar sesión en JXMail");
-          signin.setAttribute("aria-label", "Iniciar sesión en JXMail");
         }
       }
       function aplicarFondoInicio(valor) {

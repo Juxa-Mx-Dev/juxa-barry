@@ -97,11 +97,54 @@ function tarjetaRemota(ext) {
   return card;
 }
 
+function tarjetaBundled(ext) {
+  const card = document.createElement("article");
+  card.className = "mp-card";
+  const head = document.createElement("div");
+  head.className = "mp-card-head";
+  const title = document.createElement("div");
+  const h3 = document.createElement("h3");
+  h3.textContent = ext.name || "Extensión JUXA";
+  const small = document.createElement("small");
+  small.textContent = `v${ext.version || "1.0.0"} · ${ext.installed ? "Instalada" : "Incluida en Juxy"}`;
+  title.append(h3, small);
+  head.append(title);
+  const desc = document.createElement("p");
+  desc.textContent = ext.description || "Sin descripción.";
+  const actions = document.createElement("div");
+  actions.className = "mp-card-actions";
+  if (ext.installed) {
+    const badge = document.createElement("span");
+    badge.className = "mp-badge";
+    badge.textContent = ext.enabled ? "Activa" : "Instalada · desactivada";
+    actions.append(badge);
+  } else {
+    const instalar = document.createElement("button");
+    instalar.type = "button";
+    instalar.className = "mp-btn";
+    instalar.textContent = "Instalar";
+    instalar.addEventListener("click", async () => {
+      if (ocupado) return;
+      ocupado = true;
+      instalar.disabled = true;
+      const res = await api.installBundled(ext.slug);
+      ocupado = false;
+      if (res?.ok) await cargar(`«${ext.name}» instalada.`);
+      else aviso(res?.detail || res?.error || "No se pudo instalar.", "error");
+    });
+    actions.append(instalar);
+  }
+  card.append(head, desc, actions);
+  return card;
+}
+
 function pintar() {
   const instaladas = $("mp-installed");
   const remotas = $("mp-remote");
+  const bundled = $("mp-bundled");
   instaladas.textContent = "";
   remotas.textContent = "";
+  bundled.textContent = "";
   const ext = Array.isArray(data?.extensions) ? data.extensions : [];
   $("mp-count").textContent = `${ext.filter((e) => e.enabled).length} activas · ${ext.length} instaladas`;
   if (!data?.ready) {
@@ -119,6 +162,16 @@ function pintar() {
     for (const e of data.remote) remotas.appendChild(tarjetaRemota(e));
   }
   $("mp-remote-state").textContent = data?.remoteOk ? `${data.remote?.length || 0} disponibles` : "Sin conexión";
+
+  const list = Array.isArray(data?.bundled) ? data.bundled : [];
+  $("mp-bundled-state").textContent = `${list.length} incluidas`;
+  if (!data?.ready) {
+    bundled.innerHTML = '<div class="mp-empty"><strong>Runtime de extensiones no disponible</strong>Reinicia Juxy para instalar las extensiones incluidas.</div>';
+  } else if (!list.length) {
+    bundled.innerHTML = '<div class="mp-empty"><strong>Sin extensiones incluidas</strong>La app no empaquetó extensiones propias en este arranque.</div>';
+  } else {
+    for (const e of list) bundled.appendChild(tarjetaBundled(e));
+  }
 }
 
 async function cargar(mensaje = "") {

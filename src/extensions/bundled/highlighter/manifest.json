@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "Resaltador",
+  "version": "1.0.0",
+  "description": "Resalta pasajes de texto al seleccionarlos y límpialos cuando quieras.",
+  "permissions": [],
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "css": ["content.css"],
+      "run_at": "document_idle"
+    }
+  ]
+}

@@ -39,7 +39,7 @@ Cascada de 28 px, mínimos 900×620, siempre dentro del área útil.
 
 ## Límites
 
-- **Persistencia multi-ventana entre reinicios**: hoy se restaura la principal y su sesión; las secundarias son efímeras. Persistir N ventanas con sus tabs/bounds es la siguiente fase.
+- **Persistencia multi-ventana entre reinicios**: **cerrada** (2026-12-07, misma rama). La sesión se guarda como `{ version: 2, windows: [{ bounds, tabs, activeIndex }] }` en `session-restore.json`; `before-quit` persiste todas las ventanas principales (tabs + bounds) y al arrancar `restaurarVentanas()` recrea cada una. Incógnito y marketplace siguen siendo efímeros. Compatible con el formato legado de una sola ventana (`normalizarVentanas` lo migra). Evidencia E2E: `docs/evidence/multiwindow-persist-2026-12-07.json` (2 ventanas con `example.com`/`example.org`, bounds 1391×779 y 1089×620, restauradas tras relanzar). Aislamiento de datos en E2E vía `BARRY_USER_DATA_DIR`.
 - **Windows/Linux runtime**: template y roles listos; verificación E2E en host Windows pendiente.
 - **Extensión**: se aplican a todos los contextos al instalar/desactivar; falta E2E con un paquete real.
 - **Marketplace**: catálogo remoto vacío; instalación local real. Handoff al carril Harness enviado para catálogo browser-only.

@@ -1,0 +1,25 @@
+{
+  "abierto": true,
+  "marketplaceAbierto": true,
+  "dataReady": true,
+  "dataBundled": 5,
+  "dataErr": null,
+  "errores": [],
+  "bundledCount": 5,
+  "bundledTitles": [
+    "Contador de selección",
+    "Copiar como Markdown",
+    "Notas de página",
+    "Regla de lectura",
+    "Resaltador"
+  ],
+  "bundledState": "5 incluidas",
+  "installedBefore": 0,
+  "installedAfter": 1,
+  "installedNames": [
+    "Contador de selección"
+  ],
+  "instaladaBundledBadge": [
+    "Activa"
+  ]
+}

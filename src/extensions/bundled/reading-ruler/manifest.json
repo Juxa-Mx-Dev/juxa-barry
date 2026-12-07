@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "Regla de lectura",
+  "version": "1.0.0",
+  "description": "Guía horizontal que sigue el cursor para no perder la línea al leer. Alterna con Alt+R.",
+  "permissions": [],
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "css": ["content.css"],
+      "run_at": "document_idle"
+    }
+  ]
+}

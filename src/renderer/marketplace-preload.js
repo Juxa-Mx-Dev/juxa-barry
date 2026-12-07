@@ -7,6 +7,7 @@ contextBridge.exposeInMainWorld("juxyMarket", {
   data: () => ipcRenderer.invoke("marketplace:data"),
   installFolder: () => ipcRenderer.invoke("marketplace:install-folder"),
   installZip: () => ipcRenderer.invoke("marketplace:install-zip"),
+  installBundled: (slug) => ipcRenderer.invoke("marketplace:install-bundled", String(slug || "")),
   setEnabled: (key, enabled) => ipcRenderer.invoke("marketplace:set-enabled", String(key || ""), enabled === true),
   remove: (key) => ipcRenderer.invoke("marketplace:remove", String(key || "")),
   openFolder: () => ipcRenderer.invoke("marketplace:open-folder"),

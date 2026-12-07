@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "Copiar como Markdown",
+  "version": "1.0.0",
+  "description": "Copia la selección como enlace Markdown [texto](url) con un clic.",
+  "permissions": ["clipboardWrite"],
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "css": ["content.css"],
+      "run_at": "document_idle"
+    }
+  ]
+}

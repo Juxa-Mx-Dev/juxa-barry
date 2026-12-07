@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Bienvenido a Juxy — JUXA</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="../../assets/identity/barry-favicon-32.png" />
+    <link rel="stylesheet" href="onboarding.css" />
+    <script>
+      (() => {
+        try {
+          const t = localStorage.getItem("barry-theme") || "system";
+          if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+        } catch { /* sin storage */ }
+      })();
+    </script>
+  </head>
+  <body>
+    <header class="top">
+      <span class="brand">
+        <img src="../../assets/brand/juxy-mark.svg" alt="" width="30" height="38" />
+        <strong>Juxy</strong>
+      </span>
+      <button id="skip" class="skip" type="button">Omitir</button>
+    </header>
+
+    <main>
+      <section class="step active" data-step="1" aria-label="Bienvenida">
+        <img class="hero-mark" src="../../assets/brand/juxy-mark.svg" alt="" width="56" height="72" />
+        <h1>Bienvenido a Juxy</h1>
+        <p class="lead">Un navegador de trabajo que busca sin rastrearte y responde con fuentes. Un par de pasos y empiezas.</p>
+        <div class="actions">
+          <button id="start" class="btn primary" type="button">Empezar</button>
+        </div>
+        <p class="privacy-note">No te rastreamos ni perfilamos tus búsquedas. <a href="https://juxa.io/legal/aviso-de-privacidad" data-open>Privacidad</a></p>
+      </section>
+
+      <section class="step" data-step="2" aria-label="Elige tu buscador">
+        <h1>Elige tu buscador</h1>
+        <p class="lead">Puedes cambiarlo cuando quieras desde Ajustes.</p>
+        <div class="engines" id="engines" role="group" aria-label="Buscador predeterminado"></div>
+        <div class="actions">
+          <button id="back" class="btn ghost" type="button">Atrás</button>
+          <button id="next" class="btn primary" type="button">Continuar</button>
+        </div>
+      </section>
+
+      <section class="step" data-step="3" aria-label="Listo">
+        <div class="done-ring">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+        </div>
+        <h1>Listo para buscar</h1>
+        <p class="lead">Tu buscador quedó configurado. Puedes crear varias ventanas, agrupar pestañas y usar Juxy IA con citas.</p>
+        <div class="actions">
+          <button id="done" class="btn primary" type="button">Empezar a navegar</button>
+        </div>
+      </section>
+    </main>
+
+    <script src="onboarding.js"></script>
+  </body>
+</html>

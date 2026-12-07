@@ -1,0 +1,11 @@
+{
+  "onboardingEnPrimerArranque": true,
+  "paso1Titulo": "Bienvenido a Juxy",
+  "motores": 9,
+  "paso3Titulo": "Listo para buscar",
+  "onboardingCerrado": true,
+  "settingsFile": true,
+  "onboardingDone": true,
+  "searchEngine": "duckduckgo",
+  "onboardingSegundoArranque": false
+}
