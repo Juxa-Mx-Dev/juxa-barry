@@ -37,6 +37,7 @@ if (esPaginaLocal) {
       return () => ipcRenderer.removeListener("theme:update", listener);
     },
     cuenta: () => ipcRenderer.invoke("start:cuenta"),
+    publicidad: () => ipcRenderer.invoke("start:publicidad"),
     login: () => ipcRenderer.invoke("start:login"),
     onCuenta: (cb) => {
       const listener = (_event, data) => cb(data);

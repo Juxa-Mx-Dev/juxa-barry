@@ -136,6 +136,7 @@ contextBridge.exposeInMainWorld("barry", {
     setCustomSearch: (payload) => ipcRenderer.invoke("settings:set-custom-search", payload),
     setStartBackground: (value) => ipcRenderer.invoke("settings:set-start-background", value),
     setSyncHistory: (value) => ipcRenderer.invoke("settings:set-sync-history", value === true),
+    setSponsoredNewTab: (value) => ipcRenderer.invoke("settings:set-sponsored-newtab", value === true),
   },
   cwv: {
     get: () => ipcRenderer.invoke("cwv:get"),

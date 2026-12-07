@@ -2565,9 +2565,22 @@ function pintarSettings(data) {
   });
   void refrescarSync();
 
+  const publicidad = tarjetaSettings("Publicidad");
+  const chkPub = document.createElement("input");
+  chkPub.type = "checkbox";
+  chkPub.id = "settings-sponsored-newtab";
+  chkPub.addEventListener("change", async () => { await api.settings?.setSponsoredNewTab?.(chkPub.checked); });
+  const filaPub = document.createElement("label");
+  filaPub.className = "barry-setting-hint";
+  filaPub.htmlFor = "settings-sponsored-newtab";
+  filaPub.append(chkPub, document.createTextNode(" Mostrar patrocinadores en la nueva pestaña (opt-in; nunca en Pro)"));
+  publicidad.append(filaPub);
+  void api.settings?.get?.().then((st) => { chkPub.checked = st?.sponsoredNewTab === true; }).catch(() => {});
+
   body.append(
     cuenta,
     perfil,
+    publicidad,
     syncCard,
     apariencia,
     busqueda,
