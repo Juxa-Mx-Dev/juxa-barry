@@ -49,11 +49,15 @@ function crearSyncService({ baseUrl, deviceId, fetchImpl = fetch, ahora = Date.n
       })
       .filter(Boolean);
 
-    await fetchImpl(`${baseUrl}/sync`, {
-      method: "POST",
-      headers: cabeceras(),
-      body: JSON.stringify({ deviceId, items: sobres }),
-    });
+    // Push por lotes (el backend limita 500 ítems por request).
+    for (let i = 0; i < sobres.length; i += 500) {
+      const lote = sobres.slice(i, i + 500);
+      await fetchImpl(`${baseUrl}/sync`, {
+        method: "POST",
+        headers: cabeceras(),
+        body: JSON.stringify({ deviceId, items: lote }),
+      });
+    }
 
     const res = await fetchImpl(`${baseUrl}/sync`, { headers: cabeceras() });
     const remoto = res && res.ok ? (await res.json()).items || [] : [];
@@ -62,11 +66,11 @@ function crearSyncService({ baseUrl, deviceId, fetchImpl = fetch, ahora = Date.n
     const estado = [];
     for (const envoltura of plan) {
       if (envoltura.deleted === true) {
-        estado.push({ id: envoltura.id, updatedAt: envoltura.updatedAt, deleted: true, datos: null });
+        estado.push({ id: envoltura.id, updatedAt: envoltura.updatedAt, deleted: true, tipo: envoltura.tipo, datos: null });
         continue;
       }
       try {
-        estado.push({ id: envoltura.id, updatedAt: envoltura.updatedAt, deleted: false, datos: descifrarItem(sesion.encKey, envoltura) });
+        estado.push({ id: envoltura.id, updatedAt: envoltura.updatedAt, deleted: false, tipo: envoltura.tipo, datos: descifrarItem(sesion.encKey, envoltura) });
       } catch {
         /* sobre de otra clave (no debería por el aislamiento): se ignora */
       }

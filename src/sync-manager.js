@@ -17,7 +17,7 @@ const { normalizarCodigo } = require("./sync-e2e");
 const SYNC_URL_DEFECTO =
   process.env.JUXY_SYNC_URL || "https://juxa-barry-search-staging-571188952452.us-central1.run.app";
 
-function crearSyncManager({ baseUrl = SYNC_URL_DEFECTO, deviceId, bookmarks, fetchImpl = fetch, ahora = Date.now, storage } = {}) {
+function crearSyncManager({ baseUrl = SYNC_URL_DEFECTO, deviceId, bookmarks, history, fetchImpl = fetch, ahora = Date.now, storage } = {}) {
   let codigo = String(storage?.get?.() || "");
   let servicio = null;
 
@@ -80,6 +80,18 @@ function crearSyncManager({ baseUrl = SYNC_URL_DEFECTO, deviceId, bookmarks, fet
     for (const u of previas) {
       if (!urlsActuales.has(u)) locales.push({ id: u, updatedAt: ahora(), tipo: "bookmarks", deleted: true });
     }
+    // Historial (opt-in): set por URL (visita más reciente). Add-only.
+    if (history && storage?.isHistoryEnabled?.() === true) {
+      for (const h of history.list({ limit: 300 }) || []) {
+        if (!h || typeof h.url !== "string") continue;
+        locales.push({
+          id: `hist:${h.url}`,
+          updatedAt: Date.parse(h.visitedAt) || 0,
+          tipo: "history",
+          datos: { url: h.url, title: h.title, visitedAt: h.visitedAt },
+        });
+      }
+    }
 
     const remotos = await servicio.sincronizar(locales);
     let agregados = 0;
@@ -89,6 +101,12 @@ function crearSyncManager({ baseUrl = SYNC_URL_DEFECTO, deviceId, bookmarks, fet
         if (bookmarks.has(it.id)) {
           bookmarks.remove(it.id);
           borrados += 1;
+        }
+        continue;
+      }
+      if (it.tipo === "history") {
+        if (history && it.datos && typeof it.datos.url === "string") {
+          history.add({ url: it.datos.url, title: it.datos.title, visitedAt: it.datos.visitedAt });
         }
         continue;
       }

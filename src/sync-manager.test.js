@@ -42,10 +42,23 @@ function mockBookmarks(initial = []) {
   };
 }
 
+function mockHistory(initial = []) {
+  const m = new Map();
+  for (const h of initial) m.set(h.url, h);
+  return {
+    list: () => [...m.values()].map((v) => ({ ...v })),
+    add: ({ url, title, visitedAt } = {}) => {
+      if (typeof url !== "string") return;
+      m.set(url, { url, title: title || url, visitedAt: visitedAt || new Date(2000).toISOString() });
+    },
+    _m: m,
+  };
+}
+
 function mockStorage() {
   let c = "";
   let snap = "[]";
-  return { get: () => c, set: (v) => (c = v), clear: () => (c = ""), getSnapshot: () => snap, setSnapshot: (v) => (snap = v) };
+  return { get: () => c, set: (v) => (c = v), clear: () => (c = ""), getSnapshot: () => snap, setSnapshot: (v) => (snap = v), isHistoryEnabled: () => true };
 }
 
 test("manager: emparejar/desemparejar estado", () => {
@@ -94,4 +107,17 @@ test("manager: borrar en un equipo se propaga (tombstone)", async () => {
   const r = await B.sincronizar(); // B recibe tombstone -> elimina
   assert.equal(bmB.has("https://a.com"), false);
   assert.ok(r.borrados >= 1);
+});
+
+
+test("manager: historial opt-in se sincroniza entre dispositivos", async () => {
+  const server = mockServer();
+  const A = crearSyncManager({ deviceId: "A", bookmarks: mockBookmarks(), history: mockHistory([{ url: "https://h.com", title: "H", visitedAt: new Date(3000).toISOString() }]), fetchImpl: server, storage: mockStorage(), baseUrl: "http://mock" });
+  const bmhB = mockHistory();
+  const B = crearSyncManager({ deviceId: "B", bookmarks: mockBookmarks(), history: bmhB, fetchImpl: server, storage: mockStorage(), baseUrl: "http://mock" });
+  A.emparejar(CODIGO);
+  B.emparejar(CODIGO);
+  await A.sincronizar();
+  await B.sincronizar();
+  assert.equal(bmhB._m.has("https://h.com"), true);
 });
