@@ -81,18 +81,33 @@ function tarjetaRemota(ext) {
   desc.textContent = ext.descripcion || "Sin descripción.";
   const actions = document.createElement("div");
   actions.className = "mp-card-actions";
-  const ver = document.createElement("a");
-  ver.className = "mp-btn ghost";
-  ver.textContent = "Ver en el servicio";
-  if (ext.url) {
-    ver.href = ext.url;
-    ver.target = "_blank";
-    ver.rel = "noreferrer";
+  if (ext.estado === "incompatible") {
+    const b = document.createElement("span");
+    b.className = "mp-badge";
+    b.textContent = "Requiere otra versión de Juxy";
+    actions.append(b);
+  } else if (ext.estado === "al_dia") {
+    const b = document.createElement("span");
+    b.className = "mp-badge";
+    b.textContent = `Al día · v${ext.instalada || ext.version}`;
+    actions.append(b);
   } else {
-    ver.href = "#";
-    ver.addEventListener("click", (e) => e.preventDefault());
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "mp-btn";
+    btn.textContent = ext.estado === "actualizar" ? `Actualizar a v${ext.version}` : "Instalar";
+    btn.addEventListener("click", async () => {
+      if (ocupado) return;
+      ocupado = true;
+      btn.disabled = true;
+      aviso("Descargando y verificando firma…");
+      const res = await api.installRemote(ext.id);
+      ocupado = false;
+      if (res?.ok) await cargar(`«${ext.nombre}» ${res.accion === "actualizar" ? "actualizada" : "instalada"} (firma verificada).`);
+      else aviso(res?.detail || res?.error || "No se pudo instalar.", "error");
+    });
+    actions.append(btn);
   }
-  actions.append(ver);
   card.append(head, desc, actions);
   return card;
 }
@@ -157,7 +172,7 @@ function pintar() {
   if (!data?.remoteOk) {
     remotas.innerHTML = '<div class="mp-empty"><strong>Catálogo no disponible</strong>No se pudo consultar el servicio de extensiones. La instalación local sigue disponible.</div>';
   } else if (!(data?.remote || []).length) {
-    remotas.innerHTML = '<div class="mp-empty"><strong>El catálogo aún está vacío</strong>El servicio JUXA no publica paquetes instalables todavía. Puedes instalar una extensión local desde carpeta o ZIP.</div>';
+    remotas.innerHTML = '<div class="mp-empty"><strong>El catálogo aún está vacío</strong>El servicio JUXA aún no publicó paquetes. Puedes instalar una extensión local desde carpeta o ZIP.</div>';
   } else {
     for (const e of data.remote) remotas.appendChild(tarjetaRemota(e));
   }

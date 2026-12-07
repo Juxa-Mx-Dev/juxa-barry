@@ -217,6 +217,7 @@ const { ExtensionInstaller, ExtensionError } = require("./extensions/installer")
 const { seleccionarParaUrl } = require("./extensions/runtime");
 const { describirPermiso } = require("./extensions/permisos");
 const { listarBundled } = require("./extensions/bundled");
+const remoteExt = require("./extensions/remote");
 const { indiceTab } = require("./tab-shortcuts");
 const {
   normalizar: normalizarSesion,
@@ -1859,20 +1860,25 @@ function resultadoInstalacion(registro) {
   return { ok: true, extension: extensionPublica(registro), warnings: [] };
 }
 
+let catalogoEntradas = new Map();
 async function catalogoExtensiones() {
   try {
     const r = await fetch(`${EXTENSIONS_URL}/extensions`, { signal: AbortSignal.timeout(5000) });
     const j = await r.json();
+    const entradas = (Array.isArray(j.extensions) ? j.extensions : []).map(remoteExt.normalizarEntrada).filter(Boolean);
+    catalogoEntradas = new Map(entradas.map((e) => [e.id, e]));
     return {
       ok: true,
-      extensions: (Array.isArray(j.extensions) ? j.extensions : []).map((e) => ({
-        id: String(e.id || ""),
-        nombre: String(e.nombre || e.name || "").slice(0, 80),
-        descripcion: String(e.descripcion || e.description || "").slice(0, 240),
-        version: String(e.version || "").slice(0, 20),
-        autor: String(e.autor || e.author || "").slice(0, 60),
-        url: /^https?:\/\//i.test(e.url || "") ? e.url : null
-      })).filter((e) => e.id)
+      extensions: entradas.map((e) => ({
+        id: e.id,
+        nombre: e.nombre,
+        descripcion: e.descripcion,
+        version: e.version,
+        autor: e.autor,
+        permisos: e.permisos,
+        estado: remoteExt.estadoEntrada(e, extensionStore?.get(e.id) || null, app.getVersion()),
+        instalada: extensionStore?.get(e.id)?.version || null
+      }))
     };
   } catch (error) {
     return { ok: false, error: String(error?.message || "catalogo_no_disponible") };
@@ -3702,6 +3708,27 @@ ipcMain.handle("marketplace:install-bundled", async (evento, slug) => {
     await aplicarExtensionEnTabs(registro);
     return resultadoInstalacion(registro);
   } catch (error) {
+    return detalleErrorExtension(error);
+  }
+});
+ipcMain.handle("marketplace:install-remote", async (evento, id) => {
+  if (!esContextoMarketplace(evento)) return { ok: false, error: "origen_no_autorizado" };
+  if (!extensionInstaller || !extensionStore) return { ok: false, error: "extension_manager_no_disponible" };
+  // El renderer solo envía el id: la URL y la firma salen de la entrada ya validada en main.
+  const entrada = catalogoEntradas.get(String(id || ""));
+  if (!entrada) return { ok: false, error: "extension_no_en_catalogo" };
+  try {
+    const { registro, estado } = await remoteExt.instalarDesdeCatalogo(entrada, {
+      base: EXTENSIONS_URL,
+      instalador: extensionInstaller,
+      store: extensionStore,
+      versionApp: app.getVersion()
+    });
+    limpiarErrorExtension(registro.id);
+    await aplicarExtensionEnTabs(registro);
+    return { ...resultadoInstalacion(registro), accion: estado };
+  } catch (error) {
+    if (error instanceof remoteExt.RemoteError) return { ok: false, error: error.codigo, detail: error.message };
     return detalleErrorExtension(error);
   }
 });

@@ -2,8 +2,9 @@
 
 Barry instala extensiones locales desde una carpeta o un ZIP, valida su
 `manifest.json`, guarda el estado en `userData/extensions.json` y ejecuta
-**solo content scripts** en un mundo aislado de Chromium. No hay tienda, no hay
-descargas remotas y no hay auto-actualización.
+**solo content scripts** en un mundo aislado de Chromium. El catálogo remoto firmado
+(instalación/actualización manual) se describe en
+[EXTENSIONS-PUBLICACION.md](EXTENSIONS-PUBLICACION.md).
 
 ## Manifest mínimo
 
