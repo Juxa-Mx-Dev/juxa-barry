@@ -8,8 +8,15 @@ contextBridge.exposeInMainWorld("barry", {
     list: () => ipcRenderer.invoke("tabs:list"),
     new: (url) => ipcRenderer.invoke("tabs:new", url),
     close: (id) => ipcRenderer.invoke("tabs:close", id),
+    reopen: () => ipcRenderer.invoke("tabs:reopen"),
+    mute: (id) => ipcRenderer.invoke("tabs:mute", id),
+    duplicate: (id) => ipcRenderer.invoke("tabs:duplicate", id),
+    pin: (id) => ipcRenderer.invoke("tabs:pin", id),
     activate: (id) => ipcRenderer.invoke("tabs:activate", id),
     group: (grupo) => ipcRenderer.invoke("tabs:group", grupo),
+    reorder: (ids) => ipcRenderer.invoke("tabs:reorder", ids),
+    preview: (id, rect) => ipcRenderer.invoke("tabs:preview-show", id, rect),
+    previewHide: () => ipcRenderer.invoke("tabs:preview-hide"),
     onUpdate: (cb) => {
       const listener = (_event, data) => cb(data);
       ipcRenderer.on("tabs:update", listener);
@@ -20,6 +27,12 @@ contextBridge.exposeInMainWorld("barry", {
   back: () => ipcRenderer.invoke("back"),
   forward: () => ipcRenderer.invoke("forward"),
   reload: () => ipcRenderer.invoke("reload"),
+  stop: () => ipcRenderer.invoke("stop"),
+  onNavState: (cb) => {
+    const listener = (_event, data) => cb(data);
+    ipcRenderer.on("nav:state", listener);
+    return () => ipcRenderer.removeListener("nav:state", listener);
+  },
   panel: {
     open: (kind) => ipcRenderer.invoke("panel:open", kind),
     close: () => ipcRenderer.invoke("panel:close"),
@@ -58,10 +71,28 @@ contextBridge.exposeInMainWorld("barry", {
     fill: (id) => ipcRenderer.invoke("autofill:fill", id),
   },
   passwords: {
+    status: () => ipcRenderer.invoke("passwords:status"),
     list: () => ipcRenderer.invoke("passwords:list"),
+    crear: (password) => ipcRenderer.invoke("passwords:crear", password),
+    desbloquear: (password) => ipcRenderer.invoke("passwords:desbloquear", password),
+    bloquear: () => ipcRenderer.invoke("passwords:bloquear"),
+    touch: () => ipcRenderer.invoke("passwords:touch"),
     save: (input) => ipcRenderer.invoke("passwords:save", input),
     remove: (id) => ipcRenderer.invoke("passwords:remove", id),
+    hygiene: () => ipcRenderer.invoke("passwords:hygiene"),
     generate: (opciones) => ipcRenderer.invoke("password:generate", opciones),
+    totp: (id) => ipcRenderer.invoke("passwords:totp", id),
+    hibp: (password) => ipcRenderer.invoke("passwords:hibp", password),
+    importCsv: () => ipcRenderer.invoke("passwords:import-csv"),
+    exportCsv: (formato) => ipcRenderer.invoke("passwords:export-csv", formato),
+    exportEncrypted: () => ipcRenderer.invoke("passwords:export-encrypted"),
+    importEncrypted: (password) => ipcRenderer.invoke("passwords:import-encrypted", password),
+    migrarLegado: () => ipcRenderer.invoke("passwords:migrar-legado"),
+    onLocked: (cb) => {
+      const listener = () => cb();
+      ipcRenderer.on("passwords:locked", listener);
+      return () => ipcRenderer.removeListener("passwords:locked", listener);
+    },
   },
   profiles: {
     list: () => ipcRenderer.invoke("profile:list"),
@@ -94,9 +125,21 @@ contextBridge.exposeInMainWorld("barry", {
   setZoom: (delta) => ipcRenderer.invoke("zoom:set", delta),
   print: () => ipcRenderer.invoke("page:print"),
   savePage: () => ipcRenderer.invoke("page:save"),
+  suggest: (q) => ipcRenderer.invoke("omnibox:suggest", q),
+  palette: {
+    list: (query) => ipcRenderer.invoke("palette:list", query),
+    ejecutar: (id) => ipcRenderer.invoke("palette:ejecutar", id),
+  },
   settings: {
     get: () => ipcRenderer.invoke("settings:get"),
     setSearch: (engine) => ipcRenderer.invoke("settings:set-search", engine),
+    setCustomSearch: (payload) => ipcRenderer.invoke("settings:set-custom-search", payload),
+    setStartBackground: (value) => ipcRenderer.invoke("settings:set-start-background", value),
+  },
+  cwv: {
+    get: () => ipcRenderer.invoke("cwv:get"),
+    set: (habilitado) => ipcRenderer.invoke("cwv:set", habilitado === true),
+    clear: () => ipcRenderer.invoke("cwv:clear"),
   },
   extensions: {
     list: () => ipcRenderer.invoke("extensions:list"),
@@ -108,6 +151,7 @@ contextBridge.exposeInMainWorld("barry", {
       ipcRenderer.invoke("extensions:set-developer-mode", enabled === true),
     remove: (key) => ipcRenderer.invoke("extensions:remove", String(key || "")),
     openFolder: () => ipcRenderer.invoke("extensions:open-folder"),
+    openMarketplace: () => ipcRenderer.invoke("extensions:open-marketplace"),
   },
   policy: {
     get: () => ipcRenderer.invoke("policy:get"),
@@ -157,6 +201,14 @@ contextBridge.exposeInMainWorld("barry", {
   menu: {
     open: () => ipcRenderer.invoke("menu:open"),
   },
+  reader: {
+    close: () => ipcRenderer.invoke("reader:close"),
+    onShow: (cb) => {
+      const listener = (_event, data) => cb(data);
+      ipcRenderer.on("reader:show", listener);
+      return () => ipcRenderer.removeListener("reader:show", listener);
+    },
+  },
   privacy: {
     clear: () => ipcRenderer.invoke("privacy:clear"),
   },
@@ -169,7 +221,17 @@ contextBridge.exposeInMainWorld("barry", {
     toggle: (input) => ipcRenderer.invoke("bookmarks:toggle", input),
     remove: (url) => ipcRenderer.invoke("bookmarks:remove", url),
   },
-  downloads: () => ipcRenderer.invoke("downloads:list"),
+  downloads: {
+    list: () => ipcRenderer.invoke("downloads:list"),
+    open: (id) => ipcRenderer.invoke("downloads:open", String(id || "")),
+    show: (id) => ipcRenderer.invoke("downloads:show", String(id || "")),
+    cancel: (id) => ipcRenderer.invoke("downloads:cancel", String(id || "")),
+    remove: (id) => ipcRenderer.invoke("downloads:remove", String(id || "")),
+  },
+  permissions: {
+    list: () => ipcRenderer.invoke("permissions:list"),
+    revoke: (entrada) => ipcRenderer.invoke("permissions:revoke", entrada),
+  },
   openExternal: (url) => ipcRenderer.invoke("window:open-external", url),
   info: () => ipcRenderer.invoke("app:info"),
   onDownloads: (cb) => {

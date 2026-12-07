@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Marketplace de extensiones — Juxy by JUXA</title>
+    <link rel="stylesheet" href="marketplace.css" />
+    <script>
+      (() => {
+        try {
+          const t = localStorage.getItem("barry-theme") || "system";
+          if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+        } catch { /* sin storage */ }
+      })();
+    </script>
+  </head>
+  <body>
+    <header class="mp-top">
+      <div class="mp-brand">
+        <img src="../../assets/brand/juxy-mark.svg" alt="" width="30" height="38" />
+        <div>
+          <strong>Marketplace de extensiones</strong>
+          <span>Juxy by JUXA · instalación local verificada</span>
+        </div>
+      </div>
+      <div class="mp-actions">
+        <button id="mp-zip" class="mp-btn" type="button">Instalar ZIP</button>
+        <button id="mp-folder" class="mp-btn" type="button">Instalar carpeta</button>
+        <button id="mp-open-folder" class="mp-btn ghost" type="button">Abrir carpeta</button>
+        <button id="mp-settings" class="mp-btn ghost" type="button">Ajustes</button>
+      </div>
+    </header>
+
+    <main class="mp-main">
+      <div class="mp-intro">
+        <h1>Extensiones</h1>
+        <p>Instala, activa y desactiva extensiones sin salir del navegador. El catálogo remoto se consulta al servicio JUXA; si aún no publica paquetes, se muestran solo las instaladas y la instalación local.</p>
+      </div>
+      <div id="mp-status" class="mp-status" role="status" aria-live="polite">Cargando extensiones…</div>
+
+      <section class="mp-section" aria-labelledby="mp-installed-title">
+        <div class="mp-section-head">
+          <h2 id="mp-installed-title">Instaladas</h2>
+          <span id="mp-count" class="mp-badge">0 activas</span>
+        </div>
+        <div id="mp-installed" class="mp-grid"></div>
+      </section>
+
+      <section class="mp-section" aria-labelledby="mp-bundled-title">
+        <div class="mp-section-head">
+          <h2 id="mp-bundled-title">Galería JUXA</h2>
+          <span id="mp-bundled-state" class="mp-badge">Incluidas</span>
+        </div>
+        <div id="mp-bundled" class="mp-grid"></div>
+      </section>
+
+      <section class="mp-section" aria-labelledby="mp-catalog-title">
+        <div class="mp-section-head">
+          <h2 id="mp-catalog-title">Catálogo JUXA</h2>
+          <span id="mp-remote-state" class="mp-badge">Consultando…</span>
+        </div>
+        <div id="mp-remote" class="mp-grid"></div>
+      </section>
+    </main>
+
+    <footer class="mp-footer">
+      <span>Juxy by JUXA · JX Labs</span>
+      <span>Las extensiones se ejecutan con permisos declarados y se pueden desactivar siempre.</span>
+      <button id="mp-close" class="mp-link" type="button">Cerrar</button>
+    </footer>
+
+    <script src="marketplace.js"></script>
+  </body>
+</html>

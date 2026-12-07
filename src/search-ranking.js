@@ -41,6 +41,30 @@ const DIRECTORIO = {
   juxa: "https://juxa.io/",
   jxmail: "https://jxmail.juxa.io/",
   barry: "https://barry.juxa.io/",
+  scjn: "https://www.scjn.gob.mx/",
+  corteidh: "https://www.corteidh.or.cr/",
+  dof: "https://www.dof.gob.mx/",
+  sat: "https://www.sat.gob.mx/",
+  ine: "https://www.ine.mx/",
+  cndh: "https://www.cndh.org.mx/",
+  banxico: "https://www.banxico.org.mx/",
+  profeco: "https://www.profeco.gob.mx/",
+  imss: "https://www.imss.gob.mx/",
+  issste: "https://www.issste.gob.mx/",
+  inegi: "https://www.inegi.org.mx/",
+  inai: "https://www.inai.org.mx/",
+  condusef: "https://www.condusef.gob.mx/",
+  cofepris: "https://www.gob.mx/cofepris",
+  diputados: "https://www.diputados.gob.mx/",
+  senado: "https://www.senado.gob.mx/",
+  presidencia: "https://www.gob.mx/presidencia",
+  economia: "https://www.gob.mx/se",
+  salud: "https://www.gob.mx/salud",
+  conahcyt: "https://conahcyt.mx/",
+  guardia: "https://www.gob.mx/guardia-nacional",
+  sre: "https://www.gob.mx/sre",
+  fgr: "https://www.gob.mx/fgr",
+  shcp: "https://www.gob.mx/shcp",
 };
 
 function sitioOficialDeConsulta(query) {
@@ -63,7 +87,9 @@ function sitioOficialDeConsulta(query) {
   }
   return null;
 }
-const CONFIANZA = [".gob", ".gov", ".edu", ".org"];
+const CONFIANZA = ["gob", "gov", "edu", "org", "gob.mx", "edu.mx", "org.mx"];
+/* Tickers/portales financieros que secuestran siglas oficiales (SCJN, etc.). */
+const HOSTS_TICKER = /(^|\.)(portfolioslab|investing|marketwatch|bloomberg|finance\.yahoo|stockanalysis|tipranks|nasdaq|nyse|barchart|morningstar|stockanalysis|wsj|cnbc)\./i;
 
 function normalizarUrl(url) {
   try {
@@ -154,10 +180,10 @@ function frescura(fecha, quiereReciente) {
 
 function scoreResultado(
   resultado,
-  { intencion, tokens, maxMotor, quiereReciente, escrituraConsulta },
+  { intencion, tokens, maxMotor, quiereReciente, escrituraConsulta, entidadOficial },
 ) {
   const titulo = String(resultado.titulo ?? resultado.title ?? "");
-  const extracto = String(resultado.extracto ?? resultado.resumen ?? resultado.snippet ?? "");
+  const extracto = String(resultado.extracto ?? resultado.content ?? resultado.resumen ?? resultado.snippet ?? "");
   const motor = Number(resultado.score ?? resultado.rerank_score ?? 0);
   const motorNorm = maxMotor > 0 ? Math.max(0, Math.min(1, motor / maxMotor)) : 0;
   const autoridad = Number(resultado.autoridad ?? resultado.authority ?? 0);
@@ -169,19 +195,24 @@ function scoreResultado(
   const fresh = frescura(resultado.fecha ?? resultado.date ?? null, quiereReciente);
   const dominio = dominioDe(resultado.url);
   const oficial = esOficialJuxa(resultado.url);
+  const hostEntidad = Boolean(entidadOficial?.host) &&
+    (dominio === entidadOficial.host || dominio.endsWith(`.${entidadOficial.host}`));
+  const tickerSecuestra = Boolean(entidadOficial) && !hostEntidad && HOSTS_TICKER.test(dominio);
+  const bonusEntidad = hostEntidad ? 0.9 : 0;
+  const castigoTicker = tickerSecuestra ? 0.6 : 0;
   const escritura = escrituraDe(`${titulo} ${extracto}`);
   const desajusteIdioma = escrituraConsulta === "latina" && escritura !== "latina";
+  const dominioConfiable = CONFIANZA.some((s) => dominio === s || dominio.endsWith(`.${s}`));
   const confianza =
     (intencion === "navegacional" && oficial) ||
-    (intencion === "legal" && CONFIANZA.some((s) => dominio.endsWith(s))) ||
-    (intencion === "salud" && CONFIANZA.some((s) => dominio.endsWith(s))) ||
+    dominioConfiable ||
     autoridad >= 8
       ? 1
       : 0;
   const bonus =
     intencion === "navegacional" && oficial
       ? 0.6
-      : intencion === "legal" && CONFIANZA.some((s) => dominio.endsWith(s))
+      : intencion === "legal" && dominioConfiable
         ? 0.15
         : 0;
   const score =
@@ -190,14 +221,17 @@ function scoreResultado(
     0.2 * match +
     0.1 * fresh +
     0.1 * confianza +
-    bonus -
+    bonus +
+    bonusEntidad -
+    castigoTicker -
     (desajusteIdioma ? 0.22 : 0);
-  return { score, motorNorm, match, fresh, escritura, desajusteIdioma, oficial };
+  return { score, motorNorm, match, fresh, escritura, desajusteIdioma, oficial, hostEntidad };
 }
 
 function rankearResultados(resultados, query) {
   const lista = Array.isArray(resultados) ? resultados : [];
   const intencion = clasificarIntencion(query);
+  const entidadOficial = sitioOficialDeConsulta(query);
   const tokens = tokensDe(query);
   const quiereReciente = RECIENTE.test(String(query || ""));
   const escrituraConsulta = escrituraDe(query);
@@ -217,24 +251,28 @@ function rankearResultados(resultados, query) {
     const titulo = String(resultado.titulo ?? resultado.title ?? "").trim().toLowerCase().replace(/\s+/g, " ");
     if (!titulo || urls.has(url) || titulos.has(titulo)) continue;
     const dominio = dominioDe(url);
+    // Una sigla oficial (SCJN, Corte IDH) no debe ser secuestrada por un
+    // portal de tickers/finanzas. Se excluye de la lista, no se reordena.
+    if (entidadOficial && HOSTS_TICKER.test(dominio)) continue;
     const usados = porDominio.get(dominio) ?? 0;
     if (usados >= 2) continue;
     urls.add(url);
     titulos.add(titulo);
     porDominio.set(dominio, usados + 1);
-    const { score, escritura, desajusteIdioma, oficial } = scoreResultado(resultado, {
+    const { score, escritura, desajusteIdioma, oficial, hostEntidad } = scoreResultado(resultado, {
       intencion,
       tokens,
       maxMotor,
       quiereReciente,
       escrituraConsulta,
+      entidadOficial,
     });
     seleccionados.push({
       ...resultado,
       url,
       escritura,
       desajusteIdioma,
-      oficial,
+      oficial: oficial || hostEntidad,
       _score: score,
       _indice: indice,
     });
@@ -246,7 +284,18 @@ function rankearResultados(resultados, query) {
     oficial: sitioOficialDeConsulta(query),
     resultados: seleccionados.map((r, i) => {
       const { _score, _indice, ...resto } = r;
-      return { ...resto, posicion: i + 1, scoreRanking: Number(_score.toFixed(3)) };
+      // Normaliza el contrato del BFF ({results:[{title,url,content,date,authority}]})
+      // al modelo de la app ({titulo,url,extracto,sitio,fecha,autoridad}).
+      return {
+        ...resto,
+        titulo: String(resto.titulo ?? resto.title ?? resto.url ?? ""),
+        extracto: String(resto.extracto ?? resto.content ?? resto.snippet ?? resto.resumen ?? ""),
+        sitio: String(resto.sitio ?? "").trim() || dominioDe(resto.url),
+        fecha: resto.fecha ?? resto.date ?? null,
+        autoridad: resto.autoridad ?? resto.authority ?? null,
+        posicion: i + 1,
+        scoreRanking: Number(_score.toFixed(3)),
+      };
     }),
   };
 }

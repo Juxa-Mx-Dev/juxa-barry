@@ -1,0 +1,47 @@
+[
+  {
+    "nombre": "onboarding",
+    "url": "file:///Users/adnduarte/juxa-barry/src/renderer/onboarding.html",
+    "violations": [],
+    "incomplete": [],
+    "passes": 18
+  },
+  {
+    "nombre": "marketplace",
+    "url": "file:///Users/adnduarte/juxa-barry/src/renderer/marketplace.html",
+    "violations": [],
+    "incomplete": [
+      {
+        "id": "color-contrast",
+        "impact": "serious",
+        "nodes": 4,
+        "help": "Elements must meet minimum color contrast ratio thresholds",
+        "targets": [
+          ".mp-brand > div > strong",
+          ".mp-brand > div > span",
+          "#mp-open-folder"
+        ]
+      }
+    ],
+    "passes": 18
+  },
+  {
+    "nombre": "start",
+    "url": "file:///Users/adnduarte/juxa-barry/src/renderer/start.html",
+    "violations": [],
+    "incomplete": [
+      {
+        "id": "color-contrast",
+        "impact": "serious",
+        "nodes": 4,
+        "help": "Elements must meet minimum color contrast ratio thresholds",
+        "targets": [
+          "#signin-label",
+          ".left",
+          ".right > a:nth-child(1)"
+        ]
+      }
+    ],
+    "passes": 27
+  }
+]

@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "Contador de selección",
+  "version": "1.0.0",
+  "description": "Muestra palabras y caracteres del texto seleccionado en una insignia flotante.",
+  "permissions": [],
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "css": ["content.css"],
+      "run_at": "document_idle"
+    }
+  ]
+}

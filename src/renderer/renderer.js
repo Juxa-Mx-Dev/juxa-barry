@@ -1,5 +1,5 @@
 /**
- * Shell de Barry by JUXA — renderer del chrome.
+ * Shell de Juxy by JUXA — renderer del chrome.
  * No tiene Node: solo habla con `window.barry` (preload seguro).
  */
 const api = window.barry;
@@ -8,6 +8,45 @@ const JXMAIL_URL = "https://jxmail-web-staging-an44q7h2fq-uc.a.run.app";
 // La tarjeta de Ajustes se repinta; guardamos el pintor activo para que el
 // evento `updates:update` del proceso main llegue a la vista correcta.
 let pintarActualizacionActiva = null;
+let temporizadoresPasswords = [];
+
+function limpiarTemporizadoresPasswords() {
+  for (const temporizador of temporizadoresPasswords) {
+    clearTimeout(temporizador);
+    clearInterval(temporizador);
+  }
+  temporizadoresPasswords = [];
+}
+
+function mensajeErrorBoveda(codigo) {
+  const mensajes = {
+    clave_incorrecta: "No se pudo desbloquear: contraseña incorrecta o bóveda dañada.",
+    bloqueada: "La bóveda está bloqueada. Desbloquéala para continuar.",
+    sin_vault: "Todavía no existe una bóveda en este perfil.",
+    ya_existe: "Ya existe una bóveda en este perfil.",
+    maestra_corta: "La contraseña maestra debe tener al menos 10 caracteres.",
+    maestra_larga: "La contraseña maestra es demasiado larga.",
+    incompleto: "Faltan el sitio o la contraseña.",
+    no_guardado: "No se pudo escribir la bóveda en disco.",
+    legado_ilegible: "No se pudo descifrar el almacén anterior; no se creó la bóveda.",
+    boveda_danada: "La bóveda está dañada o no es un archivo de Juxy.",
+    csv_vacio: "El CSV está vacío.",
+    formato_desconocido: "El CSV no tiene un formato Chrome o Bitwarden reconocible.",
+    archivo_invalido: "El archivo no es una bóveda cifrada válida.",
+    archivo_grande: "El archivo supera el tamaño máximo admitido.",
+    totp_invalido: "El TOTP no es un otpauth:// válido.",
+    sin_totp: "Esta entrada no tiene TOTP.",
+    no_encontrada: "La entrada ya no existe.",
+    red: "No se pudo verificar en HIBP: sin conexión.",
+    timeout: "La verificación HIBP tardó demasiado.",
+    password_vacia: "Escribe una contraseña para verificar.",
+    cancelado: "Cancelado.",
+  };
+  if (codigo && String(codigo).startsWith("http_")) {
+    return `HIBP respondió ${String(codigo).replace("http_", "HTTP ")}; no se pudo verificar.`;
+  }
+  return mensajes[codigo] || `Error: ${codigo || "desconocido"}.`;
+}
 
 function pintarCuentaJxmail(cuenta) {
   const boton = $("account");
@@ -87,6 +126,37 @@ function guardarPerfilLocal(nombre) {
 
 let tabs = [];
 let activeId = null;
+let dragId = null;
+// Micro-motion del strip: FLIP al reordenar + entrada/salida de pestañas.
+let idsPintadosPrevios = new Set();
+let primerPintadoTabs = true;
+
+function movimientoReducido() {
+  return (
+    document.documentElement.dataset.reduceMotion === "true" ||
+    window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true
+  );
+}
+
+function cerrarTabConAnimacion(id, el) {
+  if (!el || movimientoReducido()) {
+    void api.tabs.close(id);
+    return;
+  }
+  if (el.dataset.closing === "true") return;
+  el.dataset.closing = "true";
+  let cerrada = false;
+  const cerrar = () => {
+    if (cerrada) return;
+    cerrada = true;
+    void api.tabs.close(id);
+  };
+  // Fallback por si la pestaña se repinta antes de que termine la animación.
+  el.addEventListener("animationend", (event) => {
+    if (event.target === el) cerrar();
+  }, { once: true });
+  setTimeout(cerrar, 220);
+}
 
 /* -------------------------------------------------------------------------- */
 /* Sugerencias del omnibox (favoritos + historial, sin red)                    */
@@ -100,7 +170,23 @@ const ICONOS_SUGERENCIA = {
     '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9Z"/></svg>',
   historial:
     '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>',
+  accion:
+    '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+  ajustes:
+    '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>',
+  estrella:
+    '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9Z"/></svg>',
+  descargas:
+    '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7 11 5 5 5-5"/><path d="M5 20h14"/></svg>',
 };
+
+const ACCIONES_OMNIBOX = [
+  { tipo: "accion", accion: "nueva-pestana", title: "Nueva pestaña", detalle: "Cmd/Ctrl + T" },
+  { tipo: "accion", accion: "ajustes", title: "Abrir ajustes", detalle: "Cmd/Ctrl + ," },
+  { tipo: "accion", accion: "historial", title: "Ver historial", detalle: "Panel lateral" },
+  { tipo: "accion", accion: "favoritos", title: "Ver favoritos", detalle: "Panel lateral" },
+  { tipo: "accion", accion: "descargas", title: "Ver descargas", detalle: "Panel lateral" },
+];
 let sugerenciasAbiertas = false;
 let sugerenciasShellAbiertas = false;
 let sugerenciaActiva = -1;
@@ -110,6 +196,7 @@ let sugerenciasActuales = { search: null, items: [] };
 
 function opcionesSugeridas() {
   return [
+    ...(sugerenciasActuales.acciones || []),
     ...(sugerenciasActuales.search ? [sugerenciasActuales.search] : []),
     ...sugerenciasActuales.items,
   ];
@@ -128,7 +215,7 @@ function cerrarSugerencias() {
   }
   sugerenciasToken += 1;
   sugerenciasAbiertas = false;
-  sugerenciasActuales = { search: null, items: [] };
+  sugerenciasActuales = { search: null, items: [], acciones: [] };
   sugerenciaActiva = -1;
   const contenedor = $("omnibox-suggest");
   if (contenedor) contenedor.hidden = true;
@@ -167,7 +254,9 @@ function crearOpcionSugerencia(opcion, indice) {
 
   const icono = document.createElement("span");
   icono.className = "barry-suggest-icon";
-  icono.innerHTML = ICONOS_SUGERENCIA[opcion.tipo] || ICONOS_SUGERENCIA.historial;
+  icono.innerHTML = opcion.tipo === "accion"
+    ? (ICONOS_SUGERENCIA[opcion.accion] || ICONOS_SUGERENCIA.accion)
+    : (ICONOS_SUGERENCIA[opcion.tipo] || ICONOS_SUGERENCIA.historial);
 
   const texto = document.createElement("span");
   texto.className = "barry-suggest-text";
@@ -179,15 +268,15 @@ function crearOpcionSugerencia(opcion, indice) {
   }
   const detalle = document.createElement("span");
   detalle.className = "barry-suggest-detail";
-  detalle.textContent = opcion.tipo === "buscar" ? "JUXA Search" : opcion.host || opcion.url;
+  detalle.textContent = opcion.tipo === "buscar" ? "JUXA Search" : (opcion.detalle || opcion.host || opcion.url);
   texto.append(titulo, detalle);
 
   const tipo = document.createElement("span");
   tipo.className = "barry-suggest-kind";
   tipo.textContent =
-    opcion.tipo === "buscar" ? "Intro" : opcion.tipo === "favorito" ? "Favorito" : "Historial";
+    opcion.tipo === "accion" ? "Acción" : opcion.tipo === "buscar" ? "Intro" : opcion.tipo === "favorito" ? "Favorito" : "Historial";
 
-  item.title = opcion.tipo === "buscar" ? opcion.consulta : opcion.url;
+  item.title = opcion.tipo === "buscar" ? opcion.consulta : opcion.tipo === "accion" ? opcion.title : opcion.url;
   item.append(icono, texto, tipo);
   item.addEventListener("pointerenter", () => marcarSugerenciaActiva(indice));
   item.addEventListener("pointerdown", (event) => event.preventDefault());
@@ -216,6 +305,16 @@ function pintarSugerencias() {
 
 async function activarSugerencia(opcion) {
   if (!opcion) return;
+  if (opcion.tipo === "accion") {
+    cerrarSugerencias();
+    $("url")?.blur();
+    if (opcion.accion === "nueva-pestana") void api.tabs.new();
+    else if (opcion.accion === "ajustes") void abrirAjustesModal();
+    else if (opcion.accion === "historial") $("history")?.click();
+    else if (opcion.accion === "favoritos") $("favorites")?.click();
+    else if (opcion.accion === "descargas") $("downloads")?.click();
+    return;
+  }
   const destino = opcion.tipo === "buscar" ? opcion.consulta : opcion.url;
   cerrarSugerencias();
   $("url")?.blur();
@@ -228,6 +327,11 @@ async function actualizarSugerencias() {
   if (!$("settings-modal").hidden) return;
   if (!$("drawer").hidden) await cerrarDrawer();
   const consulta = input.value.trim();
+  if (!consulta) {
+    sugerenciasActuales = { search: null, items: [], acciones: ACCIONES_OMNIBOX };
+    pintarSugerencias();
+    return;
+  }
   const token = ++sugerenciasToken;
   const [favoritos, historial] = await Promise.all([
     api.bookmarks?.list ? api.bookmarks.list() : [],
@@ -241,6 +345,22 @@ async function actualizarSugerencias() {
     limit: SUGERENCIA_LIMITE,
   });
   sugerenciasActuales = resultado || { search: null, items: [] };
+  // Google-Suggest: queries populares del servicio (paridad Chrome omnibox).
+  try {
+    if (api.suggest && consulta.length >= 2) {
+      const populares = await api.suggest(consulta);
+      if (token !== sugerenciasToken || document.activeElement !== input) return;
+      const yaHay = new Set(sugerenciasActuales.items.map((i) => String(i.consulta || i.title || "").toLowerCase()));
+      const nuevos = [];
+      for (const q of populares) {
+        if (!q || yaHay.has(q.toLowerCase())) continue;
+        yaHay.add(q.toLowerCase());
+        nuevos.push({ tipo: "buscar", consulta: q });
+      }
+      // Las queries populares van PRIMERO (como Chrome), luego historial.
+      sugerenciasActuales.items = [...nuevos, ...sugerenciasActuales.items].slice(0, SUGERENCIA_LIMITE);
+    }
+  } catch { /* sin red */ }
   sugerenciaActiva = -1;
   if (!sugerenciasActuales.search && sugerenciasActuales.items.length === 0) {
     cerrarSugerencias();
@@ -261,51 +381,266 @@ function activa() {
   return tabs.find((t) => t.id === activeId) || null;
 }
 
+// Menú contextual de una pestaña. Accesible por teclado (Shift+F10 / tecla
+// menú) y por clic derecho; así las acciones de cierre/mute/pin/duplicar no
+// dependen de un botón interactivo anidado dentro del role=tab.
+function mostrarMenuTab(tab) {
+  const menu = document.createElement("div");
+  menu.className = "tab-menu";
+  menu.setAttribute("role", "menu");
+  const accion = (texto, fn) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.role = "menuitem";
+    b.textContent = texto;
+    b.addEventListener("click", () => { menu.remove(); void fn(); });
+    menu.appendChild(b);
+  };
+  accion(tab.muted ? "Activar sonido" : "Silenciar sitio", () => api.tabs.mute(tab.id));
+  accion("Duplicar pestaña", () => api.tabs.duplicate(tab.id));
+  accion(tab.pinned ? "Desfijar pestaña" : "Fijar pestaña", () => api.tabs.pin(tab.id));
+  accion("Cerrar pestaña", () => api.tabs.close(tab.id));
+  document.body.appendChild(menu);
+  const cerrar = (e) => {
+    if (!menu.contains(e.target)) {
+      menu.remove();
+      document.removeEventListener("mousedown", cerrar);
+    }
+  };
+  setTimeout(() => document.addEventListener("mousedown", cerrar), 0);
+}
+
+let previewTabTimer = null;
+let previewTabHover = null;
+function ocultarPreviewTab() {
+  if (previewTabTimer) clearTimeout(previewTabTimer);
+  previewTabTimer = null;
+  previewTabHover = null;
+  void api.tabs.previewHide?.();
+}
+window.addEventListener("scroll", () => ocultarPreviewTab(), { passive: true });
+window.addEventListener("blur", () => ocultarPreviewTab());
+document.addEventListener("pointerdown", () => ocultarPreviewTab(), { passive: true });
+
 function pintarTabs() {
+  ocultarPreviewTab();
   const contenedor = $("tabs");
-  contenedor.textContent = "";
+  // `#tabs` es el strip (flex). `#tabs-list` es el `role="tablist"` que contiene
+  // SOLO pestañas; el botón "+" vive fuera del tablist para no violar
+  // `aria-required-children`. `display:contents` mantiene el layout del strip.
+  const listaTabs = $("tabs-list") || contenedor;
+  // FLIP: registrar la posición actual antes de repintar para animar el
+  // reordenamiento (drag-drop) sin tocar el DOM a mano.
+  const posicionesPrevias = new Map();
+  if (!primerPintadoTabs && !movimientoReducido()) {
+    for (const el of contenedor.querySelectorAll("[data-anim-key]")) {
+      posicionesPrevias.set(el.dataset.animKey, el.getBoundingClientRect().left);
+    }
+  }
+  listaTabs.textContent = "";
+  contenedor.querySelector(".tab-new")?.remove();
+  const idsNuevos = new Set();
   for (const tab of tabs) {
-    const wrapper = document.createElement("div");
-    wrapper.className = "barry-tab";
-    wrapper.dataset.active = String(tab.id === activeId);
-    if (tab.grupo) wrapper.dataset.grupo = tab.grupo;
+    idsNuevos.add(tab.id);
+    const esNueva = !primerPintadoTabs && !idsPintadosPrevios.has(tab.id);
+    // La pestaña es el único hijo directo del tablist y lleva role=tab;
+    // los botones/badges interiores son hijos del tab, no del tablist. Esto
+    // evita `aria-required-children` (tablist exige solo hijos role=tab).
+    const tabEl = document.createElement("div");
+    tabEl.className = "barry-tab";
+    tabEl.dataset.tabId = String(tab.id);
+    tabEl.dataset.animKey = `tab:${tab.id}`;
+    if (esNueva && !movimientoReducido()) {
+      tabEl.dataset.enter = "true";
+      tabEl.addEventListener("animationend", () => tabEl.removeAttribute("data-enter"), { once: true });
+    }
+    tabEl.setAttribute("role", "tab");
+    tabEl.setAttribute("aria-selected", String(tab.id === activeId));
+    tabEl.tabIndex = tab.id === activeId ? 0 : -1;
+    tabEl.dataset.active = String(tab.id === activeId);
+    if (tab.grupo) tabEl.dataset.grupo = tab.grupo;
+    if (tab.pinned) tabEl.dataset.pinned = "true";
+    if (tab.privada) tabEl.dataset.privada = "true";
+
+    // Reordenar arrastrando (Chrome parity).
+    tabEl.draggable = true;
+    tabEl.addEventListener("dragstart", () => { dragId = tab.id; tabEl.dataset.dragging = "true"; });
+    tabEl.addEventListener("dragend", () => { tabEl.removeAttribute("data-dragging"); });
+    tabEl.addEventListener("dragover", (event) => { event.preventDefault(); tabEl.dataset.dropTarget = "true"; });
+    tabEl.addEventListener("dragleave", () => tabEl.removeAttribute("data-drop-target"));
+    tabEl.addEventListener("drop", (event) => {
+      event.preventDefault();
+      tabEl.removeAttribute("data-drop-target");
+      if (!dragId || dragId === tab.id) { dragId = null; return; }
+      const movido = dragId;
+      dragId = null;
+      const ids = tabs.map((t) => t.id);
+      const desde = ids.indexOf(movido);
+      const hasta = ids.indexOf(tab.id);
+      if (desde === -1 || hasta === -1) return;
+      ids.splice(desde, 1);
+      ids.splice(hasta, 0, movido);
+      void api.tabs.reorder?.(ids);
+    });
+
+    const nombre = tab.title || tab.url || "Nueva pestaña";
+    const estados = [];
+    if (tab.privada) estados.push("incógnito");
+    if (tab.muted) estados.push("silenciada");
+    if (tab.pinned) estados.push("fijada");
+    tabEl.setAttribute("aria-label", estados.length ? `${nombre} (${estados.join(", ")})` : nombre);
+    tabEl.title = nombre;
+
+    const label = document.createElement("span");
+    label.className = "tab-label";
+    label.textContent = nombre;
+    if (tab.loading) {
+      const sp = document.createElement("span");
+      sp.className = "tab-spinner";
+      sp.setAttribute("aria-hidden", "true");
+      tabEl.appendChild(sp);
+    } else {
+      const dom = (() => { try { return new URL(tab.url).hostname; } catch { return ""; } })();
+      const srcFav = tab.favicon || (dom ? `https://icons.duckduckgo.com/ip3/${dom}.ico` : "");
+      if (srcFav) {
+        const fav = document.createElement("img");
+        fav.className = "tab-favicon";
+        fav.width = 16; fav.height = 16; fav.alt = ""; fav.loading = "lazy";
+        fav.src = srcFav;
+        fav.addEventListener("error", () => { fav.style.visibility = "hidden"; });
+        tabEl.appendChild(fav);
+      }
+    }
+    tabEl.appendChild(label);
+
     if (tab.privada) {
-      wrapper.dataset.privada = "true";
       const badge = document.createElement("span");
       badge.className = "tab-privada";
       badge.textContent = "◐";
-      badge.setAttribute("aria-label", "Pestaña de incógnito");
-      wrapper.appendChild(badge);
+      badge.setAttribute("aria-hidden", "true");
+      tabEl.appendChild(badge);
+    }
+    if (tab.muted) {
+      const mudo = document.createElement("span");
+      mudo.className = "tab-mute";
+      mudo.textContent = "🔇";
+      mudo.setAttribute("aria-hidden", "true");
+      tabEl.appendChild(mudo);
     }
 
-    const label = document.createElement("button");
-    label.type = "button";
-    label.className = "tab-label";
-    label.setAttribute("role", "tab");
-    label.setAttribute("aria-selected", String(tab.id === activeId));
-    label.textContent = tab.title || tab.url || "Nueva pestaña";
-    label.title = tab.title || tab.url || "";
-    label.addEventListener("click", () => api.tabs.activate(tab.id));
-    wrapper.appendChild(label);
+    tabEl.addEventListener("click", (event) => {
+      if (event.target.closest(".tab-close")) return;
+      api.tabs.activate(tab.id);
+    });
+    tabEl.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        api.tabs.activate(tab.id);
+      } else if (event.key === "F10" && event.shiftKey) {
+        event.preventDefault();
+        mostrarMenuTab(tab);
+      } else if (event.key === "ContextMenu") {
+        event.preventDefault();
+        mostrarMenuTab(tab);
+      }
+    });
 
-    const close = document.createElement("button");
-    close.type = "button";
+    tabEl.addEventListener("contextmenu", (event) => {
+      event.preventDefault();
+      mostrarMenuTab(tab);
+    });
+
+    // Preview nativo al hover (Chrome parity). El popup es una ventana
+    // frameless above the WebContentsView, así no queda oculto por la página.
+    tabEl.addEventListener("pointerenter", () => {
+      if (tab.privada) return;
+      if (previewTabTimer) clearTimeout(previewTabTimer);
+      previewTabHover = tab.id;
+      previewTabTimer = setTimeout(() => {
+        if (previewTabHover !== tab.id || !tabEl.isConnected) return;
+        const r = tabEl.getBoundingClientRect();
+        void api.tabs.preview?.(tab.id, { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height });
+      }, 320);
+    });
+    tabEl.addEventListener("pointerleave", () => {
+      if (previewTabHover === tab.id) ocultarPreviewTab();
+    });
+    tabEl.addEventListener("click", () => ocultarPreviewTab());
+    tabEl.addEventListener("dragstart", () => ocultarPreviewTab());
+
+    // Botón de cierre decorativo: solo ratón. La acción de cierre es accesible
+    // por teclado vía el menú contextual (Shift+F10 / tecla menú → "Cerrar
+    // pestaña") o por Cmd/Ctrl+W. No es un <button> para no anidar un control
+    // interactivo dentro del role=tab (childrenPresentational).
+    const close = document.createElement("span");
     close.className = "tab-close";
-    close.setAttribute("aria-label", `Cerrar pestaña: ${tab.title || tab.url}`);
+    close.setAttribute("aria-hidden", "true");
+    close.setAttribute("role", "presentation");
+    close.title = `Cerrar pestaña: ${nombre}`;
     close.textContent = "×";
     close.addEventListener("click", (event) => {
       event.stopPropagation();
-      api.tabs.close(tab.id);
+      cerrarTabConAnimacion(tab.id, tabEl);
     });
-    wrapper.appendChild(close);
+    tabEl.appendChild(close);
 
-    contenedor.appendChild(wrapper);
+    listaTabs.appendChild(tabEl);
   }
+
+  // "+" al final del strip de pestañas (Chrome parity).
+  const nuevo = document.createElement("button");
+  nuevo.type = "button";
+  nuevo.className = "tab-new";
+  nuevo.dataset.animKey = "tab-new";
+  nuevo.title = "Nueva pestaña";
+  nuevo.setAttribute("aria-label", "Nueva pestaña");
+  nuevo.textContent = "+";
+  nuevo.addEventListener("click", () => api.tabs.new());
+  contenedor.appendChild(nuevo);
+
+  // Segunda mitad del FLIP: si una pestaña (o el "+") cambió de posición,
+  // arranca desde la posición anterior y deja que la transición CSS la lleve
+  // al destino. También cubre la apertura, el cierre y el reordenamiento.
+  if (posicionesPrevias.size) {
+    const enMovimiento = [];
+    for (const el of contenedor.querySelectorAll("[data-anim-key]")) {
+      const previa = posicionesPrevias.get(el.dataset.animKey);
+      if (previa == null) continue;
+      const delta = previa - el.getBoundingClientRect().left;
+      if (Math.abs(delta) < 0.5) continue;
+      el.style.transition = "none";
+      el.style.transform = `translateX(${delta}px)`;
+      enMovimiento.push(el);
+    }
+    if (enMovimiento.length) {
+      void contenedor.offsetWidth; // fija el punto de partida antes de soltar
+      requestAnimationFrame(() => {
+        for (const el of enMovimiento) {
+          el.style.transition = "";
+          el.style.transform = "";
+        }
+      });
+    }
+  }
+  idsPintadosPrevios = idsNuevos;
+  primerPintadoTabs = false;
 }
 
 function sincronizarUrl() {
   const tab = activa();
   const input = $("url");
+  // Candado de seguridad (Chrome): https→seguro, http→inseguro, sin URL→oculto.
+  const lock = $("lock");
+  if (lock) {
+    const u = tab?.url || "";
+    const https = /^https:\/\//i.test(u);
+    const http = /^http:\/\//i.test(u);
+    lock.hidden = !(https || http);
+    lock.dataset.estado = https ? "seguro" : "inseguro";
+    const label = https ? "Conexión segura (HTTPS)" : "Conexión no segura (HTTP)";
+    lock.setAttribute("aria-label", label);
+    lock.title = label;
+  }
   // No pisar lo que el usuario está escribiendo mientras la página carga.
   if (document.activeElement === input) return;
   input.value = tab && tab.url !== "about:blank" ? tab.url : "";
@@ -331,17 +666,6 @@ function aplicarEstado(data) {
   void actualizarEstrella();
 }
 
-function estadoDescarga(status) {
-  const mapa = {
-    downloading: "Descargando",
-    paused: "Pausada",
-    completed: "Completada",
-    failed: "Fallida",
-    cancelled: "Cancelada",
-  };
-  return mapa[status] || status;
-}
-
 function pintarDrawer(kind, data) {
   const lista = $("drawer-list");
   lista.textContent = "";
@@ -355,13 +679,7 @@ function pintarDrawer(kind, data) {
           : "Historial";
 
   if (kind === "settings") {
-    const motores = [
-      ["barry", "Barry Search"],
-      ["google", "Google"],
-      ["bing", "Bing"],
-      ["brave", "Brave Search"],
-      ["duckduckgo", "DuckDuckGo"],
-    ];
+    const motores = Object.entries(NOMBRES_MOTOR);
     const etiqueta = document.createElement("label");
     etiqueta.className = "barry-setting-label";
     etiqueta.textContent = "Motor de búsqueda";
@@ -394,45 +712,15 @@ function pintarDrawer(kind, data) {
     tituloPw.textContent = "Contraseñas";
     const notaPw = document.createElement("p");
     notaPw.className = "barry-setting-note";
-    const listaPw = document.createElement("div");
-    listaPw.className = "barry-setting-list";
-    async function cargarPasswords() {
-      const data = await api.passwords?.list?.();
-      if (!data) return;
-      notaPw.textContent = data.disponible
-        ? "Bóveda local cifrada con el llavero del sistema. Sin sync."
-        : "El cifrado del sistema no está disponible; no se guardan contraseñas.";
-      listaPw.textContent = "";
-      for (const e of data.entradas) {
-        const fila = document.createElement("div");
-        fila.className = "barry-setting-row";
-        fila.innerHTML = `<span>${e.origin} · ${e.username}</span>`;
-        const borrar = document.createElement("button");
-        borrar.type = "button";
-        borrar.className = "barry-setting-save";
-        borrar.textContent = "Eliminar";
-        borrar.addEventListener("click", async () => { await api.passwords?.remove?.(e.id); void cargarPasswords(); });
-        fila.appendChild(borrar);
-        listaPw.appendChild(fila);
-      }
-    }
-    const agregarPw = document.createElement("button");
-    agregarPw.type = "button";
-    agregarPw.className = "barry-setting-save";
-    agregarPw.textContent = "Añadir contraseña";
-    agregarPw.addEventListener("click", async () => {
-      const origin = window.prompt("Sitio (https://…)");
-      if (!origin) return;
-      const username = window.prompt("Usuario");
-      if (!username) return;
-      const password = window.prompt("Contraseña");
-      if (!password) return;
-      const r = await api.passwords?.save?.({ origin, username, password });
-      if (!r?.ok) notaPw.textContent = "No se pudo guardar (cifrado o datos incompletos).";
-      void cargarPasswords();
+    notaPw.textContent = "La bóveda local se gestiona en Ajustes: desbloquear, generar, TOTP, importar/exportar.";
+    const abrirBoveda = document.createElement("button");
+    abrirBoveda.type = "button";
+    abrirBoveda.className = "barry-setting-save";
+    abrirBoveda.textContent = "Abrir Ajustes";
+    abrirBoveda.addEventListener("click", () => {
+      void cerrarDrawer().then(() => abrirAjustesModal());
     });
-    void cargarPasswords();
-    passwords.append(tituloPw, notaPw, listaPw, agregarPw);
+    passwords.append(tituloPw, notaPw, abrirBoveda);
     lista.appendChild(passwords);
 
     const perfil = document.createElement("div");
@@ -553,13 +841,18 @@ function pintarDrawer(kind, data) {
     acerca.appendChild(tituloAcerca);
     const info = document.createElement("p");
     info.className = "barry-setting-note";
-    info.textContent = "Barry by JUXA · JX Labs. Búsqueda propia con IA verificable.";
+    info.textContent = "Juxy by JUXA · JX Labs. Búsqueda propia con IA verificable.";
     acerca.appendChild(info);
     lista.appendChild(acerca);
     return;
   }
 
   if (kind === "downloads") {
+    const ui = window.BarryDownloadsUi || {
+      formatearBytes: () => "",
+      progresoDescarga: () => null,
+      etiquetaEstado: (s) => s,
+    };
     const items = data.downloads || [];
     if (items.length === 0) {
       const vacio = document.createElement("p");
@@ -573,9 +866,35 @@ function pintarDrawer(kind, data) {
       fila.className = "barry-drawer-row";
       const nombre = document.createElement("strong");
       nombre.textContent = item.fileName;
+      const pct = ui.progresoDescarga(item.receivedBytes, item.totalBytes);
+      const tamano = ui.formatearBytes(item.totalBytes);
       const detalle = document.createElement("span");
-      detalle.textContent = `${estadoDescarga(item.status)}${item.error ? ` · ${item.error}` : ""}`;
-      fila.append(nombre, detalle);
+      const partes = [ui.etiquetaEstado(item.status)];
+      if (pct !== null) partes.push(`${pct}%`);
+      if (tamano) partes.push(tamano);
+      if (item.error) partes.push(item.error);
+      detalle.textContent = partes.join(" · ");
+
+      const acciones = document.createElement("div");
+      acciones.className = "barry-drawer-actions";
+      const boton = (texto, fn) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "barry-secondary";
+        b.textContent = texto;
+        b.addEventListener("click", () => void fn());
+        return b;
+      };
+      if (item.status === "completed") {
+        acciones.append(
+          boton("Abrir", () => api.downloads?.open?.(item.id)),
+          boton("Mostrar", () => api.downloads?.show?.(item.id)),
+        );
+      } else if (item.status === "downloading" || item.status === "paused") {
+        acciones.append(boton("Cancelar", () => api.downloads?.cancel?.(item.id)));
+      }
+      acciones.append(boton("Quitar", () => api.downloads?.remove?.(item.id)));
+      fila.append(nombre, detalle, acciones);
       lista.appendChild(fila);
     }
     return;
@@ -710,7 +1029,16 @@ async function cerrarDrawer() {
 
 
 const NOMBRES_MOTOR = {
-  barry: "Barry Search",
+  barry: "Juxy Search",
+  google: "Google",
+  bing: "Bing",
+  brave: "Brave Search",
+  duckduckgo: "DuckDuckGo",
+  startpage: "Startpage",
+  ecosia: "Ecosia",
+  qwant: "Qwant",
+  yahoo: "Yahoo",
+  custom: "Personalizado",
 };
 
 function tarjetaSettings(titulo) {
@@ -723,6 +1051,7 @@ function tarjetaSettings(titulo) {
 }
 
 function pintarSettings(data) {
+  limpiarTemporizadoresPasswords();
   const body = $("settings-body");
   body.textContent = "";
 
@@ -813,6 +1142,30 @@ function pintarSettings(data) {
   }
   apariencia.appendChild(segmento);
 
+  const fondoLabel = document.createElement("label");
+  fondoLabel.className = "barry-setting-label";
+  fondoLabel.textContent = "Fondo de nueva pestaña";
+  const fondoSelect = document.createElement("select");
+  fondoSelect.className = "barry-setting-select";
+  fondoSelect.id = "settings-start-bg";
+  for (const [id, texto] of [["default", "Predeterminado"], ["aurora", "Aurora"], ["dots", "Trama"], ["warm", "Cálido"]]) {
+    const op = document.createElement("option");
+    op.value = id;
+    op.textContent = texto;
+    let actual = data.settings?.startBackground || "default";
+    if (!["default", "aurora", "dots", "warm"].includes(actual)) actual = "default";
+    if (actual === id) op.selected = true;
+    fondoSelect.appendChild(op);
+  }
+  const fondoEstado = document.createElement("span");
+  fondoEstado.className = "barry-setting-status";
+  fondoSelect.addEventListener("change", async () => {
+    const ok = await api.settings.setStartBackground(fondoSelect.value);
+    fondoEstado.textContent = ok ? "Aplicado en pestañas abiertas y nuevas." : "No se pudo guardar.";
+  });
+  fondoLabel.appendChild(fondoSelect);
+  apariencia.append(fondoLabel, fondoEstado);
+
   // Búsqueda.
   const busqueda = tarjetaSettings("Búsqueda");
   const etiqueta = document.createElement("label");
@@ -844,6 +1197,51 @@ function pintarSettings(data) {
   filaBusqueda.append(guardar, estadoMotor);
   busqueda.append(etiqueta, filaBusqueda);
 
+  // Buscador personalizado: URL https con {query}. Los motores externos
+  // aplican su propia política; Juxy solo conserva la elección local.
+  const custom = data.settings?.custom;
+  const customBox = document.createElement("div");
+  customBox.className = "barry-setting-custom";
+  const customTitle = document.createElement("strong");
+  customTitle.textContent = "Buscador personalizado";
+  const customHint = document.createElement("p");
+  customHint.className = "barry-setting-hint";
+  customHint.textContent = "Nombre y URL https con el marcador {query}. Ejemplo: https://mi-buscador.com/?q={query}";
+  const customName = document.createElement("input");
+  customName.className = "barry-setting-input";
+  customName.type = "text";
+  customName.placeholder = "Mi buscador";
+  customName.value = custom?.name || "";
+  customName.setAttribute("aria-label", "Nombre del buscador personalizado");
+  const customUrl = document.createElement("input");
+  customUrl.className = "barry-setting-input";
+  customUrl.type = "url";
+  customUrl.placeholder = "https://mi-buscador.com/?q={query}";
+  customUrl.value = custom?.template || "";
+  customUrl.setAttribute("aria-label", "URL del buscador personalizado");
+  const customSave = document.createElement("button");
+  customSave.type = "button";
+  customSave.className = "barry-secondary";
+  customSave.textContent = "Guardar personalizado";
+  const customStatus = document.createElement("span");
+  customStatus.className = "barry-setting-status";
+  customSave.addEventListener("click", async () => {
+    const res = await api.settings.setCustomSearch({ name: customName.value, template: customUrl.value });
+    if (res?.ok) {
+      customStatus.textContent = "Buscador personalizado guardado y activo.";
+      select.value = "custom";
+      estadoMotor.textContent = "";
+    } else {
+      customStatus.textContent = res?.error || "No se pudo guardar.";
+    }
+  });
+  customBox.append(customTitle, customHint, customName, customUrl, customSave, customStatus);
+  busqueda.append(customBox);
+  const privacidadMotor = document.createElement("p");
+  privacidadMotor.className = "barry-setting-hint";
+  privacidadMotor.textContent = "Los motores externos aplican su propia política de privacidad; Juxy solo guarda tu elección en este equipo.";
+  busqueda.append(privacidadMotor);
+
   // Privacidad — limpia cookies/caché de la partición, no la cuenta JXMail.
   const privacidad = tarjetaSettings("Privacidad");
   const nota = document.createElement("p");
@@ -864,61 +1262,452 @@ function pintarSettings(data) {
   filaPrivacidad.append(borrar, estadoBorrar);
   privacidad.append(nota, filaPrivacidad);
 
-  // Contraseñas — bóveda local cifrada.
+  // Rendimiento de campo (CWV) — consentimiento explícito, datos locales.
+  const rendimiento = tarjetaSettings("Rendimiento de campo");
+  const notaCwv = document.createElement("p");
+  notaCwv.className = "barry-setting-hint";
+  notaCwv.textContent = "Mide LCP, CLS, INP, FCP y TTFB de las páginas que visitas. Solo si lo activas; los datos se guardan en este equipo y no salen de Juxy.";
+  const filaCwv = document.createElement("label");
+  filaCwv.className = "barry-setting-row";
+  const checkCwv = document.createElement("input");
+  checkCwv.type = "checkbox";
+  const labelCwv = document.createElement("span");
+  labelCwv.textContent = "Activar medición de rendimiento";
+  filaCwv.append(labelCwv, checkCwv);
+  const filaCwvAcciones = document.createElement("div");
+  filaCwvAcciones.className = "barry-setting-inline";
+  const borrarCwv = document.createElement("button");
+  borrarCwv.type = "button";
+  borrarCwv.className = "barry-secondary";
+  borrarCwv.textContent = "Borrar muestras";
+  const estadoCwv = document.createElement("span");
+  estadoCwv.className = "barry-setting-status";
+  filaCwvAcciones.append(borrarCwv, estadoCwv);
+  const cuerpoCwv = document.createElement("div");
+  cuerpoCwv.className = "barry-perm-body";
+  rendimiento.append(notaCwv, filaCwv, filaCwvAcciones, cuerpoCwv);
+  async function cargarCwv() {
+    const r = await api.cwv?.get?.();
+    checkCwv.checked = Boolean(r?.enabled);
+    cuerpoCwv.textContent = "";
+    const resumen = r?.resumen || [];
+    if (!resumen.length) {
+      const vacio = document.createElement("p");
+      vacio.className = "barry-setting-status";
+      vacio.textContent = "Todavía no hay muestras.";
+      cuerpoCwv.appendChild(vacio);
+      return;
+    }
+    for (const origen of resumen) {
+      const host = document.createElement("strong");
+      host.className = "barry-perm-host";
+      host.textContent = origen.origen;
+      const metricas = Object.entries(origen.metricas || {})
+        .map(([k, v]) => `${k.toUpperCase()} p75 ${v.p75}${k === "cls" ? "" : " ms"} (${v.n})`)
+        .join(" · ");
+      const detalle = document.createElement("p");
+      detalle.className = "barry-setting-status";
+      detalle.textContent = metricas;
+      cuerpoCwv.append(host, detalle);
+    }
+  }
+  checkCwv.addEventListener("change", async () => {
+    const ok = await api.cwv?.set?.(checkCwv.checked);
+    estadoCwv.textContent = ok ? "Actualizado." : "No se pudo actualizar.";
+  });
+  borrarCwv.addEventListener("click", async () => {
+    await api.cwv?.clear?.();
+    await cargarCwv();
+    estadoCwv.textContent = "Muestras borradas.";
+  });
+  void cargarCwv();
+
+  // Permisos de sitios — decisiones HITL de cámara/mic/ubicación/etc.
+  const permisos = tarjetaSettings("Permisos de sitios");
+  const notaPermisos = document.createElement("p");
+  notaPermisos.className = "barry-setting-hint";
+  notaPermisos.textContent = "Cámara, micrófono, ubicación, notificaciones y portapapeles. Cada decisión se recuerda por sitio.";
+  const cuerpoPermisos = document.createElement("div");
+  cuerpoPermisos.className = "barry-perm-body";
+  permisos.append(notaPermisos, cuerpoPermisos);
+  async function cargarPermisos() {
+    const r = await api.permissions?.list?.();
+    cuerpoPermisos.textContent = "";
+    const listaPermisos = r?.permisos || [];
+    if (!listaPermisos.length) {
+      const vacio = document.createElement("p");
+      vacio.className = "barry-setting-status";
+      vacio.textContent = "Todavía no hay permisos guardados.";
+      cuerpoPermisos.appendChild(vacio);
+      return;
+    }
+    for (const origen of listaPermisos) {
+      const host = document.createElement("strong");
+      host.className = "barry-perm-host";
+      host.textContent = origen.origin;
+      cuerpoPermisos.appendChild(host);
+      for (const permiso of origen.permisos) {
+        const fila = document.createElement("div");
+        fila.className = "barry-setting-inline";
+        const chip = document.createElement("span");
+        chip.className = "barry-perm-chip";
+        chip.textContent = `${permiso.nombre} · ${permiso.permitido ? "Permitido" : "Bloqueado"}`;
+        const revocar = document.createElement("button");
+        revocar.type = "button";
+        revocar.className = "barry-secondary";
+        revocar.textContent = "Quitar";
+        revocar.addEventListener("click", async () => {
+          await api.permissions?.revoke?.({ origin: origen.origin, permission: permiso.id });
+          void cargarPermisos();
+        });
+        fila.append(chip, revocar);
+        cuerpoPermisos.appendChild(fila);
+      }
+    }
+  }
+  void cargarPermisos();
+
+  // Contraseñas — bóveda local con contraseña maestra (scrypt + AES-256-GCM).
   const passwords = tarjetaSettings("Contraseñas");
   const notaPw = document.createElement("p");
   notaPw.className = "barry-setting-hint";
-  const listaPw = document.createElement("div");
-  async function cargarPasswordsLive() {
-    const datos = await api.passwords?.list?.();
-    if (!datos) return;
-    notaPw.textContent = datos.disponible
-      ? "Bóveda local cifrada con el llavero del sistema. Sin sync."
-      : "El cifrado del sistema no está disponible; no se guardan contraseñas.";
-    listaPw.textContent = "";
-    for (const e of datos.entradas) {
-      const filaPw = document.createElement("div");
-      filaPw.className = "barry-setting-row";
-      filaPw.innerHTML = `<span>${e.origin} · ${e.username}</span>`;
-      const quitar = document.createElement("button");
-      quitar.type = "button";
-      quitar.className = "barry-secondary";
-      quitar.textContent = "Eliminar";
-      quitar.addEventListener("click", async () => { await api.passwords?.remove?.(e.id); void cargarPasswordsLive(); });
-      filaPw.appendChild(quitar);
-      listaPw.appendChild(filaPw);
-    }
-  }
-  const agregarPw = document.createElement("button");
-  agregarPw.type = "button";
-  agregarPw.className = "barry-secondary";
-  agregarPw.textContent = "Añadir contraseña";
-  agregarPw.addEventListener("click", async () => {
-    const origin = window.prompt("Sitio (https://…)");
-    if (!origin) return;
-    const username = window.prompt("Usuario");
-    if (!username) return;
-    const password = window.prompt("Contraseña");
-    if (!password) return;
-    const r = await api.passwords?.save?.({ origin, username, password });
-    if (!r?.ok) notaPw.textContent = "No se pudo guardar (cifrado o datos incompletos).";
-    void cargarPasswordsLive();
-  });
-  const generarPw = document.createElement("button");
-  generarPw.type = "button";
-  generarPw.className = "barry-secondary";
-  generarPw.textContent = "Generar contraseña";
-  generarPw.addEventListener("click", async () => {
-    const r = await api.passwords?.generate?.({ longitud: 20 });
-    if (!r?.ok || !r.password) {
-      notaPw.textContent = "No se pudo generar la contraseña.";
+  const estadoPw = document.createElement("p");
+  estadoPw.className = "barry-setting-status";
+  estadoPw.setAttribute("role", "status");
+  estadoPw.setAttribute("aria-live", "polite");
+  const cuerpoPw = document.createElement("div");
+  cuerpoPw.className = "barry-pw-body";
+  passwords.append(notaPw, estadoPw, cuerpoPw);
+
+  const decirPw = (texto) => { estadoPw.textContent = texto || ""; };
+  const botonPw = (texto, clase = "barry-secondary") => {
+    const boton = document.createElement("button");
+    boton.type = "button";
+    boton.className = clase;
+    boton.textContent = texto;
+    return boton;
+  };
+  const campoPw = (etiqueta, tipo, placeholder) => {
+    const label = document.createElement("label");
+    label.textContent = etiqueta;
+    const input = document.createElement("input");
+    input.type = tipo;
+    input.placeholder = placeholder || "";
+    input.autocomplete = tipo === "password" ? "new-password" : "off";
+    label.appendChild(input);
+    return { label, input };
+  };
+  const filaPw = (...elementos) => {
+    const fila = document.createElement("div");
+    fila.className = "barry-setting-inline";
+    fila.append(...elementos);
+    return fila;
+  };
+
+  async function importarCsvPw() {
+    decirPw("Esperando archivo CSV…");
+    const r = await api.passwords?.importCsv?.();
+    if (!r?.ok) {
+      decirPw(r?.error === "cancelado" ? "" : mensajeErrorBoveda(r?.error));
       return;
     }
-    try { await navigator.clipboard.writeText(r.password); } catch { /* sin portapapeles */ }
-    notaPw.textContent = `Contraseña copiada (${r.fuerza?.nivel || "fuerte"}, ${r.fuerza?.bits || "?"} bits). Pégala al añadir la entrada.`;
-  });
-  void cargarPasswordsLive();
-  passwords.append(notaPw, listaPw, agregarPw, generarPw);
+    const extra = [];
+    if (r.invalidasCsv) extra.push(`${r.invalidasCsv} filas inválidas`);
+    if (r.invalidas) extra.push(`${r.invalidas} entradas inválidas`);
+    if (r.totpInvalidos) extra.push(`${r.totpInvalidos} TOTP inválidos`);
+    if (r.ignoradasCsv) extra.push(`${r.ignoradasCsv} no-login ignoradas`);
+    await refrescarBovedaPw(
+      `Importadas ${r.importadas} · omitidas ${r.omitidas}${extra.length ? ` · ${extra.join(" · ")}` : ""} (${r.formato}).`,
+    );
+  }
+
+  async function exportarCsvPw(formato) {
+    decirPw("Preparando exportación…");
+    const r = await api.passwords?.exportCsv?.(formato);
+    if (!r?.ok) {
+      decirPw(r?.error === "cancelado" ? "" : mensajeErrorBoveda(r?.error));
+      return;
+    }
+    await refrescarBovedaPw(`Exportado en ${r.path}. El CSV no está cifrado; protégelo y bórralo al terminar.`);
+  }
+
+  async function exportarCifradoPw() {
+    decirPw("Preparando exportación cifrada…");
+    const r = await api.passwords?.exportEncrypted?.();
+    if (!r?.ok) {
+      decirPw(r?.error === "cancelado" ? "" : mensajeErrorBoveda(r?.error));
+      return;
+    }
+    await refrescarBovedaPw(`Bóveda cifrada exportada en ${r.path}.`);
+  }
+
+  async function importarCifradoPw() {
+    const password = window.prompt("Contraseña maestra del archivo cifrado");
+    if (!password) return;
+    decirPw("Esperando archivo cifrado…");
+    const r = await api.passwords?.importEncrypted?.(password);
+    if (!r?.ok) {
+      decirPw(r?.error === "cancelado" ? "" : mensajeErrorBoveda(r?.error));
+      return;
+    }
+    await refrescarBovedaPw(`Importadas ${r.importadas} · omitidas ${r.omitidas} desde la bóveda cifrada.`);
+  }
+
+  function pintarCrearBoveda(datos) {
+    notaPw.textContent = "Crea una contraseña maestra. Se deriva con scrypt y cifra la bóveda con AES-256-GCM. No se guarda en claro y no hay recuperación ni sync.";
+    if (datos.migracionPendiente) {
+      const aviso = document.createElement("p");
+      aviso.className = "barry-setting-hint";
+      aviso.textContent = `Al crearla se migrarán ${datos.legadoEntradas} contraseña(s) del almacén anterior; el archivo viejo se conserva como respaldo.`;
+      cuerpoPw.appendChild(aviso);
+    }
+    const form = document.createElement("form");
+    form.className = "barry-pw-form";
+    const pass = campoPw("Contraseña maestra (mínimo 10)", "password", "Frase larga y única");
+    const confirmar = campoPw("Repite la contraseña maestra", "password", "");
+    const acciones = document.createElement("div");
+    acciones.className = "barry-pw-actions";
+    const crear = botonPw("Crear bóveda", "barry-primary");
+    crear.type = "submit";
+    acciones.appendChild(crear);
+    form.append(pass.label, confirmar.label, acciones);
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (pass.input.value !== confirmar.input.value) {
+        decirPw("Las contraseñas maestras no coinciden.");
+        return;
+      }
+      decirPw("Derivando clave…");
+      const r = await api.passwords?.crear?.(pass.input.value);
+      if (!r?.ok) {
+        decirPw(mensajeErrorBoveda(r?.error));
+        return;
+      }
+      const pendientes = (r.legadoFallidas || 0) + (r.legadoInvalidas || 0);
+      const extra = pendientes ? ` ${pendientes} del almacén anterior quedaron pendientes.` : "";
+      await refrescarBovedaPw(`Bóveda creada con ${r.entradas ?? 0} entrada(s).${extra}`);
+    });
+    cuerpoPw.appendChild(form);
+  }
+
+  function pintarDesbloquearBoveda(datos) {
+    notaPw.textContent = `Bóveda bloqueada. Se bloquea automáticamente tras ${Math.max(1, Math.round((datos.lockMs || 300000) / 60000))} min de inactividad.`;
+    const form = document.createElement("form");
+    form.className = "barry-pw-form";
+    const pass = campoPw("Contraseña maestra", "password", "");
+    const acciones = document.createElement("div");
+    acciones.className = "barry-pw-actions";
+    const desbloquear = botonPw("Desbloquear", "barry-primary");
+    desbloquear.type = "submit";
+    acciones.appendChild(desbloquear);
+    form.append(pass.label, acciones);
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      decirPw("Derivando clave…");
+      const r = await api.passwords?.desbloquear?.(pass.input.value);
+      if (!r?.ok) {
+        decirPw(mensajeErrorBoveda(r?.error));
+        pass.input.select();
+        return;
+      }
+      await refrescarBovedaPw(`Bóveda desbloqueada (${r.entradas ?? 0} entradas).`);
+    });
+    cuerpoPw.appendChild(form);
+    pass.input.focus();
+  }
+
+  function pintarBovedaAbierta(datos) {
+    notaPw.textContent = "Bóveda local desbloqueada. Sin sync; la llave solo vive mientras la sesión está desbloqueada.";
+    const acciones = filaPw();
+    const bloquear = botonPw("Bloquear ahora");
+    bloquear.addEventListener("click", async () => {
+      await api.passwords?.bloquear?.();
+      await refrescarBovedaPw("Bóveda bloqueada.");
+    });
+    acciones.appendChild(bloquear);
+    if (datos.legadoPendiente) {
+      const migrar = botonPw(`Migrar ${datos.legadoEntradas} del almacén anterior`);
+      migrar.addEventListener("click", async () => {
+        decirPw("Migrando almacén anterior…");
+        const r = await api.passwords?.migrarLegado?.();
+        if (!r?.ok) {
+          decirPw(mensajeErrorBoveda(r?.error));
+          return;
+        }
+        const extra = r.fallidas ? ` · ${r.fallidas} sin descifrar` : "";
+        await refrescarBovedaPw(`Migradas ${r.importadas} · omitidas ${r.omitidas}${extra}.`);
+      });
+      acciones.appendChild(migrar);
+    }
+    // Higiene: recordatorio local de contraseñas a revisar.
+    api.passwords?.hygiene?.().then((alertas) => {
+      if (!Array.isArray(alertas) || !alertas.length) return;
+      const porTipo = {};
+      for (const a of alertas) porTipo[a.tipo] = (porTipo[a.tipo] || 0) + 1;
+      const etiquetas = { antigua: "viejas", reutilizada: "reutilizadas", debil: "débiles" };
+      const partes = Object.entries(porTipo).map(([t, n]) => `${n} ${etiquetas[t] || t}`);
+      const badge = document.createElement("span");
+      badge.className = "barry-pw-hygiene";
+      badge.textContent = `Revisar: ${partes.join(" · ")}`;
+      acciones.appendChild(badge);
+    }).catch(() => {});
+    cuerpoPw.appendChild(acciones);
+
+    const lista = document.createElement("div");
+    lista.className = "barry-setting-list";
+    if (!datos.entradas.length) {
+      const vacio = document.createElement("p");
+      vacio.className = "barry-setting-hint";
+      vacio.textContent = "La bóveda está vacía. Añade una entrada o importa un CSV.";
+      lista.appendChild(vacio);
+    }
+    for (const entrada of datos.entradas) {
+      const fila = document.createElement("div");
+      fila.className = "barry-setting-row";
+      const texto = document.createElement("span");
+      texto.textContent = `${entrada.name || entrada.origin} · ${entrada.username || "sin usuario"}`;
+      texto.title = entrada.origin;
+      fila.appendChild(texto);
+
+      if (entrada.tieneTotp) {
+        const codigo = document.createElement("span");
+        codigo.className = "barry-setting-status";
+        codigo.textContent = "TOTP";
+        const ver = botonPw("Ver TOTP");
+        ver.addEventListener("click", async () => {
+          const r = await api.passwords?.totp?.(entrada.id);
+          if (!r?.ok) {
+            codigo.textContent = mensajeErrorBoveda(r?.error);
+            return;
+          }
+          let restantes = r.restantes;
+          codigo.textContent = `${r.code} · ${restantes}s`;
+          const intervalo = setInterval(() => {
+            restantes -= 1;
+            if (restantes <= 0) {
+              clearInterval(intervalo);
+              codigo.textContent = "Código expirado; pulsa Ver TOTP.";
+              return;
+            }
+            codigo.textContent = `${r.code} · ${restantes}s`;
+          }, 1000);
+          temporizadoresPasswords.push(intervalo);
+        });
+        fila.append(codigo, ver);
+      }
+
+      const quitar = botonPw("Eliminar");
+      quitar.addEventListener("click", async () => {
+        const r = await api.passwords?.remove?.(entrada.id);
+        if (!r?.ok) {
+          decirPw(mensajeErrorBoveda(r?.error));
+          return;
+        }
+        await refrescarBovedaPw(`Eliminada: ${entrada.name || entrada.origin}.`);
+      });
+      fila.appendChild(quitar);
+      lista.appendChild(fila);
+    }
+    cuerpoPw.appendChild(lista);
+
+    const form = document.createElement("form");
+    form.className = "barry-pw-form";
+    const sitio = campoPw("Sitio", "text", "https://…");
+    const usuario = campoPw("Usuario", "text", "ana@ejemplo.com");
+    const pass = campoPw("Contraseña", "password", "");
+    const totp = campoPw("TOTP opcional", "text", "otpauth://totp/…");
+    const accionesForm = document.createElement("div");
+    accionesForm.className = "barry-pw-actions";
+    const generar = botonPw("Generar");
+    const verificar = botonPw("Verificar HIBP");
+    const guardar = botonPw("Guardar", "barry-primary");
+    guardar.type = "submit";
+    generar.addEventListener("click", async () => {
+      const r = await api.passwords?.generate?.({ longitud: 20 });
+      if (!r?.ok || !r.password) {
+        decirPw("No se pudo generar la contraseña.");
+        return;
+      }
+      pass.input.value = r.password;
+      decirPw(`Generada (${r.fuerza?.nivel || "?"}, ${r.fuerza?.bits || "?"} bits). Puedes guardarla o verificarla en HIBP.`);
+    });
+    verificar.addEventListener("click", async () => {
+      const valor = pass.input.value;
+      if (!valor) {
+        decirPw("Escribe o genera una contraseña antes de verificar.");
+        return;
+      }
+      decirPw("Verificando con k-anonymity: solo se envía el prefijo SHA-1…");
+      const r = await api.passwords?.hibp?.(valor);
+      if (!r?.ok) {
+        decirPw(mensajeErrorBoveda(r?.error));
+        return;
+      }
+      if (r.comprometida) {
+        decirPw(`Filtrada ${Number(r.conteo).toLocaleString("es-MX")} veces en HIBP. No la uses.`);
+      } else {
+        decirPw("No aparece en la base de HIBP (k-anonymity, sin enviar la contraseña).");
+      }
+    });
+    accionesForm.append(generar, verificar, guardar);
+    form.append(sitio.label, usuario.label, pass.label, totp.label, accionesForm);
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const r = await api.passwords?.save?.({
+        origin: sitio.input.value,
+        username: usuario.input.value,
+        password: pass.input.value,
+        totp: totp.input.value,
+      });
+      if (!r?.ok) {
+        decirPw(mensajeErrorBoveda(r?.error));
+        return;
+      }
+      await refrescarBovedaPw(`Guardada: ${sitio.input.value}.`);
+    });
+    cuerpoPw.appendChild(form);
+
+    const archivos = filaPw();
+    const importar = botonPw("Importar CSV…");
+    const chrome = botonPw("Exportar Chrome CSV…");
+    const bitwarden = botonPw("Exportar Bitwarden CSV…");
+    const cifrado = botonPw("Exportar cifrado…");
+    const importarCifrado = botonPw("Importar cifrado…");
+    importar.addEventListener("click", () => void importarCsvPw());
+    chrome.addEventListener("click", () => void exportarCsvPw("chrome"));
+    bitwarden.addEventListener("click", () => void exportarCsvPw("bitwarden"));
+    cifrado.addEventListener("click", () => void exportarCifradoPw());
+    importarCifrado.addEventListener("click", () => void importarCifradoPw());
+    archivos.append(importar, chrome, bitwarden, cifrado, importarCifrado);
+    cuerpoPw.appendChild(archivos);
+
+    const aviso = document.createElement("p");
+    aviso.className = "barry-setting-hint";
+    aviso.textContent = "Los CSV se exportan sin cifrar (compatibles con Chrome y Bitwarden). La exportación cifrada usa tu contraseña maestra.";
+    cuerpoPw.appendChild(aviso);
+  }
+
+  async function refrescarBovedaPw(mensaje = "") {
+    limpiarTemporizadoresPasswords();
+    const datos = await api.passwords?.status?.();
+    if (!datos) {
+      notaPw.textContent = "La bóveda no está disponible.";
+      return;
+    }
+    cuerpoPw.textContent = "";
+    decirPw(mensaje);
+    if (!datos.existe) {
+      pintarCrearBoveda(datos);
+      return;
+    }
+    if (datos.bloqueada) {
+      pintarDesbloquearBoveda(datos);
+      return;
+    }
+    pintarBovedaAbierta(datos);
+  }
+
+  void refrescarBovedaPw();
 
   const idioma = tarjetaSettings("Idioma");
   const selectIdioma = document.createElement("select");
@@ -956,13 +1745,13 @@ function pintarSettings(data) {
   const filaAuto = document.createElement("label");
   filaAuto.className = "barry-setting-row";
   const textoAuto = document.createElement("span");
-  textoAuto.textContent = "Abrir Barry al iniciar sesión";
+  textoAuto.textContent = "Abrir Juxy al iniciar sesión";
   const checkAuto = document.createElement("input");
   checkAuto.type = "checkbox";
   checkAuto.id = "settings-autostart";
   const estadoAuto = document.createElement("p");
   estadoAuto.className = "barry-setting-hint";
-  estadoAuto.textContent = "Opcional. Barry no se registra solo.";
+  estadoAuto.textContent = "Opcional. Juxy no se registra solo.";
   checkAuto.addEventListener("change", async () => {
     const ok = await api.startup?.set?.(checkAuto.checked);
     const activo = ok === true ? await api.startup?.get?.() : false;
@@ -1017,7 +1806,7 @@ function pintarSettings(data) {
   const archivosCard = tarjetaSettings("Archivos locales");
   const notaArchivos = document.createElement("p");
   notaArchivos.className = "barry-setting-hint";
-  notaArchivos.textContent = "Barry solo ve las carpetas que conectes. Lee texto acotado y no sube nada a la nube.";
+  notaArchivos.textContent = "Juxy solo ve las carpetas que conectes. Lee texto acotado y no sube nada a la nube.";
   const filaArchivos = document.createElement("div");
   filaArchivos.className = "barry-setting-inline";
   const conectarCarpeta = document.createElement("button");
@@ -1131,7 +1920,7 @@ function pintarSettings(data) {
   tipoTarea.className = "barry-setting-select";
   for (const [valor, etiqueta] of [
     ["open_url", "Abrir URL"],
-    ["search", "Buscar en Barry"],
+    ["search", "Buscar en Juxy"],
     ["notify", "Recordatorio"],
   ]) {
     const opcion = document.createElement("option");
@@ -1171,7 +1960,7 @@ function pintarSettings(data) {
       tipoTarea.value === "open_url"
         ? "https://juxa.io"
         : tipoTarea.value === "search"
-          ? "pregunta para Barry Search"
+          ? "pregunta para Juxy Search"
           : "mensaje del recordatorio";
   });
   async function cargarTareas() {
@@ -1240,7 +2029,7 @@ function pintarSettings(data) {
   const dispositivoCard = tarjetaSettings("Dispositivo");
   const notaDispositivo = document.createElement("p");
   notaDispositivo.className = "barry-setting-hint";
-  notaDispositivo.textContent = "ID local para emparejar Barry con tu cuenta o panel. No contiene secretos.";
+  notaDispositivo.textContent = "ID local para emparejar Juxy con tu cuenta o panel. No contiene secretos.";
   const filaDispositivo = document.createElement("div");
   filaDispositivo.className = "barry-setting-inline";
   const codigoDispositivo = document.createElement("code");
@@ -1292,7 +2081,7 @@ function pintarSettings(data) {
     accionActualizacion.hidden = true;
 
     if (deshabilitado) {
-      notaActualizaciones.textContent = "Actualizaciones deshabilitadas: no hay BARRY_UPDATE_FEED configurado. Barry no consulta GitHub ni descarga nada.";
+      notaActualizaciones.textContent = "Actualizaciones deshabilitadas: no hay BARRY_UPDATE_FEED configurado. Juxy no consulta GitHub ni descarga nada.";
       botonComprobar.textContent = "Sin feed";
       estadoActualizaciones.textContent = "";
     } else if (estadoUpdater.state === "checking") {
@@ -1316,7 +2105,7 @@ function pintarSettings(data) {
       accionActualizacion.textContent = "Reiniciar e instalar";
       estadoActualizaciones.textContent = estadoUpdater.feed || "";
     } else if (estadoUpdater.state === "not-available") {
-      notaActualizaciones.textContent = "Barry está al día.";
+      notaActualizaciones.textContent = "Juxy está al día.";
       botonComprobar.textContent = "Comprobar ahora";
       estadoActualizaciones.textContent = estadoUpdater.feed || "";
     } else if (estadoUpdater.state === "error") {
@@ -1324,7 +2113,7 @@ function pintarSettings(data) {
       botonComprobar.textContent = "Comprobar ahora";
       estadoActualizaciones.textContent = estadoUpdater.feed || "";
     } else {
-      notaActualizaciones.textContent = "Listo para comprobar el feed de JUXA. Barry avisa cuando haya una actualización.";
+      notaActualizaciones.textContent = "Listo para comprobar el feed de JUXA. Juxy avisa cuando haya una actualización.";
       botonComprobar.textContent = "Comprobar ahora";
       estadoActualizaciones.textContent = estadoUpdater.feed || "";
     }
@@ -1386,9 +2175,15 @@ function pintarSettings(data) {
   abrirCarpetaExtensiones.type = "button";
   abrirCarpetaExtensiones.className = "barry-secondary";
   abrirCarpetaExtensiones.textContent = "Abrir carpeta";
+  const abrirMarketplace = document.createElement("button");
+  abrirMarketplace.type = "button";
+  abrirMarketplace.className = "barry-secondary";
+  abrirMarketplace.textContent = "Marketplace…";
+  abrirMarketplace.addEventListener("click", () => void api.extensions?.openMarketplace?.());
   const estadoExtensiones = document.createElement("span");
   estadoExtensiones.className = "barry-setting-status";
   filaExtensiones.append(
+    abrirMarketplace,
     instalarCarpeta,
     instalarZip,
     abrirCarpetaExtensiones,
@@ -1623,8 +2418,8 @@ function pintarSettings(data) {
     ["⌘W", "Cerrar pestaña"],
     ["⌘R", "Recargar"],
     ["⌘[ / ⌘]", "Atrás / adelante"],
-    ["⌘⇧M", "Menú de Barry"],
-    ["⌘⇧J", "Mostrar u ocultar Barry"],
+    ["⌘⇧M", "Menú de Juxy"],
+    ["⌘⇧J", "Mostrar u ocultar Juxy"],
     ["⌘,", "Ajustes"],
   ]) {
     const filaAtajo = document.createElement("div");
@@ -1637,7 +2432,7 @@ function pintarSettings(data) {
   const acerca = tarjetaSettings("Acerca de");
   const version = document.createElement("p");
   version.className = "barry-setting-hint";
-  version.textContent = "Barry by JUXA · navegador de trabajo · JX Labs.";
+  version.textContent = "Juxy by JUXA · navegador de trabajo · JX Labs.";
   acerca.appendChild(version);
 
   body.append(
@@ -1646,6 +2441,7 @@ function pintarSettings(data) {
     apariencia,
     busqueda,
     privacidad,
+    permisos,
     passwords,
     archivosCard,
     tareasCard,
@@ -1671,13 +2467,14 @@ async function abrirAjustesModal() {
   void api.info?.().then((info) => {
     const version = $("settings-version");
     if (version && info?.version) {
-      version.textContent = `Barry by JUXA · v${info.version}`;
+      version.textContent = `Juxy by JUXA · v${info.version}`;
     }
   });
 }
 
 async function cerrarAjustes() {
   if ($("settings-modal").hidden) return;
+  limpiarTemporizadoresPasswords();
   $("settings-modal").hidden = true;
   pintarActualizacionActiva = null;
   await api.panel.close();
@@ -1704,6 +2501,12 @@ function atraparFocoModal(event) {
 
 async function iniciar() {
   aplicarTema(temaGuardado(), false);
+  // Aplicar la preferencia guardada antes del primer repintado del strip.
+  try {
+    if (localStorage.getItem("barry-reduce-motion") === "yes") {
+      document.documentElement.dataset.reduceMotion = "true";
+    }
+  } catch { /* sin storage */ }
   window.matchMedia?.("(prefers-color-scheme: dark)").addEventListener?.("change", actualizarBotonTema);
   aplicarEstado(await api.tabs.list());
   api.tabs.onUpdate(aplicarEstado);
@@ -1766,8 +2569,23 @@ async function iniciar() {
 
   $("back").addEventListener("click", () => api.back());
   $("forward").addEventListener("click", () => api.forward());
-  $("reload").addEventListener("click", () => api.reload());
-  $("new-tab").addEventListener("click", () => api.tabs.new());
+  $("reload").addEventListener("click", () => {
+    const r = $("reload");
+    if (r && r.classList.contains("is-loading")) api.stop?.();
+    else api.reload();
+  });
+  // Chrome parity: atrás/adelante deshabilitados sin historial; recargar↔detener.
+  api.onNavState?.((s) => {
+    const back = $("back"), fwd = $("forward"), reload = $("reload");
+    if (back) back.disabled = !s.canGoBack;
+    if (fwd) fwd.disabled = !s.canGoForward;
+    if (reload) {
+      reload.classList.toggle("is-loading", Boolean(s.loading));
+      const label = s.loading ? "Detener" : "Recargar";
+      reload.setAttribute("aria-label", label);
+      reload.title = label;
+    }
+  });
   $("bookmark").addEventListener("click", async () => {
     const tab = activa();
     if (!tab) return;
@@ -1776,6 +2594,45 @@ async function iniciar() {
   });
   $("history").addEventListener("click", () => void abrirDrawer("history"));
   $("downloads").addEventListener("click", () => void abrirDrawer("downloads"));
+
+  // Buscar en pestañas (Cmd/Ctrl+Shift+A): overlay con filtro y Enter.
+  window.barry?.tabs?.onSearch?.(() => {
+    const overlay = document.createElement("div");
+    overlay.className = "tab-search";
+    overlay.setAttribute("role", "dialog");
+    overlay.setAttribute("aria-label", "Buscar en pestañas");
+    const input = document.createElement("input");
+    input.type = "search";
+    input.placeholder = "Buscar en pestañas…";
+    input.setAttribute("aria-label", "Buscar en pestañas");
+    const lista = document.createElement("div");
+    lista.className = "tab-search-list";
+    overlay.append(input, lista);
+    document.body.appendChild(overlay);
+    const todas = () => [...document.querySelectorAll(".barry-tab")];
+    const pintar = (filtro) => {
+      lista.textContent = "";
+      for (const tab of todas()) {
+        const texto = tab.textContent || "";
+        if (filtro && !texto.toLowerCase().includes(filtro.toLowerCase())) continue;
+        const b = document.createElement("button");
+        b.type = "button";
+        b.role = "option";
+        b.textContent = texto;
+        b.addEventListener("click", () => { tab.click(); overlay.remove(); });
+        lista.appendChild(b);
+      }
+    };
+    input.addEventListener("input", () => pintar(input.value));
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        const primero = lista.querySelector("button");
+        if (primero) primero.click();
+      } else if (e.key === "Escape") overlay.remove();
+    });
+    pintar("");
+    input.focus();
+  });
   $("settings").addEventListener("click", () => void abrirAjustesModal());
   $("account").addEventListener("click", () =>
     void (api.login ? api.login() : api.tabs.new(JXMAIL_URL)),
@@ -1862,9 +2719,22 @@ async function iniciar() {
     if (!findCount) return;
     findCount.textContent = r?.total ? `${r.activo}/${r.total}` : "0/0";
   });
+  api.passwords?.onLocked?.(() => {
+    if (!$("settings-modal").hidden) void abrirAjustesModal();
+  });
+  let ultimoToqueBoveda = 0;
+  const tocarActividadBoveda = () => {
+    const ahora = Date.now();
+    if (ahora - ultimoToqueBoveda < 30000) return;
+    ultimoToqueBoveda = ahora;
+    void api.passwords?.touch?.();
+  };
+  document.addEventListener("pointerdown", tocarActividadBoveda, { passive: true });
+  document.addEventListener("keydown", tocarActividadBoveda);
   document.addEventListener("keydown", (event) => {
     const mod = event.metaKey || event.ctrlKey;
     if (mod && event.key.toLowerCase() === "f") { event.preventDefault(); abrirFind(); return; }
+    if (mod && event.key.toLowerCase() === "k") { event.preventDefault(); abrirPaleta(); return; }
     if (event.key === "Escape" && findBar && !findBar.hidden) { event.preventDefault(); cerrarFind(); return; }
     if (mod && (event.key === "+" || event.key === "=")) { event.preventDefault(); void api.setZoom?.(0.5); return; }
     if (mod && event.key === "-") { event.preventDefault(); void api.setZoom?.(-0.5); return; }
@@ -1872,10 +2742,80 @@ async function iniciar() {
     if (mod && event.key.toLowerCase() === "p") { event.preventDefault(); void api.print?.(); return; }
     if (mod && event.key.toLowerCase() === "s") { event.preventDefault(); void api.savePage?.(); }
   });
+
+  // Paleta de comandos (Cmd/Ctrl+K)
+  const paletteEl = $("palette");
+  const paletteInput = $("palette-input");
+  const paletteList = $("palette-list");
+  let paletteSel = 0;
+  let paletteItems = [];
+  function marcarPaleta() {
+    [...paletteList.children].forEach((li, i) => li.setAttribute("aria-selected", i === paletteSel ? "true" : "false"));
+  }
+  async function pintarPaleta(q) {
+    paletteItems = (await api.palette.list(q)) || [];
+    paletteSel = 0;
+    paletteList.innerHTML = "";
+    paletteItems.forEach((a, i) => {
+      const li = document.createElement("li");
+      li.textContent = a.label;
+      li.setAttribute("role", "option");
+      li.addEventListener("click", () => ejecutarPaleta(i));
+      paletteList.appendChild(li);
+    });
+    marcarPaleta();
+  }
+  function ejecutarPaleta(i) {
+    const a = paletteItems[i];
+    if (!a) return;
+    cerrarPaleta();
+    void api.palette.ejecutar(a.id);
+  }
+  function abrirPaleta() {
+    if (!paletteEl) return;
+    paletteEl.hidden = false;
+    paletteInput.value = "";
+    void pintarPaleta("");
+    paletteInput.focus();
+  }
+  function cerrarPaleta() { if (paletteEl) paletteEl.hidden = true; }
+  if (paletteInput) {
+    paletteInput.addEventListener("input", () => void pintarPaleta(paletteInput.value));
+    paletteInput.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") { e.preventDefault(); cerrarPaleta(); }
+      else if (e.key === "ArrowDown") { e.preventDefault(); paletteSel = Math.min(paletteItems.length - 1, paletteSel + 1); marcarPaleta(); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); paletteSel = Math.max(0, paletteSel - 1); marcarPaleta(); }
+      else if (e.key === "Enter") { e.preventDefault(); ejecutarPaleta(paletteSel); }
+    });
+  }
   $("settings-close").addEventListener("click", () => void cerrarAjustes());
   document.querySelectorAll("[data-settings-close]").forEach((el) => {
     el.addEventListener("click", () => void cerrarAjustes());
   });
+  // Modo lectura: overlay con el artículo extraído por el proceso main.
+  const readerModal = $("reader-modal");
+  function cerrarReader() {
+    if (readerModal) readerModal.hidden = true;
+    void api.reader?.close?.();
+  }
+  function pintarReader(data) {
+    if (!readerModal) return;
+    const titulo = $("reader-title");
+    const meta = $("reader-meta");
+    const contenido = $("reader-content");
+    if (titulo) titulo.textContent = data?.titulo || "Artículo";
+    if (meta) meta.textContent = data ? [data.autor, data.host].filter(Boolean).join(" · ") || "Modo lectura" : "";
+    if (data?.noDisponible) contenido.textContent = "El modo lectura está disponible en páginas web (http/https).";
+    else if (data?.sinContenido) contenido.textContent = "No se pudo extraer un artículo de esta página.";
+    else if (data?.error) contenido.textContent = "No se pudo abrir el modo lectura.";
+    else contenido.innerHTML = data?.html || "<p>Sin contenido.</p>";
+    readerModal.hidden = false;
+  }
+  $("reader-close")?.addEventListener("click", cerrarReader);
+  document.querySelectorAll("[data-reader-close]").forEach((el) => {
+    el.addEventListener("click", cerrarReader);
+  });
+  api.reader?.onShow?.(pintarReader);
   if (api.theme) {
     void api.theme().then((t) => {
       if (t?.dark !== undefined) document.documentElement.dataset.theme = t.dark ? "dark" : "light";
@@ -1909,6 +2849,10 @@ async function iniciar() {
         void cerrarDrawer();
         return;
       }
+      if (!$("reader-modal").hidden) {
+        cerrarReader();
+        return;
+      }
     }
     if (!$("settings-modal").hidden) {
       atraparFocoModal(event);
@@ -1935,5 +2879,5 @@ async function iniciar() {
 }
 
 iniciar().catch((error) => {
-  console.error("Barry shell no pudo iniciar", error);
+  console.error("Juxy shell no pudo iniciar", error);
 });

@@ -1,0 +1,96 @@
+{
+  "date": "2026-12-07",
+  "okNueva": true,
+  "sesionAntesQuit": {
+    "version": 2,
+    "windows": [
+      {
+        "bounds": {
+          "x": 61,
+          "y": 67,
+          "width": 1391,
+          "height": 779
+        },
+        "tabs": [
+          {
+            "url": "https://example.com/",
+            "pinned": false,
+            "grupo": null,
+            "muted": false
+          }
+        ],
+        "activeIndex": 0
+      },
+      {
+        "bounds": {
+          "x": 240,
+          "y": 175,
+          "width": 1089,
+          "height": 620
+        },
+        "tabs": [
+          {
+            "url": "https://example.org/",
+            "pinned": false,
+            "grupo": null,
+            "muted": false
+          }
+        ],
+        "activeIndex": 0
+      }
+    ]
+  },
+  "sesionDespuesQuit": {
+    "version": 2,
+    "windows": [
+      {
+        "bounds": {
+          "x": 61,
+          "y": 67,
+          "width": 1391,
+          "height": 779
+        },
+        "tabs": [
+          {
+            "url": "https://example.com/",
+            "pinned": false,
+            "grupo": null,
+            "muted": false
+          }
+        ],
+        "activeIndex": 0
+      },
+      {
+        "bounds": {
+          "x": 240,
+          "y": 175,
+          "width": 1089,
+          "height": 620
+        },
+        "tabs": [
+          {
+            "url": "https://example.org/",
+            "pinned": false,
+            "grupo": null,
+            "muted": false
+          }
+        ],
+        "activeIndex": 0
+      }
+    ]
+  },
+  "ventanasEnSesion": 2,
+  "urlsAntesQuit": [
+    "file:///Users/adnduarte/juxa-barry/src/renderer/index.html",
+    "file:///Users/adnduarte/juxa-barry/src/renderer/index.html",
+    "https://example.com/",
+    "https://example.org/"
+  ],
+  "urlsRelanzado": [
+    "file:///Users/adnduarte/juxa-barry/src/renderer/index.html",
+    "file:///Users/adnduarte/juxa-barry/src/renderer/index.html",
+    "https://example.com/",
+    "https://example.org/"
+  ],
+  "shellsRelanzado": 2
+}

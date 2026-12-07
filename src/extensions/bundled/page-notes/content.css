@@ -1,0 +1,70 @@
+.juxy-notes-btn {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 2147483647;
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid rgba(120, 120, 120, 0.4);
+  border-radius: 999px;
+  background: rgba(24, 22, 20, 0.82);
+  color: #fff;
+  font: 600 11px/1 system-ui, -apple-system, "Segoe UI", sans-serif;
+  cursor: pointer;
+  box-shadow: 0 6px 18px -8px rgba(0, 0, 0, 0.55);
+}
+.juxy-notes-btn:hover { background: rgba(11, 142, 233, 0.92); }
+.juxy-notes-panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 320px;
+  max-width: 90vw;
+  z-index: 2147483646;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  color: #191712;
+  border-left: 1px solid rgba(0, 0, 0, 0.12);
+  box-shadow: -18px 0 40px -28px rgba(0, 0, 0, 0.5);
+  font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+.juxy-notes-panel[hidden] { display: none; }
+.juxy-notes-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border-bottom: 1px solid #eee;
+}
+.juxy-notes-head strong { font-size: 13px; }
+.juxy-notes-close {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  color: #777;
+  font: 600 16px/1 system-ui, sans-serif;
+}
+.juxy-notes-close:hover { color: #000; }
+.juxy-notes-panel textarea {
+  flex: 1;
+  resize: none;
+  border: 0;
+  outline: 0;
+  padding: 14px;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+}
+.juxy-notes-hint {
+  padding: 8px 14px;
+  border-top: 1px solid #eee;
+  color: #888;
+  font-size: 11px;
+}
+@media (prefers-color-scheme: dark) {
+  .juxy-notes-panel { background: #242220; color: #f5f2ee; border-left-color: rgba(255, 255, 255, 0.1); }
+  .juxy-notes-head { border-bottom-color: #333; }
+  .juxy-notes-hint { border-top-color: #333; color: #999; }
+}

@@ -1,0 +1,366 @@
+{
+  "version": 1,
+  "notes": "Set dorado de entidades oficiales MX. expectedUrl es el destino del sitio oficial (tarjeta oficial); la evaluación P@5/MRR es sobre resultados orgánicos del BFF.",
+  "queries": [
+    {
+      "id": "scjn",
+      "query": "scjn",
+      "expectedUrl": "https://www.scjn.gob.mx/",
+      "kind": "legal"
+    },
+    {
+      "id": "scjn-largo",
+      "query": "suprema corte de justicia de la nación",
+      "expectedUrl": "https://www.scjn.gob.mx/",
+      "kind": "legal"
+    },
+    {
+      "id": "corteidh",
+      "query": "corte idh",
+      "expectedUrl": "https://www.corteidh.or.cr/",
+      "kind": "legal"
+    },
+    {
+      "id": "corteidh-largo",
+      "query": "corte interamericana de derechos humanos",
+      "expectedUrl": "https://www.corteidh.or.cr/",
+      "kind": "legal"
+    },
+    {
+      "id": "dof",
+      "query": "dof",
+      "expectedUrl": "https://www.dof.gob.mx/",
+      "kind": "legal"
+    },
+    {
+      "id": "dof-largo",
+      "query": "diario oficial de la federación",
+      "expectedUrl": "https://www.dof.gob.mx/",
+      "kind": "legal"
+    },
+    {
+      "id": "sat",
+      "query": "sat",
+      "expectedUrl": "https://www.sat.gob.mx/",
+      "kind": "fiscal"
+    },
+    {
+      "id": "sat-largo",
+      "query": "servicio de administración tributaria",
+      "expectedUrl": "https://www.sat.gob.mx/",
+      "kind": "fiscal"
+    },
+    {
+      "id": "ine",
+      "query": "ine",
+      "expectedUrl": "https://www.ine.mx/",
+      "kind": "electoral"
+    },
+    {
+      "id": "ine-largo",
+      "query": "instituto nacional electoral",
+      "expectedUrl": "https://www.ine.mx/",
+      "kind": "electoral"
+    },
+    {
+      "id": "cndh",
+      "query": "cndh",
+      "expectedUrl": "https://www.cndh.org.mx/",
+      "kind": "derechos"
+    },
+    {
+      "id": "cndh-largo",
+      "query": "comisión nacional de los derechos humanos",
+      "expectedUrl": "https://www.cndh.org.mx/",
+      "kind": "derechos"
+    },
+    {
+      "id": "banxico",
+      "query": "banxico",
+      "expectedUrl": "https://www.banxico.org.mx/",
+      "kind": "financiero"
+    },
+    {
+      "id": "banxico-largo",
+      "query": "banco de méxico",
+      "expectedUrl": "https://www.banxico.org.mx/",
+      "kind": "financiero"
+    },
+    {
+      "id": "profeco",
+      "query": "profeco",
+      "expectedUrl": "https://www.profeco.gob.mx/",
+      "kind": "consumidor"
+    },
+    {
+      "id": "profeco-largo",
+      "query": "procuraduría federal del consumidor",
+      "expectedUrl": "https://www.profeco.gob.mx/",
+      "kind": "consumidor"
+    },
+    {
+      "id": "imss",
+      "query": "imss",
+      "expectedUrl": "https://www.imss.gob.mx/",
+      "kind": "salud"
+    },
+    {
+      "id": "issste",
+      "query": "issste",
+      "expectedUrl": "https://www.issste.gob.mx/",
+      "kind": "salud"
+    },
+    {
+      "id": "inegi",
+      "query": "inegi",
+      "expectedUrl": "https://www.inegi.org.mx/",
+      "kind": "estadistica"
+    },
+    {
+      "id": "inai",
+      "query": "inai",
+      "expectedUrl": "https://www.inai.org.mx/",
+      "kind": "transparencia"
+    },
+    {
+      "id": "condusef",
+      "query": "condusef",
+      "expectedUrl": "https://www.condusef.gob.mx/",
+      "kind": "financiero"
+    },
+    {
+      "id": "cofepris",
+      "query": "cofepris",
+      "expectedUrl": "https://www.gob.mx/cofepris",
+      "kind": "salud"
+    },
+    {
+      "id": "diputados",
+      "query": "cámara de diputados",
+      "expectedUrl": "https://www.diputados.gob.mx/",
+      "kind": "legislativo"
+    },
+    {
+      "id": "senado",
+      "query": "senado de la república",
+      "expectedUrl": "https://www.senado.gob.mx/",
+      "kind": "legislativo"
+    },
+    {
+      "id": "presidencia",
+      "query": "presidencia de la república",
+      "expectedUrl": "https://www.gob.mx/presidencia",
+      "kind": "gobierno"
+    },
+    {
+      "id": "economia",
+      "query": "secretaría de economía",
+      "expectedUrl": "https://www.gob.mx/se",
+      "kind": "gobierno"
+    },
+    {
+      "id": "salud",
+      "query": "secretaría de salud",
+      "expectedUrl": "https://www.gob.mx/salud",
+      "kind": "salud"
+    },
+    {
+      "id": "conahcyt",
+      "query": "conahcyt",
+      "expectedUrl": "https://conahcyt.mx/",
+      "kind": "ciencia"
+    },
+    {
+      "id": "guardia",
+      "query": "guardia nacional",
+      "expectedUrl": "https://www.gob.mx/guardia-nacional",
+      "kind": "seguridad"
+    },
+    {
+      "id": "sre",
+      "query": "secretaría de relaciones exteriores",
+      "expectedUrl": "https://www.gob.mx/sre",
+      "kind": "gobierno"
+    },
+    {
+      "id": "sat-facturacion",
+      "query": "sat facturación",
+      "expectedUrl": "https://www.sat.gob.mx/",
+      "kind": "fiscal"
+    },
+    {
+      "id": "sat-citas",
+      "query": "sat citas",
+      "expectedUrl": "https://www.sat.gob.mx/",
+      "kind": "fiscal"
+    },
+    {
+      "id": "dof-reforma",
+      "query": "dof reforma",
+      "expectedUrl": "https://www.dof.gob.mx/",
+      "kind": "legal"
+    },
+    {
+      "id": "scjn-amparo",
+      "query": "scjn amparo",
+      "expectedUrl": "https://www.scjn.gob.mx/",
+      "kind": "legal"
+    },
+    {
+      "id": "corteidh-sentencia",
+      "query": "corte idh sentencia",
+      "expectedUrl": "https://www.corteidh.or.cr/",
+      "kind": "legal"
+    },
+    {
+      "id": "ine-credencial",
+      "query": "ine credencial",
+      "expectedUrl": "https://www.ine.mx/",
+      "kind": "electoral"
+    },
+    {
+      "id": "cndh-queja",
+      "query": "cndh queja",
+      "expectedUrl": "https://www.cndh.org.mx/",
+      "kind": "derechos"
+    },
+    {
+      "id": "banxico-tipo-cambio",
+      "query": "banxico tipo de cambio",
+      "expectedUrl": "https://www.banxico.org.mx/",
+      "kind": "financiero"
+    },
+    {
+      "id": "profeco-queja",
+      "query": "profeco queja",
+      "expectedUrl": "https://www.profeco.gob.mx/",
+      "kind": "consumidor"
+    },
+    {
+      "id": "imss-cita",
+      "query": "imss cita",
+      "expectedUrl": "https://www.imss.gob.mx/",
+      "kind": "salud"
+    },
+    {
+      "id": "issste-pension",
+      "query": "issste pensión",
+      "expectedUrl": "https://www.issste.gob.mx/",
+      "kind": "salud"
+    },
+    {
+      "id": "inegi-censo",
+      "query": "inegi censo",
+      "expectedUrl": "https://www.inegi.org.mx/",
+      "kind": "estadistica"
+    },
+    {
+      "id": "inai-solicitud",
+      "query": "inai solicitud",
+      "expectedUrl": "https://www.inai.org.mx/",
+      "kind": "transparencia"
+    },
+    {
+      "id": "condusef-reclamacion",
+      "query": "condusef reclamación",
+      "expectedUrl": "https://www.condusef.gob.mx/",
+      "kind": "financiero"
+    },
+    {
+      "id": "cofepris-medicamento",
+      "query": "cofepris medicamento",
+      "expectedUrl": "https://www.gob.mx/cofepris",
+      "kind": "salud"
+    },
+    {
+      "id": "diputados-iniciativa",
+      "query": "diputados iniciativa",
+      "expectedUrl": "https://www.diputados.gob.mx/",
+      "kind": "legislativo"
+    },
+    {
+      "id": "senado-minuta",
+      "query": "senado minuta",
+      "expectedUrl": "https://www.senado.gob.mx/",
+      "kind": "legislativo"
+    },
+    {
+      "id": "presidencia-conferencia",
+      "query": "presidencia conferencia",
+      "expectedUrl": "https://www.gob.mx/presidencia",
+      "kind": "gobierno"
+    },
+    {
+      "id": "economia-programa",
+      "query": "economía programa",
+      "expectedUrl": "https://www.gob.mx/se",
+      "kind": "gobierno"
+    },
+    {
+      "id": "salud-vacuna",
+      "query": "salud vacuna",
+      "expectedUrl": "https://www.gob.mx/salud",
+      "kind": "salud"
+    },
+    {
+      "id": "conahcyt-beca",
+      "query": "conahcyt beca",
+      "expectedUrl": "https://conahcyt.mx/",
+      "kind": "ciencia"
+    },
+    {
+      "id": "guardia-denuncia",
+      "query": "guardia nacional denuncia",
+      "expectedUrl": "https://www.gob.mx/guardia-nacional",
+      "kind": "seguridad"
+    },
+    {
+      "id": "sre-pasaporte",
+      "query": "sre pasaporte",
+      "expectedUrl": "https://www.gob.mx/sre",
+      "kind": "gobierno"
+    },
+    {
+      "id": "fgr-denuncia",
+      "query": "fgr denuncia",
+      "expectedUrl": "https://www.gob.mx/fgr",
+      "kind": "seguridad"
+    },
+    {
+      "id": "shcp-declaracion",
+      "query": "shcp declaración",
+      "expectedUrl": "https://www.gob.mx/shcp",
+      "kind": "fiscal"
+    },
+    {
+      "id": "scjn-largo-amparo",
+      "query": "suprema corte de justicia de la nación amparo",
+      "expectedUrl": "https://www.scjn.gob.mx/",
+      "kind": "legal"
+    },
+    {
+      "id": "corteidh-largo-sentencia",
+      "query": "corte interamericana de derechos humanos sentencia",
+      "expectedUrl": "https://www.corteidh.or.cr/",
+      "kind": "legal"
+    },
+    {
+      "id": "dof-largo-reforma",
+      "query": "diario oficial de la federación reforma",
+      "expectedUrl": "https://www.dof.gob.mx/",
+      "kind": "legal"
+    },
+    {
+      "id": "sat-largo-facturacion",
+      "query": "servicio de administración tributaria facturación",
+      "expectedUrl": "https://www.sat.gob.mx/",
+      "kind": "fiscal"
+    },
+    {
+      "id": "diputados-largo-iniciativa",
+      "query": "cámara de diputados iniciativa",
+      "expectedUrl": "https://www.diputados.gob.mx/",
+      "kind": "legislativo"
+    }
+  ]
+}

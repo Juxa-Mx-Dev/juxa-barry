@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Nueva pestaña — Barry</title>
+    <title>Nueva pestaña — Juxy</title>
     <link rel="icon" type="image/png" sizes="32x32" href="../../assets/identity/barry-favicon-32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="../../assets/identity/barry-favicon-16.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="../../assets/identity/barry-icon-180.png" />
@@ -12,309 +12,556 @@
         try {
           const t = localStorage.getItem("barry-theme") || "system";
           if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+          const bg = localStorage.getItem("barry-start-bg");
+          if (bg === "aurora" || bg === "dots" || bg === "warm") document.documentElement.dataset.bg = bg;
         } catch { /* file:// sin storage */ }
       })();
     </script>
     <style>
+      @font-face {
+        font-family: "Figtree";
+        src: url("../../assets/fonts/Figtree-Variable.woff2") format("woff2");
+        font-weight: 400 700;
+        font-style: normal;
+        font-display: swap;
+      }
       :root, :root[data-theme="light"] {
         color-scheme: light;
-        --bg: #fafaf9;
-        --surface: #f2f0ec;
-        --elevated: #e9e6e0;
-        --ink: #14120f;
-        --muted: #55514a;
-        --faint: #6b665e;
-        --line: #d9d5cd;
-        --line-strong: #bdb7ad;
-        --accent: #0b57d0;
-        --accent-hover: #0a4cb8;
-        --accent-ink: #ffffff;
-        --accent-soft: #e8f0fe;
-        --focus: #4176e6;
-        --shadow-1: 0 1px 2px rgba(20, 18, 15, 0.06), 0 14px 36px -24px rgba(20, 18, 15, 0.38);
-        --shadow-2: 0 1px 0 rgba(255, 255, 255, 0.7) inset, 0 24px 60px -36px rgba(20, 18, 15, 0.5);
-        --radius-md: 12px;
-        --radius-lg: 16px;
-        --radius-xl: 20px;
-        --pill: 999px;
-        --font: Inter, "SF Pro Text", system-ui, -apple-system, "Segoe UI", sans-serif;
-        --mono: "SF Mono", ui-monospace, Menlo, monospace;
-        --motion: 160ms;
+        --bg: #fbfaf8;
+        --surface: #ffffff;
+        --field: #ffffff;
+        --surface-2: #f0ede8;
+        --surface-3: #e7e2da;
+        --ink: #191712;
+        --muted: #625c52;
+        --faint: #6f685e;
+        --line: #e3ded4;
+        --line-strong: #cec6b9;
+        --accent: #0b8ee9;
+        --accent-deep: #0b57d0;
+        --accent-soft: #e9f2fd;
+        --focus: #2f7ce0;
+        --shadow-soft: 0 1px 2px rgba(24, 20, 14, 0.05), 0 18px 48px -32px rgba(24, 20, 14, 0.35);
+        --shadow-pop: 0 20px 50px -26px rgba(24, 20, 14, 0.42), 0 2px 6px rgba(24, 20, 14, 0.05);
+        --font: Inter, "SF Pro Text", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        --brand: "Figtree", Inter, "SF Pro Display", system-ui, sans-serif;
+        --motion: 180ms;
+        --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
       }
       @media (prefers-color-scheme: dark) {
         :root:not([data-theme="light"]) {
           color-scheme: dark;
-          --bg: #0f0e0d;
-          --surface: #171615;
-          --elevated: #1f1e1c;
-          --ink: #fafaf9;
-          --muted: #a8a29a;
-          --faint: #9b958b;
-          --line: #2a2825;
-          --line-strong: #3b3833;
-          --accent: #a8c7fa;
-          --accent-hover: #c3d7fb;
-          --accent-ink: #0b1220;
-          --accent-soft: #1b2b45;
+          --bg: #1b1a18;
+          --surface: #242220;
+          --field: #151413;
+          --surface-2: #282623;
+          --surface-3: #302d29;
+          --ink: #f5f2ee;
+          --muted: #aaa399;
+          --faint: #8b847a;
+          --line: #302c28;
+          --line-strong: #423d37;
+          --accent: #6fb6ff;
+          --accent-deep: #a8c7fa;
+          --accent-soft: #1a2a3d;
           --focus: #7aaaff;
-          --shadow-1: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 20px 48px -30px rgba(0, 0, 0, 0.92);
-          --shadow-2: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 30px 80px -40px rgba(0, 0, 0, 0.98);
+          --shadow-soft: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 26px 60px -38px rgba(0, 0, 0, 0.9);
+          --shadow-pop: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 28px 64px -34px rgba(0, 0, 0, 0.95);
         }
       }
       :root[data-theme="dark"] {
         color-scheme: dark;
-        --bg: #0f0e0d;
-        --surface: #171615;
-        --elevated: #1f1e1c;
-        --ink: #fafaf9;
-        --muted: #a8a29a;
-        --faint: #9b958b;
-        --line: #2a2825;
-        --line-strong: #3b3833;
-        --accent: #a8c7fa;
-        --accent-hover: #c3d7fb;
-        --accent-ink: #0b1220;
-        --accent-soft: #1b2b45;
+        --bg: #1b1a18;
+        --surface: #242220;
+        --field: #151413;
+        --surface-2: #282623;
+        --surface-3: #302d29;
+        --ink: #f5f2ee;
+        --muted: #aaa399;
+        --faint: #8b847a;
+        --line: #302c28;
+        --line-strong: #423d37;
+        --accent: #6fb6ff;
+        --accent-deep: #a8c7fa;
+        --accent-soft: #1a2a3d;
         --focus: #7aaaff;
-        --shadow-1: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 20px 48px -30px rgba(0, 0, 0, 0.92);
-        --shadow-2: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 30px 80px -40px rgba(0, 0, 0, 0.98);
+        --shadow-soft: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 26px 60px -38px rgba(0, 0, 0, 0.9);
+        --shadow-pop: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 28px 64px -34px rgba(0, 0, 0, 0.95);
       }
 
       * { box-sizing: border-box; }
+      html, body { height: 100%; }
       body {
         margin: 0;
         min-height: 100vh;
-        display: grid;
-        grid-template-rows: 1fr auto;
-        background:
-          radial-gradient(820px 440px at 50% -12%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 70%),
-          var(--bg);
+        display: flex;
+        flex-direction: column;
+        background: var(--bg);
         color: var(--ink);
         font-family: var(--font);
         -webkit-font-smoothing: antialiased;
-        position: relative;
         overflow-x: hidden;
+        overflow-y: auto;
       }
-      body::before {
-        content: "";
+
+      .page-top {
         position: fixed;
-        inset: 0;
-        background-image: radial-gradient(circle at 1px 1px, var(--line) 1px, transparent 0);
-        background-size: 26px 26px;
-        opacity: 0.32;
-        mask-image: linear-gradient(to bottom, #000 0%, transparent 62%);
-        pointer-events: none;
+        top: 14px;
+        right: 16px;
+        z-index: 6;
       }
-      main { position: relative; width: min(680px, calc(100% - 48px)); margin: 0 auto; padding: 18px 0 20px; }
+      .account {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        height: 32px;
+        padding: 3px 11px 3px 3px;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        background: color-mix(in srgb, var(--surface) 82%, transparent);
+        color: var(--ink);
+        text-decoration: none;
+        font-size: 11px;
+        font-weight: 600;
+        backdrop-filter: blur(10px);
+        transition: border-color var(--motion) var(--ease), background var(--motion) var(--ease), transform var(--motion) var(--ease);
+      }
+      .account:hover { border-color: var(--line-strong); background: var(--surface); transform: translateY(-1px); }
+      .avatar {
+        display: inline-grid;
+        place-items: center;
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        background: var(--accent-soft);
+        color: var(--accent-deep);
+        font-size: 9px;
+        font-weight: 800;
+        letter-spacing: 0.02em;
+      }
 
-      .signin {
-        position: fixed; top: 16px; right: 18px; z-index: 2;
-        display: inline-flex; align-items: center; gap: 8px;
-        padding: 5px 12px 5px 5px; border: 1px solid var(--line);
-        border-radius: var(--pill); background: var(--surface);
-        color: var(--ink); text-decoration: none; font-size: 11.5px; font-weight: 600;
-        box-shadow: var(--shadow-1);
-        transition: border-color var(--motion) ease, background var(--motion) ease, transform var(--motion) ease;
+      main {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        padding: 24px 24px 54px;
+        gap: 38px;
+        overflow-y: auto;
       }
-      .signin:hover { border-color: var(--line-strong); background: var(--elevated); transform: translateY(-1px); }
-      .signin .avatar {
-        display: inline-grid; place-items: center; width: 24px; height: 24px;
-        border-radius: 50%; background: var(--accent-soft); color: var(--accent);
-        font-size: 9px; font-weight: 800;
+      .hero {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        width: 100%;
+        max-width: 620px;
+        margin-top: 0;
+      }
+      .lockup {
+        display: inline-flex;
+        align-items: center;
+        gap: 18px;
+        text-decoration: none;
+        color: var(--ink);
+        border-radius: 16px;
+        padding: 4px 6px;
+      }
+      .lockup img {
+        display: block;
+        height: 62px;
+        width: auto;
+      }
+      .wordmark {
+        font-family: var(--brand);
+        font-size: 68px;
+        font-weight: 600;
+        letter-spacing: -0.035em;
+        line-height: 0.92;
+        color: var(--ink);
+      }
+      .tagline {
+        margin: 20px 0 0;
+        font-size: 13.5px;
+        line-height: 1.5;
+        color: var(--muted);
+        text-align: center;
+        letter-spacing: -0.005em;
       }
 
-      .brand { display: flex; flex-direction: column; align-items: center; gap: 9px; margin-bottom: 18px; }
-      .brand .mark {
-        width: 64px; height: 64px; display: block; border-radius: 18px;
-        box-shadow: 0 18px 40px -24px rgba(0, 0, 0, 0.6), 0 0 0 1px color-mix(in srgb, var(--line-strong) 45%, transparent);
+      .modes {
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+        margin-top: 34px;
+        padding: 4px;
+        border-radius: 999px;
+        background: color-mix(in srgb, var(--surface-2) 76%, transparent);
       }
-      .brand-word { font-size: 30px; line-height: 1; font-weight: 730; letter-spacing: -0.045em; }
-      .brand-sub { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 10px; }
-      .juxa { height: 12px; width: auto; opacity: 0.9; display: block; }
-      .juxa-dark { display: none; }
-      @media (prefers-color-scheme: dark) {
-        :root:not([data-theme="light"]) .juxa-light { display: none; }
-        :root:not([data-theme="light"]) .juxa-dark { display: block; }
+      .mode {
+        height: 34px;
+        padding: 0 18px;
+        border: 0;
+        border-radius: 999px;
+        background: transparent;
+        color: var(--muted);
+        font: inherit;
+        font-size: 12.5px;
+        font-weight: 600;
+        letter-spacing: -0.005em;
+        cursor: pointer;
+        transition: color var(--motion) var(--ease), background var(--motion) var(--ease), box-shadow var(--motion) var(--ease);
       }
-      :root[data-theme="dark"] .juxa-light { display: none; }
-      :root[data-theme="dark"] .juxa-dark { display: block; }
-      :root[data-theme="light"] .juxa-light { display: block; }
-      :root[data-theme="light"] .juxa-dark { display: none; }
+      .mode:hover { color: var(--ink); }
+      .mode[aria-selected="true"] {
+        background: var(--surface);
+        color: var(--ink);
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08), 0 4px 12px -8px rgba(0, 0, 0, 0.3);
+      }
+      :root[data-theme="dark"] .mode[aria-selected="true"] { background: var(--surface-3); }
 
-      h1 {
-        text-align: center; font-size: clamp(28px, 3.4vw, 38px); line-height: 1.04;
-        letter-spacing: -0.045em; font-weight: 730; margin: 0 0 8px;
+      .search-wrap { position: relative; width: 100%; margin-top: 14px; }
+      form.search {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        height: 62px;
+        padding: 0 9px 0 22px;
+        background: var(--field);
+        border: 1px solid var(--line);
+        border-radius: 19px;
+        box-shadow: var(--shadow-soft);
+        transition: border-color var(--motion) var(--ease), box-shadow var(--motion) var(--ease);
       }
-      .tagline { text-align: center; color: var(--muted); font-size: 13px; margin: 0 0 20px; }
+      form.search:hover { border-color: var(--line-strong); }
+      form.search:focus-within {
+        border-color: color-mix(in srgb, var(--accent) 24%, var(--line));
+        box-shadow: 0 0 0 2px color-mix(in srgb, var(--focus) 5%, transparent), var(--shadow-soft);
+      }
+      input {
+        flex: 1;
+        min-width: 0;
+        height: 100%;
+        border: 0;
+        outline: 0;
+        background: transparent;
+        color: var(--ink);
+        font: inherit;
+        font-size: 16px;
+        letter-spacing: -0.005em;
+      }
+      input::placeholder { color: var(--faint); }
+      .submit {
+        flex: 0 0 auto;
+        display: inline-grid;
+        place-items: center;
+        width: 44px;
+        height: 44px;
+        border: 0;
+        border-radius: 13px;
+        background: transparent;
+        color: var(--muted);
+        cursor: pointer;
+        transition: background var(--motion) var(--ease), color var(--motion) var(--ease), transform var(--motion) var(--ease);
+      }
+      .submit:hover { background: var(--surface-2); color: var(--ink); }
+      .submit:active { transform: scale(0.96); }
+      body[data-mode="ia"] .submit { background: var(--accent-soft); color: var(--accent-deep); }
+      body[data-mode="ia"] .submit:hover { filter: brightness(1.04); }
+      .submit:focus-visible, .mode:focus-visible, .account:focus-visible, .gear:focus-visible, .promise a:focus-visible, .lockup:focus-visible {
+        outline: 2px solid var(--focus);
+        outline-offset: 2px;
+      }
+      .icon-ia { display: none; }
+      body[data-mode="ia"] .icon-search { display: none; }
+      body[data-mode="ia"] .icon-ia { display: block; }
 
-      form {
-        display: flex; align-items: center; gap: 8px;
+      .suggest {
+        position: absolute;
+        top: calc(100% + 8px);
+        left: 0;
+        right: 0;
+        z-index: 10;
         background: var(--surface);
         border: 1px solid var(--line);
-        border-radius: var(--radius-xl);
-        padding: 6px 6px 6px 15px;
-        box-shadow: var(--shadow-1);
-        transition: border-color var(--motion) ease, box-shadow var(--motion) ease;
+        border-radius: 16px;
+        box-shadow: var(--shadow-pop);
+        padding: 6px;
+        overflow: hidden;
       }
-      form:focus-within {
-        border-color: color-mix(in srgb, var(--accent) 58%, var(--line));
-        box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 18%, transparent), var(--shadow-1);
+      .suggest[hidden] { display: none; }
+      .suggest-list { list-style: none; margin: 0; padding: 0; }
+      .suggest-row {
+        display: flex;
+        align-items: center;
+        gap: 11px;
+        min-height: 44px;
+        padding: 6px 12px;
+        border-radius: 10px;
+        cursor: pointer;
+        color: var(--ink);
       }
-      .glyph { color: var(--muted); flex: 0 0 auto; display: block; }
-      input {
-        flex: 1; min-width: 0; border: 0; outline: 0; background: transparent;
-        color: var(--ink); font: inherit; font-size: 15px; height: 40px;
-      }
-      input::placeholder { color: var(--muted); }
-      form button {
-        border: 0; border-radius: var(--pill); width: 40px; height: 40px;
-        background: var(--accent); color: var(--accent-ink);
-        font-size: 16px; cursor: pointer;
-        box-shadow: 0 8px 20px -12px color-mix(in srgb, var(--accent) 60%, transparent);
-        transition: background var(--motion) ease, transform var(--motion) ease;
-      }
-      form button:hover { background: var(--accent-hover); transform: translateY(-1px); }
-      form button:active { transform: translateY(0); }
-      button:focus-visible, a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-      input:focus-visible { outline: none; }
+      .suggest-row[aria-selected="true"] { background: var(--surface-2); }
+      .suggest-icon { flex: 0 0 auto; display: grid; place-items: center; color: var(--faint); }
+      .suggest-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+      .suggest-text strong { font-size: 13.5px; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .suggest-text small { font-size: 10.5px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-      .after {
-        display: flex; align-items: center; justify-content: center; gap: 10px;
-        flex-wrap: wrap; margin-top: 11px; font-size: 11px; color: var(--muted);
+      .promise {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 18px;
+        padding: 9px 15px;
+        border-radius: 999px;
+        background: color-mix(in srgb, var(--surface-2) 62%, transparent);
+        color: var(--muted);
+        font-size: 11.5px;
+        font-weight: 500;
+        letter-spacing: -0.005em;
       }
-      .ask {
-        display: inline-flex; align-items: center; gap: 7px;
-        color: var(--accent); text-decoration: none; font-weight: 650; font-size: 11.5px;
-        padding: 5px 10px; border-radius: var(--pill);
-        background: var(--accent-soft);
-        transition: background var(--motion) ease, transform var(--motion) ease;
-      }
-      .ask:hover { transform: translateY(-1px); background: color-mix(in srgb, var(--accent-soft) 70%, var(--elevated)); }
-      .beta {
-        font-size: 8.5px; letter-spacing: 0.12em; text-transform: uppercase;
-        color: var(--muted); border: 1px solid var(--line); border-radius: var(--pill); padding: 1px 5px;
-        background: color-mix(in srgb, var(--surface) 70%, transparent);
-      }
-      .hint { display: inline-flex; align-items: center; gap: 5px; }
-      kbd {
-        font-family: var(--mono); font-size: 9.5px; border: 1px solid var(--line);
-        border-bottom-color: var(--line-strong); border-radius: 5px; padding: 1px 5px;
-        background: var(--surface); color: var(--muted);
-      }
+      .promise svg { color: var(--faint); flex: 0 0 auto; }
 
-      .chips { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin: 16px 0 0; }
-      .chip {
-        border: 1px solid var(--line); background: color-mix(in srgb, var(--surface) 55%, transparent);
-        color: var(--muted); border-radius: var(--pill); padding: 6px 11px;
-        font-size: 11px; cursor: pointer;
-        transition: color var(--motion) ease, border-color var(--motion) ease, background var(--motion) ease;
+      .shortcuts { width: 100%; max-width: 620px; }
+      .shortcuts h2 {
+        margin: 0 0 6px;
+        text-align: center;
+        font-size: 9.5px;
+        font-weight: 650;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: var(--faint);
       }
-      .chip:hover { color: var(--ink); border-color: var(--line-strong); background: var(--elevated); }
-
-      .links { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 28px; }
-      .link {
-        display: flex; align-items: center; gap: 10px; padding: 12px;
-        border: 1px solid var(--line); border-radius: var(--radius-md);
-        background: var(--surface); text-decoration: none; color: var(--ink);
-        box-shadow: var(--shadow-1); min-width: 0;
-        transition: border-color var(--motion) ease, transform var(--motion) ease, background var(--motion) ease;
+      .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px 6px; }
+      .shortcut {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 7px;
+        min-width: 0;
+        padding: 8px 4px 9px;
+        border-radius: 12px;
+        text-decoration: none;
+        color: var(--ink);
+        transition: background var(--motion) var(--ease);
       }
-      .link:hover { border-color: var(--line-strong); transform: translateY(-2px); background: var(--elevated); }
-      .link .dot {
-        display: inline-grid; place-items: center; width: 28px; height: 28px;
-        border-radius: 8px; background: var(--accent-soft); color: var(--accent);
-        font-size: 9.5px; font-weight: 800; flex: 0 0 auto;
+      .shortcut:hover { background: color-mix(in srgb, var(--surface-2) 70%, transparent); }
+      .shortcut .tile {
+        display: grid;
+        place-items: center;
+        width: 42px;
+        height: 42px;
+        border-radius: 11px;
+        background: #fff;
+        border: 1px solid var(--line);
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 8px 16px -12px rgba(0, 0, 0, 0.35);
+        transition: transform var(--motion) var(--ease), box-shadow var(--motion) var(--ease);
       }
-      .link .txt { min-width: 0; }
-      .link strong { display: block; font-size: 12px; font-weight: 600; }
-      .link span { display: block; color: var(--muted); font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-      .recent { margin-top: 24px; color: var(--muted); font-size: 10.5px; text-align: center; line-height: 1.5; }
+      .shortcut:hover .tile {
+        transform: translateY(-2px);
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08), 0 14px 24px -16px rgba(0, 0, 0, 0.4);
+      }
+      .shortcut img { display: block; width: 27px; height: 27px; object-fit: contain; }
+      .shortcut .label {
+        max-width: 100%;
+        font-size: 11px;
+        font-weight: 500;
+        letter-spacing: -0.005em;
+        line-height: 1.2;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        color: var(--muted);
+      }
+      .shortcut:hover .label { color: var(--ink); }
+      .recent { display: none; margin-top: 12px; text-align: center; color: var(--faint); font-size: 10px; line-height: 1.6; }
+      .recent[data-visible="true"] { display: block; }
       .recent a { color: var(--muted); text-decoration: none; border-bottom: 1px dotted var(--line-strong); }
       .recent a:hover { color: var(--ink); border-color: var(--ink); }
-      footer {
-        position: relative;
-        display: flex; align-items: center; justify-content: space-between; gap: 12px;
-        padding: 13px 22px; border-top: 1px solid var(--line);
-        color: var(--muted); font-size: 10.5px;
-        background: color-mix(in srgb, var(--bg) 70%, transparent);
-        backdrop-filter: blur(8px);
-      }
-      footer .right { display: flex; gap: 13px; }
-      footer a { color: inherit; text-decoration: none; }
-      footer a:hover { color: var(--ink); }
 
-      @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
-      @media (max-width: 560px) {
-        main { width: calc(100% - 32px); padding-top: 34px; }
-        .links { grid-template-columns: 1fr; }
-        .brand .mark { width: 56px; height: 56px; border-radius: 16px; }
-        .brand-word { font-size: 26px; }
-        .signin span:last-child { display: none; }
+      .bottom {
+        position: fixed;
+        left: 18px;
+        right: 18px;
+        bottom: 12px;
+        z-index: 5;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        color: var(--faint);
+        font-size: 10.5px;
       }
+      .bottom .left { display: flex; align-items: center; gap: 10px; }
+      .bottom .right { display: flex; align-items: center; gap: 14px; }
+      .bottom a { color: inherit; text-decoration: none; }
+      .bottom a:hover { color: var(--ink); }
+      .gear {
+        display: inline-grid;
+        place-items: center;
+        width: 30px;
+        height: 30px;
+        padding: 0;
+        border: 0;
+        border-radius: 50%;
+        background: transparent;
+        color: var(--faint);
+        cursor: pointer;
+        transition: background var(--motion) var(--ease), color var(--motion) var(--ease);
+      }
+      .gear:hover { background: var(--surface-2); color: var(--ink); }
+
+      .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+      @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+      @media (max-height: 680px) {
+        .lockup img { height: 50px; }
+        .wordmark { font-size: 56px; }
+        .modes { margin-top: 24px; }
+        .tagline { margin-top: 14px; }
+      }
+      @media (max-width: 560px) {
+        main { padding-left: 16px; padding-right: 16px; }
+        .lockup { gap: 12px; }
+        .lockup img { height: 46px; }
+        .wordmark { font-size: 50px; }
+        .tagline { font-size: 12.5px; margin-top: 14px; }
+        .modes { margin-top: 26px; }
+        .search-wrap { margin-top: 12px; }
+        form.search { height: 56px; padding-left: 17px; border-radius: 17px; }
+        .promise { font-size: 10.5px; padding: 8px 12px; }
+        .bottom { font-size: 9.5px; }
+        .bottom .right { gap: 10px; }
+      }
+      :root[data-bg="aurora"] body {
+        background:
+          radial-gradient(760px 420px at 22% 18%, color-mix(in srgb, #6d8bff 18%, transparent), transparent 70%),
+          radial-gradient(680px 380px at 78% 30%, color-mix(in srgb, #d07bff 12%, transparent), transparent 70%),
+          var(--bg);
+      }
+      :root[data-bg="dots"] body::before {
+        content: ""; position: fixed; inset: 0; z-index: 0; pointer-events: none;
+        background-image: radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--ink) 16%, transparent) 1px, transparent 0);
+        background-size: 26px 26px; opacity: .35;
+        mask-image: linear-gradient(to bottom, #000 0%, transparent 65%);
+      }
+      :root[data-bg="warm"] body {
+        background: linear-gradient(180deg, #fbf6ee 0%, #f3ede3 55%, #efe8dc 100%);
+      }
+      :root[data-theme="dark"][data-bg="warm"] body {
+        background: linear-gradient(180deg, #1b1a18 0%, #201d19 60%, #171513 100%);
+      }
+      :root[data-bg="dots"] main,
+      :root[data-bg="dots"] .bottom { position: relative; z-index: 1; }
+
     </style>
   </head>
-  <body>
-    <header class="start-top">
-      <a class="signin" href="https://jxmail-web-staging-an44q7h2fq-uc.a.run.app" data-open id="signin" aria-label="Iniciar sesión en JXMail">
-        <span class="avatar" id="signin-avatar" aria-hidden="true">JX</span><span id="signin-label">Iniciar sesión</span>
+  <body data-mode="search">
+    <header class="page-top">
+      <a class="account" href="https://jxmail-web-staging-an44q7h2fq-uc.a.run.app" data-open id="signin" title="Iniciar sesión en JXMail">
+        <span class="avatar" id="signin-avatar">JX</span><span id="signin-label">Iniciar sesión</span>
       </a>
     </header>
 
     <main>
-      <div class="brand">
-        <img class="mark" src="../../assets/identity/barry-icon.svg" alt="" width="64" height="64" />
-        <div class="brand-word">Barry</div>
-        <div class="brand-sub">
-          <span>by</span>
-          <img class="juxa juxa-light" src="../../assets/juxa-logo.png" alt="JUXA" />
-          <img class="juxa juxa-dark" src="../../assets/juxa-logo-white.png" alt="JUXA" />
+      <h1 class="sr-only">Juxy — nueva pestaña</h1>
+      <section class="hero" aria-label="Buscar con Juxy">
+        <a class="lockup" href="https://juxa.io" data-open aria-label="Juxy by JUXA">
+          <img src="../../assets/brand/juxy-mark.svg" alt="" width="50" height="62" />
+          <span class="wordmark">Juxy</span>
+        </a>
+        <p class="tagline">Busca sin que te rastreen. Pregunta con fuentes.</p>
+
+        <div class="modes" role="tablist" aria-label="Modo de búsqueda">
+          <button class="mode" type="button" data-mode="search" role="tab" aria-selected="true">Buscar</button>
+          <button class="mode" type="button" data-mode="ia" role="tab" aria-selected="false">Juxy IA</button>
         </div>
-      </div>
 
-      <h1>Nueva pestaña</h1>
-      <p class="tagline">Busca en la web o escribe una dirección.</p>
+        <div class="search-wrap">
+          <form id="search" class="search" role="search" autocomplete="off">
+            <input
+              id="q"
+              type="text"
+              role="combobox"
+              aria-autocomplete="list"
+              aria-expanded="false"
+              aria-controls="suggest-list"
+              aria-label="Busca sin que te rastreen"
+              placeholder="Busca sin que te rastreen"
+              autocomplete="off"
+              spellcheck="false"
+              autofocus
+            />
+            <button class="submit" type="submit" aria-label="Buscar">
+              <svg class="icon-search" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>
+              <svg class="icon-ia" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 13.7 9l5.5 1.7-5.5 1.7L12 18l-1.7-5.6L4.8 10.7 10.3 9 12 3.5Z"/><path d="M18.5 16.5 19.2 19l2.5.7-2.5.7-.7 2.5-.7-2.5-2.5-.7 2.5-.7.7-2.5Z"/></svg>
+            </button>
+          </form>
+          <div id="suggest" class="suggest" hidden>
+            <ul id="suggest-list" class="suggest-list" role="listbox" aria-label="Sugerencias de búsqueda"></ul>
+          </div>
+        </div>
 
-      <form id="search" role="search">
-        <svg class="glyph" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-          <circle cx="11" cy="11" r="7" /><path d="m20 20-3.2-3.2" />
-        </svg>
-        <input id="q" type="text" placeholder="Busca o escribe una dirección" aria-label="Busca o escribe una dirección" autocomplete="off" spellcheck="false" autofocus />
-        <button type="submit" aria-label="Buscar →"><span aria-hidden="true">→</span></button>
-      </form>
+      </section>
 
-      <div class="after">
-        <span class="hint"><kbd>Enter</kbd> buscar · <kbd>⌘L</kbd> enfocar</span>
-      </div>
-
-      <div class="chips" aria-label="Búsquedas rápidas">
-        <button class="chip" type="button" data-q="youtube">YouTube</button>
-        <button class="chip" type="button" data-q="whatsapp web">WhatsApp Web</button>
-        <button class="chip" type="button" data-q="gmail">Gmail</button>
-        <button class="chip" type="button" data-q="clima hoy">Clima</button>
-        <button class="chip" type="button" data-q="tipo de cambio">Tipo de cambio</button>
-      </div>
-
-      <div class="links">
-        <a class="link" href="https://jxmail-web-staging-an44q7h2fq-uc.a.run.app" data-open>
-          <span class="dot">JX</span><span class="txt"><strong>JXMail</strong><span>Correo y cuenta</span></span>
-        </a>
-        <a class="link" href="https://juxa.io" data-open>
-          <span class="dot">JX</span><span class="txt"><strong>JUXA</strong><span>La suite</span></span>
-        </a>
-        <a class="link" href="https://docs.juxa.io" data-open>
-          <span class="dot">D</span><span class="txt"><strong>Docs</strong><span>Guías y ayuda</span></span>
-        </a>
-      </div>
-
+      <section class="shortcuts" aria-labelledby="shortcuts-title">
+        <h2 id="shortcuts-title">Accesos rápidos</h2>
+        <div class="grid">
+          <a class="shortcut" href="https://jxmail-web-staging-an44q7h2fq-uc.a.run.app" data-open>
+            <span class="tile"><img src="../../assets/sites/jxmail.png" alt="" width="27" height="27" /></span>
+            <span class="label">JXMail</span>
+          </a>
+          <a class="shortcut" href="https://juxa.io" data-open>
+            <span class="tile"><img src="../../assets/sites/juxa.png" alt="" width="27" height="27" /></span>
+            <span class="label">JUXA</span>
+          </a>
+          <a class="shortcut" href="https://docs.juxa.io" data-open>
+            <span class="tile"><img src="../../assets/sites/docs.png" alt="" width="27" height="27" /></span>
+            <span class="label">Docs</span>
+          </a>
+          <a class="shortcut" href="https://barry.juxa.io/search/" data-open>
+            <span class="tile"><img src="../../assets/brand/juxy-icon.svg" alt="" width="27" height="27" /></span>
+            <span class="label">Juxy</span>
+          </a>
+          <a class="shortcut" href="https://mail.google.com" data-open>
+            <span class="tile"><img src="../../assets/sites/gmail.png" alt="" width="27" height="27" /></span>
+            <span class="label">Gmail</span>
+          </a>
+          <a class="shortcut" href="https://www.youtube.com" data-open>
+            <span class="tile"><img src="../../assets/sites/youtube.png" alt="" width="27" height="27" /></span>
+            <span class="label">YouTube</span>
+          </a>
+          <a class="shortcut" href="https://web.whatsapp.com" data-open>
+            <span class="tile"><img src="../../assets/sites/whatsapp.svg" alt="" width="27" height="27" /></span>
+            <span class="label">WhatsApp</span>
+          </a>
+          <a class="shortcut" href="https://github.com" data-open>
+            <span class="tile"><img src="../../assets/sites/github.png" alt="" width="27" height="27" /></span>
+            <span class="label">GitHub</span>
+          </a>
+        </div>
+        <div class="recent" id="recent" aria-live="polite"></div>
+      </section>
     </main>
-    <footer>
-      <span>Barry by JUXA</span>
-      <span class="right"><a href="https://juxa.io/legal/aviso-de-privacidad" data-open>Privacidad</a><a href="https://juxa.io/legal/terminos" data-open>Términos</a><a href="#" id="ajustes">Ajustes</a></span>
+
+    <footer class="bottom">
+      <span class="left">Juxy by JUXA</span>
+      <span class="right">
+        <a href="https://juxa.io/legal/aviso-de-privacidad" data-open>Privacidad</a>
+        <a href="https://juxa.io/legal/terminos" data-open>Términos</a>
+        <button id="ajustes" class="gear" type="button" aria-label="Ajustes" title="Ajustes">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>
+        </button>
+      </span>
     </footer>
+
     <script>
       const q = document.getElementById("q");
       const form = document.getElementById("search");
+      const suggestBox = document.getElementById("suggest");
+      const suggestList = document.getElementById("suggest-list");
+      const SEARCH_IA_URL = "https://barry.juxa.io/search/?ia=1";
+      let modo = "search";
 
       function aplicarTemaPagina() {
         let tema = "system";
@@ -327,23 +574,174 @@
         if (event.key === "barry-theme") aplicarTemaPagina();
       });
 
-      form.addEventListener("submit", (event) => {
-        event.preventDefault();
-        const texto = q.value.trim();
-        if (!texto) return;
-        if (window.barryStart?.search) {
-          window.barryStart.search(texto);
+      function fijarModo(nuevo) {
+        modo = nuevo === "ia" ? "ia" : "search";
+        document.body.dataset.mode = modo;
+        for (const boton of document.querySelectorAll(".mode")) {
+          boton.setAttribute("aria-selected", String(boton.dataset.mode === modo));
+        }
+        q.placeholder = modo === "ia" ? "Pregunta lo que quieras…" : "Busca sin que te rastreen";
+        q.setAttribute("aria-label", q.placeholder);
+        cerrarSugerencias();
+        q.focus();
+      }
+      for (const boton of document.querySelectorAll(".mode")) {
+        boton.addEventListener("click", () => fijarModo(boton.dataset.mode));
+      }
+
+      /* ── Sugerencias (solo en modo Buscar) ─────────────────────────────── */
+      let sugerencias = [];
+      let activa = -1;
+      let tokenSugerencias = 0;
+      let temporizador = null;
+
+      function cerrarSugerencias() {
+        sugerencias = [];
+        activa = -1;
+        if (suggestBox) suggestBox.hidden = true;
+        if (suggestList) suggestList.textContent = "";
+        q.setAttribute("aria-expanded", "false");
+        q.removeAttribute("aria-activedescendant");
+      }
+
+      function pintarSugerencias(consulta, extra) {
+        const vistos = new Set();
+        const filas = [{ tipo: "buscar", texto: consulta, meta: "JUXA Search" }];
+        vistos.add(consulta.toLowerCase());
+        for (const valor of extra || []) {
+          const texto = String(valor || "").trim();
+          if (!texto || vistos.has(texto.toLowerCase())) continue;
+          vistos.add(texto.toLowerCase());
+          filas.push({ tipo: "sugerencia", texto, meta: "Sugerencia" });
+        }
+        sugerencias = filas;
+        activa = -1;
+        suggestList.textContent = "";
+        for (const [i, fila] of filas.entries()) {
+          const li = document.createElement("li");
+          li.className = "suggest-row";
+          li.id = `sug-${i}`;
+          li.setAttribute("role", "option");
+          li.setAttribute("aria-selected", "false");
+          const icono = document.createElement("span");
+          icono.className = "suggest-icon";
+          icono.innerHTML = fila.tipo === "buscar"
+            ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>'
+            : '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>';
+          const texto = document.createElement("span");
+          texto.className = "suggest-text";
+          const fuerte = document.createElement("strong");
+          fuerte.textContent = fila.tipo === "buscar" ? `Buscar «${fila.texto}»` : fila.texto;
+          const pequena = document.createElement("small");
+          pequena.textContent = fila.meta;
+          texto.append(fuerte, pequena);
+          li.append(icono, texto);
+          li.addEventListener("pointerenter", () => marcarSugerencia(i));
+          li.addEventListener("pointerdown", (event) => event.preventDefault());
+          li.addEventListener("click", () => elegirSugerencia(i));
+          suggestList.appendChild(li);
+        }
+        suggestBox.hidden = filas.length === 0;
+        q.setAttribute("aria-expanded", String(!suggestBox.hidden));
+      }
+
+      function marcarSugerencia(indice) {
+        if (!sugerencias.length) return;
+        activa = indice >= 0 && indice < sugerencias.length ? indice : -1;
+        for (const [i, fila] of [...suggestList.children].entries()) {
+          fila.setAttribute("aria-selected", String(i === activa));
+        }
+        if (activa >= 0) {
+          q.setAttribute("aria-activedescendant", `sug-${activa}`);
+          suggestList.children[activa]?.scrollIntoView({ block: "nearest" });
+        } else {
+          q.removeAttribute("aria-activedescendant");
+        }
+      }
+
+      async function refrescarSugerencias() {
+        if (modo !== "search") { cerrarSugerencias(); return; }
+        const consulta = q.value.trim();
+        if (!consulta) { cerrarSugerencias(); return; }
+        pintarSugerencias(consulta, []);
+        const token = ++tokenSugerencias;
+        if (consulta.length < 2 || !window.barryStart?.suggest) return;
+        try {
+          const extra = await window.barryStart.suggest(consulta);
+          if (token !== tokenSugerencias || document.activeElement !== q || modo !== "search") return;
+          if (Array.isArray(extra) && extra.length) pintarSugerencias(consulta, extra);
+        } catch { /* sin red: se queda la fila local */ }
+      }
+
+      function programarSugerencias(retraso = 130) {
+        if (temporizador) clearTimeout(temporizador);
+        temporizador = setTimeout(refrescarSugerencias, retraso);
+      }
+
+      function elegirSugerencia(indice) {
+        const fila = sugerencias[indice];
+        if (!fila) return;
+        q.value = fila.texto;
+        cerrarSugerencias();
+        void navegar(fila.texto);
+      }
+
+      async function navegar(texto) {
+        const valor = String(texto || "").trim();
+        if (!valor) { q.focus(); return; }
+        cerrarSugerencias();
+        if (modo === "ia") {
+          const url = `${SEARCH_IA_URL}&prompt=${encodeURIComponent(valor)}`;
+          if (window.barryStart?.open) void window.barryStart.open(url);
+          else location.href = url;
           return;
         }
-        location.href = `./search.html?q=${encodeURIComponent(texto)}`;
+        let ok = false;
+        try {
+          ok = window.barryStart?.search ? await window.barryStart.search(valor) : false;
+        } catch { ok = false; }
+        if (!ok) location.href = `https://barry.juxa.io/search/?q=${encodeURIComponent(valor)}`;
+      }
+
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        if (modo === "search" && activa >= 0 && sugerencias[activa]) {
+          elegirSugerencia(activa);
+          return;
+        }
+        void navegar(q.value);
       });
 
-      document.querySelectorAll("[data-q]").forEach((chip) => {
-        chip.addEventListener("click", () => {
-          q.value = chip.getAttribute("data-q") || "";
+      q.addEventListener("focus", () => { if (modo === "search") programarSugerencias(0); });
+      q.addEventListener("input", () => { if (modo === "search") programarSugerencias(); else cerrarSugerencias(); });
+      q.addEventListener("keydown", (event) => {
+        if (event.key === "ArrowDown") {
+          if (modo !== "search") return;
+          event.preventDefault();
+          if (suggestBox.hidden) { void refrescarSugerencias(); return; }
+          marcarSugerencia(activa < sugerencias.length - 1 ? activa + 1 : 0);
+          return;
+        }
+        if (event.key === "ArrowUp") {
+          if (modo !== "search" || suggestBox.hidden) return;
+          event.preventDefault();
+          marcarSugerencia(activa > 0 ? activa - 1 : sugerencias.length - 1);
+          return;
+        }
+        if (event.key === "Escape" && !suggestBox.hidden) {
+          event.preventDefault();
+          event.stopPropagation();
+          cerrarSugerencias();
+        }
+      });
+      document.addEventListener("pointerdown", (event) => {
+        if (!event.target.closest(".search-wrap")) cerrarSugerencias();
+      });
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "/" && document.activeElement !== q && !event.metaKey && !event.ctrlKey) {
+          event.preventDefault();
           q.focus();
-          form.requestSubmit();
-        });
+        }
       });
 
       function pintarCuentaStart(cuenta) {
@@ -354,17 +752,22 @@
         if (cuenta?.email) {
           const inicial = (cuenta.nombre || cuenta.email).trim().charAt(0).toUpperCase() || "J";
           avatar.textContent = inicial;
-          label.textContent = cuenta.plan
-            ? `${cuenta.email} · ${cuenta.plan}`
-            : cuenta.email;
-          signin.title = "Cuenta JXMail";
-          signin.setAttribute("aria-label", `Cuenta JXMail ${cuenta.email}`);
+          label.textContent = cuenta.plan ? `${cuenta.email} · ${cuenta.plan}` : cuenta.email;
+          const etiqueta = cuenta.plan ? `Cuenta JXMail · ${cuenta.email} · ${cuenta.plan}` : `Cuenta JXMail · ${cuenta.email}`;
+          signin.setAttribute("title", etiqueta);
         } else {
           avatar.textContent = "JX";
           label.textContent = "Iniciar sesión";
-          signin.title = "Iniciar sesión en JXMail";
-          signin.setAttribute("aria-label", "Iniciar sesión en JXMail");
+          signin.setAttribute("title", "Iniciar sesión en JXMail");
         }
+      }
+      function aplicarFondoInicio(valor) {
+        if (valor === "aurora" || valor === "dots" || valor === "warm") document.documentElement.dataset.bg = valor;
+        else document.documentElement.removeAttribute("data-bg");
+      }
+      if (window.barryStart?.background) {
+        void window.barryStart.background().then(aplicarFondoInicio).catch(() => {});
+        window.barryStart.onBackground?.(aplicarFondoInicio);
       }
       if (window.barryStart?.theme) {
         void window.barryStart.theme().then((t) => {
@@ -390,13 +793,10 @@
       });
 
       async function pintarRecientes() {
-        const contenedor = document.querySelector(".recent");
+        const contenedor = document.getElementById("recent");
         if (!contenedor || !window.barryStart?.recent) return;
         const recientes = (await window.barryStart.recent().catch(() => [])) || [];
-        if (!recientes.length) {
-          contenedor.textContent = "";
-          return;
-        }
+        if (!recientes.length) return;
         contenedor.textContent = "";
         const etiqueta = document.createElement("span");
         etiqueta.textContent = "Recientes: ";
@@ -413,6 +813,7 @@
           });
           contenedor.appendChild(enlace);
         }
+        contenedor.dataset.visible = "true";
       }
       void pintarRecientes();
 
@@ -420,6 +821,8 @@
         event.preventDefault();
         window.barryStart?.settings?.();
       });
+
+      requestAnimationFrame(() => { try { q.focus({ preventScroll: true }); } catch { /* sin foco */ } });
     </script>
   </body>
 </html>

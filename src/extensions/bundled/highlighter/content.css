@@ -1,0 +1,30 @@
+.juxy-hl-mark {
+  background: rgba(255, 213, 64, 0.55);
+  border-radius: 2px;
+  color: inherit;
+  padding: 0 1px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.juxy-hl-pop {
+  position: fixed;
+  z-index: 2147483647;
+  display: inline-flex;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 10px;
+  background: rgba(24, 22, 20, 0.9);
+  box-shadow: 0 8px 22px -10px rgba(0, 0, 0, 0.6);
+}
+.juxy-hl-pop button {
+  height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #fff;
+  font: 600 11px/1 system-ui, -apple-system, "Segoe UI", sans-serif;
+  cursor: pointer;
+}
+.juxy-hl-pop button:hover { background: rgba(255, 255, 255, 0.14); }
+.juxy-hl-pop .juxy-hl-clear { color: #ffd0d0; }

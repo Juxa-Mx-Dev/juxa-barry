@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>No se pudo conectar — Barry</title>
+    <title>No se pudo conectar — Juxy</title>
     <script>
       (() => {
         try {
@@ -49,10 +49,19 @@
         width:min(560px,100%); background:var(--surface); border:1px solid var(--line);
         border-radius:20px; box-shadow:var(--shadow); padding:28px;
       }
-      .head { display:flex; align-items:center; gap:10px; margin-bottom:16px; }
-      .head img { width:40px; height:40px; border-radius:11px; }
-      .head .brand { font-size:18px; font-weight:700; letter-spacing:-.03em; }
-      .head .juxa { margin-left:auto; height:12px; width:auto; opacity:.9; }
+      @font-face {
+        font-family: "Figtree";
+        src: url("../../assets/fonts/Figtree-Variable.woff2") format("woff2");
+        font-weight: 400 700;
+        font-style: normal;
+        font-display: swap;
+      }
+      .head { display:flex; align-items:center; gap:7px; margin-bottom:16px; }
+      .head .brand-mark { height:22px; width:auto; display:block; }
+      .head .brand-word {
+        font-family:"Figtree", Inter, "SF Pro Display", system-ui, sans-serif;
+        font-size:19px; font-weight:600; letter-spacing:-.025em; line-height:1; color:var(--ink);
+      }
       h1 { margin:0 0 8px; font-size:24px; letter-spacing:-.035em; }
       p { margin:0 0 10px; color:var(--muted); font-size:13px; line-height:1.55; }
       code { font-family:"SF Mono", ui-monospace, Menlo, monospace; font-size:11px; color:var(--ink); background:var(--elevated); border-radius:5px; padding:2px 5px; word-break:break-all; }
@@ -77,20 +86,19 @@
   <body>
     <main class="card">
       <div class="head">
-        <img src="../../assets/barry-mark.svg" alt="" />
-        <span class="brand">Barry</span>
-        <img class="juxa" src="../../assets/juxa-logo.png" alt="JUXA" />
+        <img class="brand-mark" src="../../assets/brand/juxy-mark.svg" alt="" width="18" height="22" />
+        <span class="brand-word">Juxy</span>
       </div>
       <h1>No se pudo cargar el sitio</h1>
       <p>Revisa la dirección o tu conexión e inténtalo de nuevo.</p>
       <p><code id="failed-url">—</code></p>
       <div class="actions">
         <a class="btn primary" id="retry" href="#">Reintentar</a>
-        <a class="btn" id="buscar" href="./search.html">Buscar en Barry</a>
+        <a class="btn" id="buscar" href="https://barry.juxa.io/search/">Buscar en Juxy</a>
         <a class="btn" href="./start.html">Inicio</a>
       </div>
       <div class="note">
-        <strong>Barry by JUXA.</strong> Si sigue sin cargar, revisa tu conexión o vuelve al inicio.
+        <strong>Juxy by JUXA.</strong> Si sigue sin cargar, revisa tu conexión o vuelve al inicio.
       </div>
       <details class="detalle">
         <summary>Detalles técnicos</summary>
@@ -102,6 +110,22 @@
       const failed = params.get("url") || "";
       const code = params.get("code") || "";
       const desc = params.get("desc") || "";
+      // Mensajes específicos por código (paridad Chrome).
+      const MENSAJES = {
+        "-105": ["No se puede acceder a este sitio", "No se pudo encontrar la dirección del servidor. Comprueba el nombre del sitio."],
+        "-102": ["No se puede acceder a este sitio", "El sitio rechazó la conexión. Puede que esté caído o no acepte conexiones."],
+        "-106": ["No hay conexión a Internet", "Comprueba tu conexión de red e inténtalo de nuevo."],
+        "-7": ["Se agotó el tiempo de espera", "El sitio tardó demasiado en responder."],
+        "-118": ["Se agotó el tiempo de espera", "El sitio tardó demasiado en responder."],
+        "-109": ["No se puede acceder a este sitio", "El servidor no es accesible en este momento."],
+        "-101": ["No se puede acceder a este sitio", "La conexión se restableció."],
+        "-21": ["No se pudo cargar la red", "Se perdió la conexión mientras cargaba la página."],
+        "-2": ["No se pudo cargar el sitio", "Se produjo un error de red."],
+      };
+      const [titulo, sub] = MENSAJES[String(code)] || ["No se pudo cargar el sitio", "Revisa la dirección o tu conexión e inténtalo de nuevo."];
+      document.querySelector("h1").textContent = titulo;
+      const primera = document.querySelector(".card > p");
+      if (primera) primera.textContent = sub;
       const urlEl = document.getElementById("failed-url");
       if (failed) urlEl.textContent = failed;
       const retry = document.getElementById("retry");
@@ -112,7 +136,7 @@
         const parsed = new URL(failed);
         query = parsed.searchParams.get("q") || failed;
       } catch { /* URL inválida */ }
-      buscar.href = `./search.html?q=${encodeURIComponent(query)}`;
+      buscar.href = `https://barry.juxa.io/search/?q=${encodeURIComponent(query)}`;
       const tecnico = document.getElementById("tecnico");
       if (code || desc) tecnico.textContent = [code ? `Código ${code}` : "", desc].filter(Boolean).join(" · ");
     </script>

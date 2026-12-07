@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "Notas de página",
+  "version": "1.0.0",
+  "description": "Anota lo que piensas sobre cada página. Se guarda localmente por sitio, sin salir de tu equipo.",
+  "permissions": [],
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "css": ["content.css"],
+      "run_at": "document_idle"
+    }
+  ]
+}

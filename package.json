@@ -1,12 +1,14 @@
 {
   "name": "barry-by-juxa",
-  "version": "0.1.1",
+  "version": "0.1.7",
   "private": true,
-  "description": "Barry by JUXA \u2014 navegador de trabajo con b\u00fasqueda e IA propias.",
+  "description": "Juxy by JUXA — navegador de trabajo con búsqueda e IA propias.",
   "main": "src/main.js",
   "scripts": {
     "start": "env -u ELECTRON_RUN_AS_NODE electron .",
-    "check": "node --check src/main.js && node --check src/preload.js && node --check src/renderer/renderer.js && node --check src/search-overview.js && node --check src/profile-store.js && node --check src/password-store.js && node --check src/deep-link.js && node --check src/url-policy.js && node --check src/update-manager.js && node --check src/local-files.js && node --check src/scheduler.js && node --check src/device-pairing.js && node --check src/extensions/manifest.js && node --check src/extensions/store.js && node --check src/extensions/zip.js && node --check src/extensions/installer.js && node --check src/extensions/runtime.js && node --check src/extensions/permisos.js && node --check src/extensions/match.js && node --check scripts/preflight-signing.js && node --check scripts/release-build.js",
+    "check": "node --check src/main.js && node --check src/preload.js && node --check src/renderer/renderer.js && node --check src/renderer/start-preload.js && node --check src/renderer/marketplace.js && node --check src/renderer/marketplace-preload.js && node --check src/renderer/onboarding.js && node --check src/renderer/onboarding-preload.js && node --check src/history-store.js && node --check src/bookmarks-store.js && node --check src/settings-store.js && node --check src/safe-browsing.js && node --check src/omnibox-suggestions.js && node --check src/password-generator.js && node --check src/search-precision.js && node --check src/search-ranking.js && node --check src/search-overview.js && node --check src/tab-shortcuts.js && node --check src/tab-session.js && node --check src/adblock.js && node --check src/reader-mode.js && node --check src/cwv.js && node --check src/permissions-store.js && node --check src/downloads-ui.js && node --check src/profile-store.js && node --check src/password-store.js && node --check src/password-vault.js && node --check src/vault-crypto.js && node --check src/csv-vault.js && node --check src/totp.js && node --check src/hibp.js && node --check src/deep-link.js && node --check src/url-policy.js && node --check src/update-manager.js && node --check src/local-files.js && node --check src/scheduler.js && node --check src/device-pairing.js && node --check src/extensions/manifest.js && node --check src/extensions/store.js && node --check src/extensions/zip.js && node --check src/extensions/installer.js && node --check src/extensions/runtime.js && node --check src/extensions/permisos.js && node --check src/extensions/match.js && node --check src/extensions/bundled.js && node --check scripts/preflight-signing.js && node --check scripts/release-build.js",
+    "check:a11y": "env -u ELECTRON_RUN_AS_NODE electron scripts/a11y-axe.js",
+    "a11y:surfaces": "node scripts/a11y-surfaces.mjs",
     "test": "node --test src/*.test.js src/extensions/*.test.js",
     "pack": "electron-builder --dir",
     "release:preflight": "node scripts/preflight-signing.js",
@@ -17,16 +19,18 @@
     "dist:win:unsigned": "node scripts/release-build.js --win --unsigned"
   },
   "devDependencies": {
+    "axe-core": "^4.14.1",
     "electron": "^45.6.1",
-    "electron-builder": "^26.18.0"
+    "electron-builder": "^26.18.0",
+    "playwright": "^1.65.2"
   },
   "dependencies": {
     "electron-updater": "^6.8.11",
     "qrcode": "^1.5.4"
   },
   "build": {
-    "appId": "io.juxa.barry",
-    "productName": "Barry by JUXA",
+    "appId": "io.juxa.juxy",
+    "productName": "Juxy by JUXA",
     "directories": {
       "output": "release",
       "buildResources": "build"
@@ -34,7 +38,14 @@
     "files": [
       "src/**/*",
       "assets/identity/**/*",
-      "assets/barry-mark.svg",
+      "assets/brand/**/*",
+      "assets/sites/**/*",
+      "assets/fonts/**/*",
+      "assets/juxa-logo-white.png",
+      "assets/juxa-logo.png",
+      "assets/barry-mark-clean.svg",
+      "assets/barry-logo-dark.svg",
+      "assets/barry-logo.svg",
       "assets/barry-favicon.svg",
       "package.json"
     ],
@@ -74,6 +85,6 @@
       "oneClick": false,
       "allowToChangeInstallationDirectory": true
     },
-    "artifactName": "Barry-by-JUXA-${version}-${arch}.${ext}"
+    "artifactName": "Juxy-by-JUXA-${version}-${arch}.${ext}"
   }
 }

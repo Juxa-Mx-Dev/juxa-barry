@@ -37,6 +37,30 @@
     { id: "juxa", titulo: "JUXA", url: "https://juxa.io/", host: "juxa.io", alias: [] },
     { id: "jxmail", titulo: "JXMail", url: "https://jxmail.juxa.io/", host: "jxmail.juxa.io", alias: [] },
     { id: "barry", titulo: "Barry", url: "https://barry.juxa.io/", host: "barry.juxa.io", alias: [] },
+    { id: "dof", titulo: "DOF", url: "https://www.dof.gob.mx/", host: "dof.gob.mx", alias: ["diario oficial de la federación", "diario oficial"] },
+    { id: "sat", titulo: "SAT", url: "https://www.sat.gob.mx/", host: "sat.gob.mx", alias: ["servicio de administración tributaria"] },
+    { id: "ine", titulo: "INE", url: "https://www.ine.mx/", host: "ine.mx", alias: ["instituto nacional electoral"] },
+    { id: "cndh", titulo: "CNDH", url: "https://www.cndh.org.mx/", host: "cndh.org.mx", alias: ["comisión nacional de los derechos humanos"] },
+    { id: "banxico", titulo: "Banxico", url: "https://www.banxico.org.mx/", host: "banxico.org.mx", alias: ["banco de méxico"] },
+    { id: "profeco", titulo: "Profeco", url: "https://www.profeco.gob.mx/", host: "profeco.gob.mx", alias: ["procuraduría federal del consumidor"] },
+    { id: "imss", titulo: "IMSS", url: "https://www.imss.gob.mx/", host: "imss.gob.mx", alias: ["instituto mexicano del seguro social"] },
+    { id: "issste", titulo: "ISSSTE", url: "https://www.issste.gob.mx/", host: "issste.gob.mx", alias: ["instituto de seguridad y servicios sociales de los trabajadores del estado"] },
+    { id: "inegi", titulo: "INEGI", url: "https://www.inegi.org.mx/", host: "inegi.org.mx", alias: ["instituto nacional de estadística y geografía"] },
+    { id: "inai", titulo: "INAI", url: "https://www.inai.org.mx/", host: "inai.org.mx", alias: ["instituto nacional de transparencia, acceso a la información y protección de datos personales"] },
+    { id: "condusef", titulo: "Condusef", url: "https://www.condusef.gob.mx/", host: "condusef.gob.mx", alias: ["comisión nacional para la protección y defensa de los usuarios de servicios financieros"] },
+    { id: "cofepris", titulo: "Cofepris", url: "https://www.gob.mx/cofepris", host: "gob.mx", alias: ["comisión federal para la protección contra riesgos sanitarios"] },
+    { id: "diputados", titulo: "Cámara de Diputados", url: "https://www.diputados.gob.mx/", host: "diputados.gob.mx", alias: ["cámara de diputados", "diputados"] },
+    { id: "senado", titulo: "Senado de la República", url: "https://www.senado.gob.mx/", host: "senado.gob.mx", alias: ["cámara de senadores", "senado de la república", "senado"] },
+    { id: "presidencia", titulo: "Presidencia de la República", url: "https://www.gob.mx/presidencia", host: "gob.mx", alias: ["presidencia de la república", "presidente de la república"] },
+    { id: "economia", titulo: "Secretaría de Economía", url: "https://www.gob.mx/se", host: "gob.mx", alias: ["secretaría de economía"] },
+    { id: "salud", titulo: "Secretaría de Salud", url: "https://www.gob.mx/salud", host: "gob.mx", alias: ["secretaría de salud"] },
+    { id: "conahcyt", titulo: "Conahcyt", url: "https://conahcyt.mx/", host: "conahcyt.mx", alias: ["conacyt", "consejo nacional de humanidades, ciencias y tecnologías"] },
+    { id: "guardia", titulo: "Guardia Nacional", url: "https://www.gob.mx/guardia-nacional", host: "gob.mx", alias: ["guardia nacional"] },
+    { id: "sre", titulo: "Secretaría de Relaciones Exteriores", url: "https://www.gob.mx/sre", host: "gob.mx", alias: ["secretaría de relaciones exteriores", "cancillería"] },
+    { id: "fgr", titulo: "Fiscalía General de la República", url: "https://www.gob.mx/fgr", host: "gob.mx", alias: ["fiscalía general de la república"] },
+    { id: "shcp", titulo: "SHCP", url: "https://www.gob.mx/shcp", host: "gob.mx", alias: ["secretaría de hacienda y crédito público"] },
+    { id: "scjn", titulo: "SCJN", url: "https://www.scjn.gob.mx/", host: "scjn.gob.mx", alias: ["suprema corte", "suprema corte de justicia", "suprema corte de justicia de la nación"] },
+    { id: "corteidh", titulo: "Corte IDH", url: "https://www.corteidh.or.cr/", host: "corteidh.or.cr", alias: ["corte interamericana", "corte interamericana de derechos humanos"] },
   ];
 
   function normalizar(texto) {
@@ -98,6 +122,16 @@
         }
       }
     }
+
+    // La consulta empieza con el nombre/alias de la entidad: "sat facturación".
+    let inicio = null;
+    for (const entidad of ENTIDADES) {
+      for (const c of candidatos(entidad)) {
+        if (!c || !n.startsWith(`${c} `)) continue;
+        if (!inicio || c.length > inicio.largo) inicio = { entidad, largo: c.length };
+      }
+    }
+    if (inicio) return { ...inicio.entidad, confianza: "exacta", original };
 
     // Prefijo: "you" → youtube, "you tube" → youtube, "gma" → gmail.
     let mejor = null;
