@@ -376,7 +376,20 @@ function mostrarMenuTab(tab) {
   setTimeout(() => document.addEventListener("mousedown", cerrar), 0);
 }
 
+let previewTabTimer = null;
+let previewTabHover = null;
+function ocultarPreviewTab() {
+  if (previewTabTimer) clearTimeout(previewTabTimer);
+  previewTabTimer = null;
+  previewTabHover = null;
+  void api.tabs.previewHide?.();
+}
+window.addEventListener("scroll", () => ocultarPreviewTab(), { passive: true });
+window.addEventListener("blur", () => ocultarPreviewTab());
+document.addEventListener("pointerdown", () => ocultarPreviewTab(), { passive: true });
+
 function pintarTabs() {
+  ocultarPreviewTab();
   const contenedor = $("tabs");
   // FLIP: registrar la posición actual antes de repintar para animar el
   // reordenamiento (drag-drop) sin tocar el DOM a mano.
@@ -497,6 +510,24 @@ function pintarTabs() {
       event.preventDefault();
       mostrarMenuTab(tab);
     });
+
+    // Preview nativo al hover (Chrome parity). El popup es una ventana
+    // frameless above the WebContentsView, así no queda oculto por la página.
+    tabEl.addEventListener("pointerenter", () => {
+      if (tab.privada) return;
+      if (previewTabTimer) clearTimeout(previewTabTimer);
+      previewTabHover = tab.id;
+      previewTabTimer = setTimeout(() => {
+        if (previewTabHover !== tab.id || !tabEl.isConnected) return;
+        const r = tabEl.getBoundingClientRect();
+        void api.tabs.preview?.(tab.id, { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height });
+      }, 320);
+    });
+    tabEl.addEventListener("pointerleave", () => {
+      if (previewTabHover === tab.id) ocultarPreviewTab();
+    });
+    tabEl.addEventListener("click", () => ocultarPreviewTab());
+    tabEl.addEventListener("dragstart", () => ocultarPreviewTab());
 
     // Botón de cierre decorativo: solo ratón. La acción de cierre es accesible
     // por teclado vía el menú contextual (Shift+F10 / tecla menú → "Cerrar

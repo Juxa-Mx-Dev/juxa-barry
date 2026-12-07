@@ -2723,6 +2723,7 @@ function crearVentana(opciones = {}) {const __ctx = contextoActual();
     try { ctxCerrado.shellView?.webContents.close(); } catch { /* ya cerrada */ }
     ctxCerrado.win = null;
     ctxCerrado.shellView = null;
+    ocultarPreviewTab();
     contextosVentana.delete(ctxCerrado);
     if (contextoFoco === ctxCerrado) {
       contextoFoco = contextoPrincipal && contextoPrincipal !== ctxCerrado ? contextoPrincipal : null;
@@ -2774,6 +2775,72 @@ function crearVentana(opciones = {}) {const __ctx = contextoActual();
   // Ventana adaptativa: 92% del área útil o los bounds restaurados. Las
   // ventanas auxiliares (incógnito/marketplace) abren más pequeñas y en cascada.
 }
+
+let previewTabWin = null;
+let previewTabSolicitud = 0;
+function ocultarPreviewTab() {
+  if (previewTabWin && !previewTabWin.isDestroyed()) previewTabWin.hide();
+}
+function htmlPreviewTab(tab, dataUrl) {
+  const esc = (v) => String(v || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  let host = tab.url || "";
+  try { host = new URL(tab.url).hostname.replace(/^www\./, ""); } catch { /* url */ }
+  const dark = nativeTheme.shouldUseDarkColors;
+  return `<!doctype html><html><head><meta charset="utf-8"><style>
+    html,body{margin:0;background:transparent;overflow:hidden;font-family:Inter,"SF Pro Text",system-ui,sans-serif}
+    .card{box-sizing:border-box;width:100%;border-radius:12px;border:1px solid ${dark ? "#3a3631" : "#ded8cd"};background:${dark ? "#211f1d" : "#ffffff"};box-shadow:0 18px 44px -22px rgba(0,0,0,.65);overflow:hidden}
+    img{display:block;width:100%;height:180px;object-fit:cover;background:${dark ? "#171615" : "#f4f1ec"}}
+    .meta{padding:9px 11px 11px}.t{font-size:12.5px;font-weight:650;color:${dark ? "#f5f2ee" : "#17150f"};white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .u{font-size:10.5px;color:${dark ? "#aaa399" : "#6a645b"};margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  </style></head><body><div class="card"><img src="${dataUrl}" alt=""><div class="meta"><div class="t">${esc(tab.title || "Nueva pestaña")}</div><div class="u">${esc(host)}</div></div></div></body></html>`;
+}
+ipcMain.handle("tabs:preview-show", async (_e, id, rect) => {
+  const ctx = contextoActual();
+  const tab = ctx.tabs.get(String(id));
+  if (!tab || !tab.view?.webContents || tab.view.webContents.isDestroyed()) return false;
+  const solicitud = ++previewTabSolicitud;
+  try {
+    const imagen = await tab.view.webContents.capturePage();
+    if (solicitud !== previewTabSolicitud || !imagen || imagen.isEmpty()) return false;
+    const mini = imagen.resize({ width: 340, quality: "good" });
+    const html = htmlPreviewTab(tab, mini.toDataURL());
+    if (!previewTabWin || previewTabWin.isDestroyed()) {
+      previewTabWin = new BrowserWindow({
+        width: 340,
+        height: 246,
+        frame: false,
+        transparent: true,
+        resizable: false,
+        movable: false,
+        minimizable: false,
+        maximizable: false,
+        focusable: false,
+        skipTaskbar: true,
+        alwaysOnTop: true,
+        hasShadow: true,
+        show: false,
+        autoHideMenuBar: true,
+        backgroundColor: "#00000000",
+        webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false },
+      });
+      previewTabWin.setIgnoreMouseEvents(true, { forward: true });
+      previewTabWin.setAlwaysOnTop(true, "pop-up-menu");
+    }
+    await previewTabWin.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
+    if (solicitud !== previewTabSolicitud) return false;
+    const bounds = ctx.win?.getBounds?.();
+    const r = rect || {};
+    if (bounds) {
+      const area = screen.getDisplayNearestPoint({ x: bounds.x + 10, y: bounds.y + 10 }).workArea;
+      const x = Math.max(area.x + 8, Math.min(area.x + area.width - 348, bounds.x + Number(r.left || 0)));
+      const y = Math.max(area.y + 8, Math.min(area.y + area.height - 254, bounds.y + Number(r.bottom || 90) + 8));
+      previewTabWin.setPosition(Math.round(x), Math.round(y), false);
+    }
+    previewTabWin.showInactive();
+    return true;
+  } catch { return false; }
+});
+ipcMain.handle("tabs:preview-hide", () => { ocultarPreviewTab(); return true; });
 
 ipcMain.handle("tabs:list", () => {const __ctx = contextoActual();return {
     activeId: __ctx.activeId,
@@ -3989,6 +4056,7 @@ app.whenReady().then(async () => {
 });
 
 app.on("before-quit", () => {
+  ocultarPreviewTab();
   saliendo = true;
 });
 
