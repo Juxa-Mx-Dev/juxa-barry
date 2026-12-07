@@ -1,0 +1,21 @@
+{
+  "date": "2026-12-07",
+  "platform": "darwin",
+  "windows": [
+    { "role": "principal", "width": 1391, "height": 779, "ratio": 0.92 },
+    { "role": "segunda", "width": 1089, "height": 620, "ratio": 0.72 },
+    { "role": "tercera", "width": 998, "height": 620, "ratio": 0.66 }
+  ],
+  "isolation": {
+    "tabs": [1, 1, 1],
+    "searchUrls": ["?q=uno", "?q=dos", "?q=tres"],
+    "panelSettings": ["settings", null],
+    "privateSearch": "?q=privado2 solo en incógnito",
+    "menuRouting": "Nueva pestaña llega a la ventana enfocada"
+  },
+  "limits": [
+    "secundarias no se restauran entre reinicios",
+    "Windows/Linux runtime sin host de prueba",
+    "catálogo remoto vacío"
+  ]
+}
