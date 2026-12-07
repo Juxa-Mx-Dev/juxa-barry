@@ -66,7 +66,14 @@ function crearSyncService({ baseUrl, deviceId, fetchImpl = fetch, ahora = Date.n
     return estado;
   }
 
-  return { emparejar, desemparejar, estaEmparejado, sincronizar };
+  /** Lista los dispositivos vinculados (que han hecho push) en este buzón. */
+  async function dispositivos() {
+    if (!sesion) return [];
+    const res = await fetchImpl(`${baseUrl}/sync/devices`, { headers: cabeceras() });
+    return res && res.ok ? (await res.json()).devices || [] : [];
+  }
+
+  return { emparejar, desemparejar, estaEmparejado, sincronizar, dispositivos };
 }
 
 module.exports = { crearSyncService };
