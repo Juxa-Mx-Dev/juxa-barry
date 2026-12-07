@@ -2508,7 +2508,7 @@ function pintarSettings(data) {
   btnSyncAhora.addEventListener("click", async () => {
     estadoSync.textContent = "Sincronizando…";
     const r = await api.sync?.ahora?.();
-    estadoSync.textContent = r?.error ? `Error: ${r.error}` : `Sincronizado: ${r.total} ítems (${r.agregados} nuevos).`;
+    estadoSync.textContent = r?.error ? `Error: ${r.error}` : `Sincronizado: ${r.total} ítems (${r.agregados} nuevos, ${r.borrados} borrados).`;
     await refrescarSync();
   });
   btnDesemparejar.addEventListener("click", async () => {

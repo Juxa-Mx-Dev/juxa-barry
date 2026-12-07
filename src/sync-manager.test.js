@@ -37,13 +37,15 @@ function mockBookmarks(initial = []) {
       if (m.has(url)) m.delete(url);
       else m.set(url, { url, title: title || url, createdAt: new Date(1000).toISOString() });
     },
+    remove: (url) => m.delete(url),
     _m: m,
   };
 }
 
 function mockStorage() {
   let c = "";
-  return { get: () => c, set: (v) => (c = v), clear: () => (c = "") };
+  let snap = "[]";
+  return { get: () => c, set: (v) => (c = v), clear: () => (c = ""), getSnapshot: () => snap, setSnapshot: (v) => (snap = v) };
 }
 
 test("manager: emparejar/desemparejar estado", () => {
@@ -73,4 +75,23 @@ test("manager: dos dispositivos sincronizan favoritos por código", async () => 
 test("manager: sin emparejar sincronizar lanza", async () => {
   const mgr = crearSyncManager({ deviceId: "x", bookmarks: mockBookmarks(), fetchImpl: mockServer(), storage: mockStorage(), baseUrl: "http://mock" });
   await assert.rejects(() => mgr.sincronizar(), /no_emparejado/);
+});
+
+
+test("manager: borrar en un equipo se propaga (tombstone)", async () => {
+  const server = mockServer();
+  const bmA = mockBookmarks([{ url: "https://a.com", title: "A", createdAt: new Date(1000).toISOString() }]);
+  const bmB = mockBookmarks();
+  const A = crearSyncManager({ deviceId: "dev-A", bookmarks: bmA, fetchImpl: server, storage: mockStorage(), baseUrl: "http://mock" });
+  const B = crearSyncManager({ deviceId: "dev-B", bookmarks: bmB, fetchImpl: server, storage: mockStorage(), baseUrl: "http://mock" });
+  A.emparejar(CODIGO);
+  B.emparejar(CODIGO);
+  await A.sincronizar(); // sube a.com
+  await B.sincronizar(); // B baja a.com
+  assert.equal(bmB.has("https://a.com"), true);
+  bmA.toggle({ url: "https://a.com" }); // A borra localmente
+  await A.sincronizar(); // genera tombstone
+  const r = await B.sincronizar(); // B recibe tombstone -> elimina
+  assert.equal(bmB.has("https://a.com"), false);
+  assert.ok(r.borrados >= 1);
 });
