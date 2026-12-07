@@ -425,6 +425,10 @@ document.addEventListener("pointerdown", () => ocultarPreviewTab(), { passive: t
 function pintarTabs() {
   ocultarPreviewTab();
   const contenedor = $("tabs");
+  // `#tabs` es el strip (flex). `#tabs-list` es el `role="tablist"` que contiene
+  // SOLO pestañas; el botón "+" vive fuera del tablist para no violar
+  // `aria-required-children`. `display:contents` mantiene el layout del strip.
+  const listaTabs = $("tabs-list") || contenedor;
   // FLIP: registrar la posición actual antes de repintar para animar el
   // reordenamiento (drag-drop) sin tocar el DOM a mano.
   const posicionesPrevias = new Map();
@@ -433,7 +437,8 @@ function pintarTabs() {
       posicionesPrevias.set(el.dataset.animKey, el.getBoundingClientRect().left);
     }
   }
-  contenedor.textContent = "";
+  listaTabs.textContent = "";
+  contenedor.querySelector(".tab-new")?.remove();
   const idsNuevos = new Set();
   for (const tab of tabs) {
     idsNuevos.add(tab.id);
@@ -579,7 +584,7 @@ function pintarTabs() {
     });
     tabEl.appendChild(close);
 
-    contenedor.appendChild(tabEl);
+    listaTabs.appendChild(tabEl);
   }
 
   // "+" al final del strip de pestañas (Chrome parity).

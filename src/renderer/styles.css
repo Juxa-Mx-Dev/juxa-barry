@@ -129,6 +129,9 @@ html, body {
   -webkit-app-region: drag;
 }
 .barry-tabs::-webkit-scrollbar { display: none; }
+/* El tablist interno no crea caja (display:contents): sus pestañas participan
+   del flex del strip tal como antes, pero el "+" queda FUERA del role=tablist. */
+.barry-tabs-list { display: contents; }
 .barry-tab {
   display: inline-flex;
   align-items: center;
