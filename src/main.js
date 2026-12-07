@@ -183,6 +183,10 @@ const { permiteDescargaVideo } = require("./multimedia-policy");
 const { accionDeGesto } = require("./mouse-gestures");
 const { ACCIONES, filtrarAcciones } = require("./command-palette");
 const EXTENSIONS_URL = process.env.EXTENSIONS_URL || "https://juxa-extensions-staging-571188952452.us-central1.run.app/api/v1";
+// Llave pública Ed25519 (PEM) para verificar extensiones del catálogo. No
+// existe llave de publicación todavía: sin ella no se ofrece la instalación
+// remota (fail-closed). No se genera ni se inventa aquí.
+const JUXY_EXTENSIONS_PUBLIC_KEY = process.env.JUXY_EXTENSIONS_PUBLIC_KEY || "";
 let extensionesCache = [];
 async function cargarExtensiones() {
   try {
@@ -215,6 +219,7 @@ const { crearSyncManager } = require("./sync-manager");
 const { debeMostrarPatrocinado } = require("./sponsored-start");
 const { ExtensionStore } = require("./extensions/store");
 const { ExtensionInstaller, ExtensionError } = require("./extensions/installer");
+const { crearInstaladorRemoto } = require("./extensions/remote");
 const { seleccionarParaUrl } = require("./extensions/runtime");
 const { describirPermiso } = require("./extensions/permisos");
 const { listarBundled } = require("./extensions/bundled");
@@ -1886,6 +1891,24 @@ function esContextoMarketplace(evento) {
     !marketplaceWin.isDestroyed() &&
     evento?.sender?.id === marketplaceWin.webContents.id
   );
+}
+
+function catalogoInstallHabilitado() {
+  return Boolean(JUXY_EXTENSIONS_PUBLIC_KEY && extensionStore && extensionInstaller);
+}
+
+function crearInstaladorRemotoCatalogo() {
+  if (!catalogoInstallHabilitado()) return null;
+  try {
+    return crearInstaladorRemoto({
+      baseUrl: EXTENSIONS_URL,
+      publicKeyPem: JUXY_EXTENSIONS_PUBLIC_KEY,
+      installer: extensionInstaller,
+      tempDir: app.getPath("temp")
+    });
+  } catch {
+    return null;
+  }
 }
 
 function abrirMarketplace() {
@@ -3701,7 +3724,7 @@ ipcMain.handle("marketplace:data", async (evento) => {
         enabled: extensionStore.get(b.id)?.enabled === true
       }))
     : [];
-  return { ...estadoExtensiones(), remote: catalogo.extensions || [], remoteOk: catalogo.ok, remoteError: catalogo.error || null, bundled };
+  return { ...estadoExtensiones(), remote: catalogo.extensions || [], remoteOk: catalogo.ok, remoteError: catalogo.error || null, bundled, catalogInstall: Boolean(JUXY_EXTENSIONS_PUBLIC_KEY) };
 });
 ipcMain.handle("marketplace:install-bundled", async (evento, slug) => {
   if (!esContextoMarketplace(evento)) return { ok: false, error: "origen_no_autorizado" };
@@ -3724,6 +3747,46 @@ ipcMain.handle("marketplace:install-folder", async (evento) => {
 ipcMain.handle("marketplace:install-zip", async (evento) => {
   if (!esContextoMarketplace(evento)) return { ok: false, error: "origen_no_autorizado" };
   return instalarExtension("zip", marketplaceWin);
+});
+ipcMain.handle("marketplace:install-catalog", async (evento, id) => {
+  if (!esContextoMarketplace(evento)) return { ok: false, error: "origen_no_autorizado" };
+  if (!extensionStore || !extensionInstaller) return { ok: false, error: "extension_manager_no_disponible" };
+  const remoto = crearInstaladorRemotoCatalogo();
+  if (!remoto) return { ok: false, error: "catalogo_no_disponible", detail: "Instalación desde catálogo no disponible todavía." };
+  const idCatalogo = String(id || "").trim();
+  if (!idCatalogo) return { ok: false, error: "id_invalido" };
+  let detalle;
+  try {
+    detalle = await remoto.obtenerDetalle(idCatalogo);
+  } catch (error) {
+    return detalleErrorExtension(error);
+  }
+  const permisos = (detalle.permisos || []).map((p) => describirPermiso(p)?.etiqueta || p).filter(Boolean);
+  const confirmacion = await dialog.showMessageBox(marketplaceWin, {
+    type: "question",
+    title: "Instalar extensión del catálogo",
+    message: `¿Instalar «${detalle.nombre || idCatalogo}» (v${detalle.version || "?"})?`,
+    detail: [
+      detalle.descripcion || "",
+      detalle.autor ? `Autor: ${detalle.autor}` : "",
+      `Permisos: ${permisos.length ? permisos.join(", ") : "Sin permisos especiales."}`,
+      "La extensión se descarga del catálogo JUXA y se verifica su firma Ed25519 antes de instalar."
+    ].filter(Boolean).join("\n"),
+    buttons: ["Instalar", "Cancelar"],
+    defaultId: 1,
+    cancelId: 1,
+    noLink: true
+  });
+  if (confirmacion.response !== 0) return { ok: false, error: "cancelado" };
+  try {
+    const registro = await remoto.instalar(idCatalogo, { detalle });
+    limpiarErrorExtension(registro.id);
+    await aplicarExtensionEnTabs(registro);
+    notificar("Extensión instalada", `${registro.name} · v${registro.version}`, () => abrirAjustes());
+    return resultadoInstalacion(registro);
+  } catch (error) {
+    return detalleErrorExtension(error);
+  }
 });
 ipcMain.handle("marketplace:set-enabled", async (evento, key, enabled) => {
   if (!esContextoMarketplace(evento)) return { ok: false, error: "origen_no_autorizado" };
