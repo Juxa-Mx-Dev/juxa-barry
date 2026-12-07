@@ -32,7 +32,7 @@
         --surface-3: #e7e2da;
         --ink: #191712;
         --muted: #625c52;
-        --faint: #8b8377;
+        --faint: #6f685e;
         --line: #e3ded4;
         --line-strong: #cec6b9;
         --accent: #0b8ee9;
@@ -234,8 +234,8 @@
       }
       form.search:hover { border-color: var(--line-strong); }
       form.search:focus-within {
-        border-color: color-mix(in srgb, var(--accent) 26%, var(--line));
-        box-shadow: 0 0 0 2px color-mix(in srgb, var(--focus) 6%, transparent), var(--shadow-soft);
+        border-color: color-mix(in srgb, var(--accent) 24%, var(--line));
+        box-shadow: 0 0 0 2px color-mix(in srgb, var(--focus) 5%, transparent), var(--shadow-soft);
       }
       input {
         flex: 1;
@@ -435,12 +435,13 @@
   </head>
   <body data-mode="search">
     <header class="page-top">
-      <a class="account" href="https://jxmail-web-staging-an44q7h2fq-uc.a.run.app" data-open id="signin" title="Iniciar sesión en JXMail" aria-label="Iniciar sesión en JXMail">
+      <a class="account" href="https://jxmail-web-staging-an44q7h2fq-uc.a.run.app" data-open id="signin" title="Iniciar sesión en JXMail">
         <span class="avatar" id="signin-avatar" aria-hidden="true">JX</span><span id="signin-label">Iniciar sesión</span>
       </a>
     </header>
 
     <main>
+      <h1 class="sr-only">Juxy — nueva pestaña</h1>
       <section class="hero" aria-label="Buscar con Juxy">
         <a class="lockup" href="https://juxa.io" data-open aria-label="Juxy by JUXA">
           <img src="../../assets/brand/juxy-mark.svg" alt="" width="50" height="62" />
@@ -478,10 +479,6 @@
           </div>
         </div>
 
-        <div class="promise">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5c0 4.4 2.9 8.4 7 10 4.1-1.6 7-5.6 7-10V6l-7-3Z"/><path d="m9.5 12 1.8 1.8 3.4-3.6"/></svg>
-          <span>Sin rastreo. Respuestas con fuentes.</span>
-        </div>
       </section>
 
       <section class="shortcuts" aria-labelledby="shortcuts-title">
@@ -524,7 +521,7 @@
       </section>
     </main>
 
-    <div class="bottom">
+    <footer class="bottom">
       <span class="left">Juxy by JUXA</span>
       <span class="right">
         <a href="https://juxa.io/legal/aviso-de-privacidad" data-open>Privacidad</a>
@@ -533,7 +530,7 @@
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>
         </button>
       </span>
-    </div>
+    </footer>
 
     <script>
       const q = document.getElementById("q");
@@ -735,8 +732,7 @@
           label.textContent = cuenta.plan ? `${cuenta.email} · ${cuenta.plan}` : cuenta.email;
           const etiqueta = cuenta.plan ? `Cuenta JXMail · ${cuenta.email} · ${cuenta.plan}` : `Cuenta JXMail · ${cuenta.email}`;
           signin.setAttribute("title", etiqueta);
-          signin.setAttribute("aria-label", etiqueta);
-        } else {
+            } else {
           avatar.textContent = "JX";
           label.textContent = "Iniciar sesión";
           signin.setAttribute("title", "Iniciar sesión en JXMail");
