@@ -12,6 +12,8 @@
         try {
           const t = localStorage.getItem("barry-theme") || "system";
           if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+          const bg = localStorage.getItem("barry-start-bg");
+          if (bg === "aurora" || bg === "dots" || bg === "warm") document.documentElement.dataset.bg = bg;
         } catch { /* file:// sin storage */ }
       })();
     </script>
@@ -431,6 +433,27 @@
         .bottom { font-size: 9.5px; }
         .bottom .right { gap: 10px; }
       }
+      :root[data-bg="aurora"] body {
+        background:
+          radial-gradient(760px 420px at 22% 18%, color-mix(in srgb, #6d8bff 18%, transparent), transparent 70%),
+          radial-gradient(680px 380px at 78% 30%, color-mix(in srgb, #d07bff 12%, transparent), transparent 70%),
+          var(--bg);
+      }
+      :root[data-bg="dots"] body::before {
+        content: ""; position: fixed; inset: 0; z-index: 0; pointer-events: none;
+        background-image: radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--ink) 16%, transparent) 1px, transparent 0);
+        background-size: 26px 26px; opacity: .35;
+        mask-image: linear-gradient(to bottom, #000 0%, transparent 65%);
+      }
+      :root[data-bg="warm"] body {
+        background: linear-gradient(180deg, #fbf6ee 0%, #f3ede3 55%, #efe8dc 100%);
+      }
+      :root[data-theme="dark"][data-bg="warm"] body {
+        background: linear-gradient(180deg, #1b1a18 0%, #201d19 60%, #171513 100%);
+      }
+      :root[data-bg="dots"] main,
+      :root[data-bg="dots"] .bottom { position: relative; z-index: 1; }
+
     </style>
   </head>
   <body data-mode="search">
@@ -738,6 +761,14 @@
           signin.setAttribute("title", "Iniciar sesión en JXMail");
           signin.setAttribute("aria-label", "Iniciar sesión en JXMail");
         }
+      }
+      function aplicarFondoInicio(valor) {
+        if (valor === "aurora" || valor === "dots" || valor === "warm") document.documentElement.dataset.bg = valor;
+        else document.documentElement.removeAttribute("data-bg");
+      }
+      if (window.barryStart?.background) {
+        void window.barryStart.background().then(aplicarFondoInicio).catch(() => {});
+        window.barryStart.onBackground?.(aplicarFondoInicio);
       }
       if (window.barryStart?.theme) {
         void window.barryStart.theme().then((t) => {

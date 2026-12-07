@@ -1103,6 +1103,30 @@ function pintarSettings(data) {
   }
   apariencia.appendChild(segmento);
 
+  const fondoLabel = document.createElement("label");
+  fondoLabel.className = "barry-setting-label";
+  fondoLabel.textContent = "Fondo de nueva pestaña";
+  const fondoSelect = document.createElement("select");
+  fondoSelect.className = "barry-setting-select";
+  fondoSelect.id = "settings-start-bg";
+  for (const [id, texto] of [["default", "Predeterminado"], ["aurora", "Aurora"], ["dots", "Trama"], ["warm", "Cálido"]]) {
+    const op = document.createElement("option");
+    op.value = id;
+    op.textContent = texto;
+    let actual = data.settings?.startBackground || "default";
+    if (!["default", "aurora", "dots", "warm"].includes(actual)) actual = "default";
+    if (actual === id) op.selected = true;
+    fondoSelect.appendChild(op);
+  }
+  const fondoEstado = document.createElement("span");
+  fondoEstado.className = "barry-setting-status";
+  fondoSelect.addEventListener("change", async () => {
+    const ok = await api.settings.setStartBackground(fondoSelect.value);
+    fondoEstado.textContent = ok ? "Aplicado en pestañas abiertas y nuevas." : "No se pudo guardar.";
+  });
+  fondoLabel.appendChild(fondoSelect);
+  apariencia.append(fondoLabel, fondoEstado);
+
   // Búsqueda.
   const busqueda = tarjetaSettings("Búsqueda");
   const etiqueta = document.createElement("label");

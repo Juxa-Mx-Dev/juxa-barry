@@ -23,8 +23,14 @@ if (esPaginaLocal) {
     adEvent: (payload) => ipcRenderer.invoke("start:web-ad-event", payload),
     permitirSitio: (host) => ipcRenderer.invoke("safe:permitir", host),
     safeEstado: () => ipcRenderer.invoke("safe:estado"),
+    background: () => ipcRenderer.invoke("start:background"),
     theme: () => ipcRenderer.invoke("start:theme"),
     setTheme: (source) => ipcRenderer.invoke("start:set-theme", source),
+    onBackground: (cb) => {
+      const listener = (_event, data) => cb(data);
+      ipcRenderer.on("start:background-update", listener);
+      return () => ipcRenderer.removeListener("start:background-update", listener);
+    },
     onTheme: (cb) => {
       const listener = (_event, data) => cb(data);
       ipcRenderer.on("theme:update", listener);

@@ -1319,6 +1319,7 @@ ipcMain.handle("policy:set", async (_e, input) => {
   }
 });
 
+ipcMain.handle("start:background", () => settingsStore?.get("startBackground", "default") || "default");
 ipcMain.handle("start:theme", () => temaActual());
 ipcMain.handle("start:set-theme", (_e, source) => {
   nativeTheme.themeSource = ["system", "light", "dark"].includes(source) ? source : "system";
@@ -3507,7 +3508,8 @@ ipcMain.handle("start:settings", () => {const __ctx = contextoActual();
 ipcMain.handle("settings:get", () => ({
   engine: searchEngine,
   engines: Object.keys(SEARCH_ENGINES),
-  custom: customSearch
+  custom: customSearch,
+  startBackground: settingsStore?.get("startBackground", "default") || "default",
 }));
 ipcMain.handle("settings:set-search", (_e, engine) => {
   if (!Object.prototype.hasOwnProperty.call(SEARCH_ENGINES, engine)) return false;
@@ -3515,6 +3517,19 @@ ipcMain.handle("settings:set-search", (_e, engine) => {
   searchEngine = engine;
   searchTemplate = SEARCH_ENGINES[engine] || "";
   settingsStore?.set("searchEngine", engine);
+  return true;
+});
+ipcMain.handle("settings:set-start-background", (evento, valor) => {
+  if (!esContextoShell(evento)) return false;
+  const permitido = ["default", "aurora", "dots", "warm"].includes(String(valor)) ? String(valor) : "default";
+  settingsStore?.set("startBackground", permitido);
+  for (const contexto of contextosVentana) {
+    for (const tab of contexto.tabs.values()) {
+      if (tab.url === START_URL) {
+        try { tab.view.webContents.send("start:background-update", permitido); } catch { /* cerrada */ }
+      }
+    }
+  }
   return true;
 });
 ipcMain.handle("settings:set-custom-search", (_e, payload) => {
