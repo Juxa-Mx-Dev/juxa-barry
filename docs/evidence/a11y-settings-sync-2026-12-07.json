@@ -1,0 +1,10 @@
+{
+  "shell": true,
+  "errores": [],
+  "aperturaMs": 116,
+  "axe": {
+    "violations": [],
+    "incomplete": 2,
+    "passes": 18
+  }
+}
