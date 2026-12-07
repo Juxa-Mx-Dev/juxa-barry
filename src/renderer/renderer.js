@@ -2464,18 +2464,32 @@ function pintarSettings(data) {
   const estadoSync = document.createElement("span");
   estadoSync.className = "barry-setting-hint";
   estadoSync.id = "settings-sync-estado";
+  const dispositivosSync = document.createElement("p");
+  dispositivosSync.className = "barry-setting-hint";
+  dispositivosSync.id = "settings-sync-dispositivos";
+  const btnCambiar = document.createElement("button");
+  btnCambiar.type = "button";
+  btnCambiar.className = "barry-secondary";
+  btnCambiar.textContent = "Cambiar código";
   filaSync.append(inputSync, btnEmparejar, btnSyncAhora, btnDesemparejar);
-  syncCard.append(notaSync, filaSync, estadoSync);
+  syncCard.append(notaSync, filaSync, estadoSync, btnCambiar, dispositivosSync);
 
   async function refrescarSync() {
     try {
       const e = await api.sync?.estado?.();
       if (!e || e.error) {
         estadoSync.textContent = "Sync no disponible en este equipo.";
+        dispositivosSync.textContent = "";
       } else if (e.emparejado) {
         estadoSync.textContent = `Emparejado (${e.codigo}). Usa «Sincronizar ahora».`;
+        const d = await api.sync?.dispositivos?.();
+        dispositivosSync.textContent =
+          Array.isArray(d) && d.length
+            ? `Dispositivos vinculados: ${d.length}.`
+            : "Dispositivos vinculados: 0 (aún no sincronizó otro equipo).";
       } else {
         estadoSync.textContent = "Sin emparejar.";
+        dispositivosSync.textContent = "";
       }
     } catch {
       estadoSync.textContent = "Sync no disponible.";
@@ -2495,10 +2509,17 @@ function pintarSettings(data) {
     estadoSync.textContent = "Sincronizando…";
     const r = await api.sync?.ahora?.();
     estadoSync.textContent = r?.error ? `Error: ${r.error}` : `Sincronizado: ${r.total} ítems (${r.agregados} nuevos).`;
+    await refrescarSync();
   });
   btnDesemparejar.addEventListener("click", async () => {
     await api.sync?.desemparejar?.();
     await refrescarSync();
+  });
+  btnCambiar.addEventListener("click", async () => {
+    // Cambiar código = nuevo buzón+clave (revoca los equipos previos).
+    await api.sync?.desemparejar?.();
+    await refrescarSync();
+    inputSync.focus();
   });
   void refrescarSync();
 

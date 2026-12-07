@@ -4122,6 +4122,15 @@ ipcMain.handle("sync:ahora", async () => {
     return { error: String(error?.message || error) };
   }
 });
+ipcMain.handle("sync:dispositivos", async () => {
+  const m = obtenerSyncManager();
+  if (!m) return [];
+  try {
+    return await m.dispositivos();
+  } catch {
+    return [];
+  }
+});
 ipcMain.handle("history:search", (_e, query) =>
 historyStore ? historyStore.list({ query: String(query || ""), limit: 200 }) : []
 );

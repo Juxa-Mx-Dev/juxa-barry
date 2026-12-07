@@ -146,6 +146,7 @@ contextBridge.exposeInMainWorld("barry", {
     emparejar: (codigo) => ipcRenderer.invoke("sync:emparejar", String(codigo || "")),
     desemparejar: () => ipcRenderer.invoke("sync:desemparejar"),
     ahora: () => ipcRenderer.invoke("sync:ahora"),
+    dispositivos: () => ipcRenderer.invoke("sync:dispositivos"),
   },
   extensions: {
     list: () => ipcRenderer.invoke("extensions:list"),

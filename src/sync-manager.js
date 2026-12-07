@@ -81,7 +81,16 @@ function crearSyncManager({ baseUrl = SYNC_URL_DEFECTO, deviceId, bookmarks, fet
     return { total: remotos.length, agregados };
   }
 
-  return { estado, emparejar, desemparejar, sincronizar };
+  async function dispositivos() {
+    if (!servicio) return [];
+    try {
+      return await servicio.dispositivos();
+    } catch {
+      return [];
+    }
+  }
+
+  return { estado, emparejar, desemparejar, sincronizar, dispositivos };
 }
 
 module.exports = { crearSyncManager, SYNC_URL_DEFECTO };
