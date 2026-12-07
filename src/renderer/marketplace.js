@@ -81,6 +81,27 @@ function tarjetaRemota(ext) {
   desc.textContent = ext.descripcion || "Sin descripción.";
   const actions = document.createElement("div");
   actions.className = "mp-card-actions";
+  if (data?.catalogInstall) {
+    const instalar = document.createElement("button");
+    instalar.type = "button";
+    instalar.className = "mp-btn";
+    instalar.textContent = "Instalar";
+    instalar.addEventListener("click", async () => {
+      if (ocupado) return;
+      ocupado = true;
+      instalar.disabled = true;
+      const res = await api.installCatalog(ext.id);
+      ocupado = false;
+      if (res?.ok) await cargar(`«${ext.nombre}» instalada.`);
+      else if (res?.error !== "cancelado") aviso(res?.detail || res?.error || "No se pudo instalar.", "error");
+    });
+    actions.append(instalar);
+  } else {
+    const nota = document.createElement("span");
+    nota.className = "mp-note";
+    nota.textContent = "Instalación desde catálogo no disponible todavía";
+    actions.append(nota);
+  }
   const ver = document.createElement("a");
   ver.className = "mp-btn ghost";
   ver.textContent = "Ver en el servicio";

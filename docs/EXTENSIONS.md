@@ -1,9 +1,11 @@
 # Extensiones locales de Barry
 
-Barry instala extensiones locales desde una carpeta o un ZIP, valida su
-`manifest.json`, guarda el estado en `userData/extensions.json` y ejecuta
-**solo content scripts** en un mundo aislado de Chromium. No hay tienda, no hay
-descargas remotas y no hay auto-actualización.
+Barry instala extensiones desde una carpeta local, un ZIP o el catálogo JUXA
+(con verificación Ed25519), valida su `manifest.json`, guarda el estado en
+`userData/extensions.json` y ejecuta **solo content scripts** en un mundo
+aislado de Chromium. La instalación desde el catálogo es manual y solo se
+ofrece si la app tiene configurada la llave pública de publicación; no hay
+auto-actualización.
 
 ## Manifest mínimo
 
@@ -50,6 +52,28 @@ actualiza su carpeta y conserva el estado activa/desactivada. El id interno es
    los archivos declarados existan y se reemplaza la carpeta final de forma
    atómica (con rollback si falla el guardado del estado).
 6. Se persiste el registro en `userData/extensions.json`.
+
+### Instalación desde el catálogo (firma Ed25519)
+
+La instalación remota sigue el contrato del servicio JUXA (`GET /extensions`,
+`GET /extensions/:id`, `GET /extensions/:id/files/<ruta>`) y verifica todo
+localmente antes de instalar:
+
+1. Descarga el detalle del paquete y cada archivo (manifest incluido), y
+   comprueba `sha256` y tamaño de cada uno contra lo publicado.
+2. Recalcula el `digest` igual que el publicador (líneas `ruta:sha256\n`
+   ordenadas por ruta) y verifica la firma Ed25519 del string
+   `juxy-ext-v1\n<id>\n<version>\n<digest>\n` con la llave pública PEM de
+   `JUXY_EXTENSIONS_PUBLIC_KEY`.
+3. Comprueba que `id` y `version` firmados coinciden con el manifest y que no
+   hay downgrade respecto a la versión instalada.
+4. Escribe en una carpeta temporal e instala con el instalador de carpeta
+   (reutiliza toda su validación); limpia el temporal.
+
+Es fail-closed: sin llave pública, sin firma o firma inválida, no se instala.
+No se confía en `firma.estado` del servidor; la verificación es local. Solo se
+admite `https` (o `http` para localhost) y se rechazan redirecciones a otro
+origen, traversal y rutas absolutas.
 
 ### Límites
 
@@ -148,8 +172,10 @@ traversal, CRC inválido y nombres incoherentes entre header local y central.
    `chrome.cookies`, `chrome.history`, `chrome.tabs` ni APIs equivalentes. Un
    manifest que declare `cookies` no obtiene cookies; el permiso solo se muestra
    con su riesgo. Los permisos desconocidos se rechazan.
-3. **No hay firma ni identidad de editor.** Se confía en el paquete local que el
-   usuario elige. No hay verificación criptográfica, reputación ni tienda.
+3. **La firma solo cubre el catálogo.** Las extensiones instaladas desde el
+   catálogo JUXA se verifican con Ed25519; las instaladas desde carpeta o ZIP
+   local siguen siendo de confianza del usuario, sin verificación criptográfica
+   ni reputación.
 4. **No hay auto-actualización.** Actualizar exige reinstalar el paquete.
 5. **`executeJavaScriptInIsolatedWorld` es una API privilegiada** que no está
    sujeta a la CSP de la página. Es intencional para content scripts, pero
@@ -177,7 +203,8 @@ npm run check   # sintaxis de main/preload/renderer y módulos nuevos
 
 Los tests puros cubren validación/rechazo de manifest, persistencia, permisos,
 match patterns, ZIP (traversal, symlink, CRC, límites), instalación desde
-carpeta/ZIP y selección por URL/política. La inyección real se verificó con
+carpeta/ZIP, instalación remota (firma Ed25519, downgrade, traversal) y
+selección por URL/política. La inyección real se verificó con
 Electron y CDP el 2026-12-03:
 
 - `userData` temporal con la extensión demo instalada por el instalador real.
