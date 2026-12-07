@@ -5,5 +5,8 @@
   "tieneInput": true,
   "tieneEstado": true,
   "titulo": 1,
-  "estadoCorto": "El código debe tener al menos 8 caracteres."
+  "estadoCorto": "El código debe tener al menos 8 caracteres.",
+  "tieneGenerar": true,
+  "qrVisible": true,
+  "qrData": true
 }
