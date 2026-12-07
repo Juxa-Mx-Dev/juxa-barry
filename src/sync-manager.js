@@ -138,7 +138,7 @@ function crearSyncManager({ baseUrl = SYNC_URL_DEFECTO, deviceId, bookmarks, his
     }
   }
 
-  return { estado, emparejar, desemparejar, sincronizar, dispositivos };
+  return { estado, emparejar, desemparejar, sincronizar, dispositivos, codigoActual: () => codigo };
 }
 
 module.exports = { crearSyncManager, SYNC_URL_DEFECTO };

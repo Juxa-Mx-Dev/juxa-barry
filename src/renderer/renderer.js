@@ -2482,8 +2482,30 @@ function pintarSettings(data) {
   filaHistorial.htmlFor = "settings-sync-history";
   filaHistorial.append(chkHistorial, document.createTextNode(" Sincronizar también el historial (opt-in)"));
   void api.settings?.get?.().then((s) => { chkHistorial.checked = s?.syncHistory === true; }).catch(() => {});
+  const btnGenerar = document.createElement("button");
+  btnGenerar.type = "button";
+  btnGenerar.className = "barry-secondary";
+  btnGenerar.textContent = "Generar código (para otro equipo)";
+  const imgQr = document.createElement("img");
+  imgQr.id = "settings-sync-qr";
+  imgQr.alt = "QR de emparejamiento";
+  imgQr.width = 160;
+  imgQr.height = 160;
+  imgQr.hidden = true;
   filaSync.append(inputSync, btnEmparejar, btnSyncAhora, btnDesemparejar);
-  syncCard.append(notaSync, filaSync, estadoSync, btnCambiar, dispositivosSync, filaHistorial);
+  syncCard.append(notaSync, filaSync, estadoSync, btnCambiar, dispositivosSync, filaHistorial, btnGenerar, imgQr);
+  btnGenerar.addEventListener("click", async () => {
+    const r = await api.sync?.generar?.();
+    if (!r || r.error) {
+      estadoSync.textContent = `Error: ${r?.error || "no disponible"}`;
+      return;
+    }
+    if (r.qr) {
+      imgQr.src = r.qr;
+      imgQr.hidden = false;
+    }
+    await refrescarSync();
+  });
 
   async function refrescarSync() {
     try {
@@ -2498,6 +2520,11 @@ function pintarSettings(data) {
           Array.isArray(d) && d.length
             ? `Dispositivos vinculados: ${d.length}.`
             : "Dispositivos vinculados: 0 (aún no sincronizó otro equipo).";
+        const q = await api.sync?.qr?.();
+        if (q?.qr) {
+          imgQr.src = q.qr;
+          imgQr.hidden = false;
+        }
       } else {
         estadoSync.textContent = "Sin emparejar.";
         dispositivosSync.textContent = "";

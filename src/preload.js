@@ -148,6 +148,8 @@ contextBridge.exposeInMainWorld("barry", {
     desemparejar: () => ipcRenderer.invoke("sync:desemparejar"),
     ahora: () => ipcRenderer.invoke("sync:ahora"),
     dispositivos: () => ipcRenderer.invoke("sync:dispositivos"),
+    generar: () => ipcRenderer.invoke("sync:generar"),
+    qr: () => ipcRenderer.invoke("sync:qr"),
   },
   extensions: {
     list: () => ipcRenderer.invoke("extensions:list"),
