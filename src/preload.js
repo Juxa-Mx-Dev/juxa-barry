@@ -141,6 +141,12 @@ contextBridge.exposeInMainWorld("barry", {
     set: (habilitado) => ipcRenderer.invoke("cwv:set", habilitado === true),
     clear: () => ipcRenderer.invoke("cwv:clear"),
   },
+  sync: {
+    estado: () => ipcRenderer.invoke("sync:estado"),
+    emparejar: (codigo) => ipcRenderer.invoke("sync:emparejar", String(codigo || "")),
+    desemparejar: () => ipcRenderer.invoke("sync:desemparejar"),
+    ahora: () => ipcRenderer.invoke("sync:ahora"),
+  },
   extensions: {
     list: () => ipcRenderer.invoke("extensions:list"),
     installFolder: () => ipcRenderer.invoke("extensions:install-folder"),
